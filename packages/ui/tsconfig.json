@@ -7,6 +7,5 @@
     "jsx": "react-jsx",
     "lib": ["ES2023", "DOM"]
   },
-  "include": ["src"],
-  "exclude": ["src/**/*.stories.tsx"]
+  "include": ["src"]
 }

@@ -11,7 +11,6 @@ export default tseslint.config(
       'work/**',
       'docs/**',
       '**/next-env.d.ts',
-      'spikes/booking/generated/**',
       'services/catalog/src/generated/**',
       'services/booking/src/generated/**',
       'services/payments/src/generated/**',
