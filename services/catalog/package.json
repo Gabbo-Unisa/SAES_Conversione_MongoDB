@@ -12,7 +12,6 @@
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1158.0",
-    "@eventflow/collaboration": "workspace:*",
     "@eventflow/event-contracts": "workspace:*",
     "@eventflow/messaging": "workspace:*",
     "@eventflow/service-runtime": "workspace:*",

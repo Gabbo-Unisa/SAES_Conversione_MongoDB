@@ -9,7 +9,6 @@ import { AppModule } from '../dist/app.module.js';
 import { readAuthConfig } from '../dist/auth/config.js';
 import { AuthService } from '../dist/auth/auth.service.js';
 import { SessionStore } from '../dist/auth/session-store.js';
-import { DocumentPresence } from '../dist/collaboration/presence.js';
 import { StreamQuota } from '../dist/realtime/quota.js';
 import { cleanBroker } from '../../../tests/helpers/broker.mjs';
 
@@ -202,7 +201,7 @@ test('Redis keeps login, idle, refresh lock and fixed rate window lifetimes inde
   assert.ok(remaining > 0 && remaining <= 5_000);
 });
 
-test('Redis renews active SSE leases before expiry and keeps collaboration presence on its own clock', async () => {
+test('Redis renews active SSE leases before expiry', async () => {
   const quota = app.get(StreamQuota);
   const principal = `user:${randomUUID()}`;
   const lease = randomUUID();
@@ -228,22 +227,6 @@ test('Redis renews active SSE leases before expiry and keeps collaboration prese
   } finally {
     await quota.release(principal, lease);
   }
-
-  const presence = app.get(DocumentPresence);
-  const target = { organizationId: randomUUID(), eventId: randomUUID() };
-  const peer = {
-    peerId: randomUUID(),
-    clientId: 42,
-    name: 'Member',
-    color: '#315eac',
-    cursor: null,
-  };
-  assert.deepEqual(await presence.touch(target, peer), [peer]);
-  const roomKey = presence.key(target);
-  await assertTtl(roomKey, 30_000);
-  const { expiresAt } = JSON.parse(await store.client.hGet(roomKey, peer.peerId));
-  assert.ok(Math.abs((await store.client.pExpireTime(roomKey)) - expiresAt - 15_000) < 100);
-  await presence.leave(target, peer.peerId);
 });
 
 test('real machine token carries the required Catalog audience and policy permission', async () => {

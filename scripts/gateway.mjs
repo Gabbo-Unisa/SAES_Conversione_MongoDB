@@ -117,14 +117,7 @@ export function createGateway({
   });
   server.on('upgrade', (request, socket, head) => {
     const url = new URL(request.url, 'http://gateway');
-    const collaboration =
-      /^\/api\/v1\/organizations\/[a-f0-9-]{36}\/events\/[a-f0-9-]{36}\/collaboration\/socket$/i.test(
-        url.pathname,
-      );
-    if (
-      url.pathname.startsWith('/internal/') ||
-      (url.pathname.startsWith('/api/') && (!collaboration || url.search))
-    ) {
+    if (url.pathname.startsWith('/internal/') || url.pathname.startsWith('/api/')) {
       socket.end('HTTP/1.1 404 Not Found\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');
       return;
     }

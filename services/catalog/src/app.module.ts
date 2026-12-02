@@ -32,8 +32,6 @@ import { PublicCatalogController } from './public-catalog/catalog.controller';
 import { StatisticsReport } from './statistics/report';
 import { StatisticsController } from './statistics/controller';
 import { CatalogOps } from './ops.controller';
-import { DraftDocumentController } from './collaboration/controller';
-import { DraftDocumentService } from './collaboration/document.service';
 import { SearchFallback, SearchFallbackController } from './search/fallback';
 
 import {
@@ -55,7 +53,6 @@ export class AppModule {
               OrganizationController,
               MembershipController,
               DraftController,
-              DraftDocumentController,
               SearchFallbackController,
               PolicyController,
               CoverController,
@@ -71,11 +68,6 @@ export class AppModule {
           provide: SearchFallback,
           inject: [Database],
           useFactory: (db: Database) => new SearchFallback(db),
-        },
-        {
-          provide: DraftDocumentService,
-          inject: [Database],
-          useFactory: (db: Database) => new DraftDocumentService(db),
         },
         {
           provide: StatisticsReport,

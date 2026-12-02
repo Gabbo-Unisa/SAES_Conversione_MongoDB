@@ -44,8 +44,7 @@
     "payments:reconcile": "node --env-file=.env scripts/reconcile-payment.mjs",
     "test:realtime": "node --env-file=.env --test --test-concurrency=1 --test-timeout=120000 tests/realtime/*.integration.mjs",
     "env:postgres-port": "node scripts/postgres-port.mjs",
-    "test:operators": "node --env-file=.env --test --test-concurrency=1 --test-timeout=120000 tests/operators/*.integration.mjs",
-    "test:collaboration": "node --env-file=.env --test --test-concurrency=1 --test-timeout=120000 tests/collaboration/*.integration.mjs"
+    "test:operators": "node --env-file=.env --test --test-concurrency=1 --test-timeout=120000 tests/operators/*.integration.mjs"
   },
   "devDependencies": {
     "@aws-sdk/client-s3": "3.1158.0",
@@ -71,7 +70,6 @@
     "turbo": "2.11.10",
     "typescript": "5.9.3",
     "typescript-eslint": "8.72.1",
-    "vitest": "5.0.5",
-    "ws": "8.22.2"
+    "vitest": "5.0.5"
   }
 }

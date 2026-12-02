@@ -63,36 +63,23 @@ export class DraftService {
   async list(actor: UserIdentity, organizationId: string) {
     const member = await requireMembership(this.db, actor, organizationId);
     return {
-      events: await this.db.eventDraft
-        .findMany({
-          where: {
-            organizationId,
-            ...(member.role === 'STAFF'
-              ? { assignments: { some: { userSubject: actor.subject } } }
-              : {}),
-          },
-          include: {
-            publication: { select: publicationSelect },
-            document: { select: { eventId: true } },
-          },
-          orderBy: { createdAt: 'desc' },
-          take: DRAFT_LIST_LIMIT,
-        })
-        .then((events) =>
-          events.map(({ document, ...event }) => ({
-            ...event,
-            collaborative: !!document,
-          })),
-        ),
+      events: await this.db.eventDraft.findMany({
+        where: {
+          organizationId,
+          ...(member.role === 'STAFF'
+            ? { assignments: { some: { userSubject: actor.subject } } }
+            : {}),
+        },
+        include: { publication: { select: publicationSelect } },
+        orderBy: { createdAt: 'desc' },
+        take: DRAFT_LIST_LIMIT,
+      }),
     };
   }
   async get(actor: UserIdentity, organizationId: string, id: string) {
     const member = await requireMembership(this.db, actor, organizationId);
     const event = await this.db.eventDraft.findFirst({
-      include: {
-        publication: { select: publicationSelect },
-        document: { select: { eventId: true } },
-      },
+      include: { publication: { select: publicationSelect } },
       where: {
         id,
         organizationId,
@@ -102,8 +89,7 @@ export class DraftService {
       },
     });
     if (!event) throw new ApiError(404, 'NOT_FOUND', 'Мероприятие не найдено.');
-    const { document, ...draft } = event;
-    return { ...draft, collaborative: !!document };
+    return event;
   }
   async save(
     actor: UserIdentity,
@@ -120,16 +106,6 @@ export class DraftService {
           include: { publication: { select: publicationSelect } },
         });
         if (!current) throw new ApiError(404, 'NOT_FOUND', 'Мероприятие не найдено.');
-        if (
-          !current.publication &&
-          current.description !== data.description &&
-          (await tx.draftDocument.findUnique({ where: { eventId: id } }))
-        )
-          throw new ApiError(
-            409,
-            'COLLABORATION_ACTIVE',
-            'Описание редактируется совместно. Откройте совместный редактор.',
-          );
         if (current.publication && current.title !== data.title)
           throw new ApiError(
             409,

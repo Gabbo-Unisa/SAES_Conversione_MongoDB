@@ -18,10 +18,6 @@ import { StreamQuota } from './realtime/quota';
 import { UpdatesAccess } from './realtime/access';
 import { UpdatesController } from './realtime/controller';
 import { AuthService } from './auth/auth.service';
-import { HttpAdapterHost } from '@nestjs/core';
-import { CollaborationBus } from './collaboration/bus';
-import { CollaborationHub } from './collaboration/hub';
-import { DocumentPresence } from './collaboration/presence';
 import { SwaggerController } from './swagger.controller';
 
 @Module({ imports: [HealthModule.forService('bff')] })
@@ -43,28 +39,6 @@ export class AppModule {
         OpsController,
       ],
       providers: [
-        {
-          provide: DocumentPresence,
-          inject: [SessionStore, AUTH_CONFIG],
-          useFactory: (store: SessionStore, config: AuthConfig) =>
-            new DocumentPresence(store, config.SESSION_PREFIX),
-        },
-        {
-          provide: CollaborationBus,
-          inject: [SessionStore, AUTH_CONFIG],
-          useFactory: (store: SessionStore, config: AuthConfig) =>
-            new CollaborationBus(store, config.SESSION_PREFIX),
-        },
-        {
-          provide: CollaborationHub,
-          inject: [HttpAdapterHost, AuthService, CollaborationBus, DocumentPresence],
-          useFactory: (
-            adapter: HttpAdapterHost,
-            auth: AuthService,
-            bus: CollaborationBus,
-            presence: DocumentPresence,
-          ) => new CollaborationHub(adapter, auth, bus, presence),
-        },
         {
           provide: TokenVerifier,
           useFactory: () => new TokenVerifier(config.OIDC_ISSUER, 'eventflow-payments'),
