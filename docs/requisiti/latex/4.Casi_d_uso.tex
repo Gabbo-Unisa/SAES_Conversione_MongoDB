@@ -1,0 +1,284 @@
+\chapter{Casi d'uso}
+\label{chap:casi-uso}
+
+\section{Aree funzionali}
+\label{sec:aree-funzionali}
+
+I requisiti del Capitolo~\ref{chap:contesto-requisiti} sono
+raggruppati per attore, così da rendere esplicite le funzionalità
+richieste da ciascun ruolo. I casi d'uso sono organizzati per area
+funzionale secondo due principi.
+
+\begin{itemize}
+    \item \textbf{Coesione.} Una stessa area raccoglie i casi d'uso
+    che riguardano uno stesso insieme di funzionalità. Ad esempio,
+    la prenotazione temporanea dei biglietti, il pagamento e la
+    consultazione dei biglietti acquistati rientrano tutti nell'area
+    \emph{Acquisto}.
+
+    \item \textbf{Casi d'uso condivisi.} Quando più ruoli partecipano
+    allo stesso caso d'uso, questo viene descritto una sola volta
+    e associato a tutti gli attori coinvolti. Ad esempio,
+    l'autenticazione è condivisa da clienti, organizzatori, staff
+    e amministratori e rientra nell'area \emph{Account e accesso}.
+\end{itemize}
+
+La Tabella~\ref{tab:aree-funzionali} presenta le aree funzionali
+e le sigle utilizzate negli identificativi dei casi d'uso.
+
+\begin{longtable}{@{}
+    >{\raggedright\arraybackslash}p{0.10\textwidth}
+    >{\raggedright\arraybackslash}p{0.27\textwidth}
+    >{\raggedright\arraybackslash}p{0.55\textwidth}
+    @{}}
+\toprule
+\siglasaes{Sigla} & \textbf{Area funzionale} & \textbf{Contenuto} \\
+\midrule
+\endfirsthead
+
+\toprule
+\siglasaes{Sigla} & \textbf{Area funzionale} & \textbf{Contenuto} \\
+\midrule
+\endhead
+
+\siglasaes{ACC} & \textbf{Account e accesso}
+& Registrazione dei clienti e autenticazione degli utenti. \\
+\addlinespace
+
+\siglasaes{CAT} & \textbf{Catalogo eventi}
+& Ricerca e consultazione degli eventi pubblicati, valutazioni e recensioni. \\
+\addlinespace
+
+\siglasaes{ACQ} & \textbf{Acquisto}
+& Prenotazione temporanea e scadenza, pagamento, emissione, consultazione
+  e stampa dei biglietti. \\
+\addlinespace
+
+\siglasaes{EVT} & \textbf{Gestione eventi}
+& Creazione, configurazione e pubblicazione degli eventi da parte degli
+  organizzatori. \\
+\addlinespace
+
+\siglasaes{STF} & \textbf{Gestione dello staff}
+& Gestione degli account dello staff e assegnazione degli addetti agli eventi. \\
+\addlinespace
+
+\siglasaes{ACS} & \textbf{Controllo accessi}
+& Consultazione degli eventi assegnati, verifica dei biglietti e
+  registrazione degli ingressi. \\
+\addlinespace
+
+\siglasaes{REP} & \textbf{Vendite e reportistica}
+& Consultazione di ordini e biglietti, cruscotti delle vendite,
+  monitoraggio delle commissioni e riepilogo degli ingressi. \\
+\addlinespace
+
+\siglasaes{ADM} & \textbf{Amministrazione della piattaforma}
+& Registrazione degli organizzatori, gestione delle impostazioni
+  condivise e consultazione degli eventi della piattaforma. \\
+
+\bottomrule
+\caption{Aree funzionali della piattaforma}
+\label{tab:aree-funzionali}\\
+\endlastfoot
+
+\end{longtable}
+
+\section{Catalogo dei casi d'uso}
+\label{sec:catalogo-casi-uso}
+
+La Tabella~\ref{tab:catalogo-casi-uso} elenca i casi d'uso della
+piattaforma secondo le aree funzionali definite nella
+Sezione~\ref{sec:aree-funzionali}. Ogni identificativo è formato
+dal prefisso \siglasaes{UC}, dalla sigla dell'area e da un numero
+progressivo. Ad esempio, \siglasaes{UC-ACQ-01} identifica il primo
+caso d'uso dell'area \emph{Acquisto}.
+
+Per ciascun caso sono indicati l'attore primario, la priorità
+e i requisiti funzionali di riferimento. Uno stesso requisito
+può essere sviluppato in più casi d'uso. Ad esempio,
+\siglasaes{RF-CLI-03} riguarda sia la creazione della prenotazione
+sia il rilascio dei biglietti alla sua scadenza.
+
+\begingroup
+\small
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.15}
+
+\begin{longtable}{@{}
+    >{\raggedright\arraybackslash}p{0.18\textwidth}
+    >{\raggedright\arraybackslash}p{0.30\textwidth}
+    >{\raggedright\arraybackslash}p{0.17\textwidth}
+    >{\raggedright\arraybackslash}p{0.11\textwidth}
+    >{\raggedright\arraybackslash}p{0.15\textwidth}
+    @{}}
+\toprule
+\siglasaes{ID} & \textbf{Caso d'uso} & \textbf{Attore primario}
+& \textbf{Priorità} & \textbf{Requisiti} \\
+\midrule
+\endfirsthead
+
+\toprule
+\siglasaes{ID} & \textbf{Caso d'uso} & \textbf{Attore primario}
+& \textbf{Priorità} & \textbf{Requisiti} \\
+\midrule
+\endhead
+
+\multicolumn{5}{@{}l}{\textbf{ACC -- Account e accesso}} \\*
+\siglasaes{UC-ACC-01} & Registrarsi come cliente
+& Visitatore & Must / Could & RF-CLI-01\newline RF-CLI-10 \\
+\siglasaes{UC-ACC-02} & Autenticarsi
+& Utente registrato & Must / Could & RF-CLI-01\newline RF-CLI-10 \\
+\siglasaes{UC-ACC-03} & Accedere con Google
+& Visitatore, Cliente & Could & RF-CLI-10 \\
+
+\addlinespace
+\multicolumn{5}{@{}l}{\textbf{CAT -- Catalogo eventi}} \\*
+\siglasaes{UC-CAT-01} & Cercare e consultare eventi
+& Visitatore, Cliente & Must / Could & RF-CLI-02\newline RF-ORG-07 \\
+\siglasaes{UC-CAT-02} & Valutare e recensire un evento
+& Cliente & Could & RF-CLI-09 \\
+
+\addlinespace
+\multicolumn{5}{@{}l}{\textbf{ACQ -- Acquisto}} \\*
+\siglasaes{UC-ACQ-01} & Prenotare biglietti
+& Cliente & Must & RF-CLI-03 \\
+\siglasaes{UC-ACQ-02} & Selezionare i posti sulla mappa
+& Cliente & Could & RF-CLI-08 \\
+\siglasaes{UC-ACQ-03} & Completare l'acquisto
+& Cliente & Must / Should
+& RF-CLI-04\newline RF-CLI-06\newline RF-CLI-07 \\
+\siglasaes{UC-ACQ-04} & Far scadere le prenotazioni
+& Timer & Must & RF-CLI-03 \\
+\siglasaes{UC-ACQ-05} & Consultare e stampare i propri biglietti
+& Cliente & Must & RF-CLI-05 \\
+
+\addlinespace
+\multicolumn{5}{@{}l}{\textbf{EVT -- Gestione eventi}} \\*
+\siglasaes{UC-EVT-01} & Creare un evento
+& Organizzatore & Must & RF-ORG-01 \\
+\siglasaes{UC-EVT-02} & Modificare un evento
+& Organizzatore & Must / Should & RF-ORG-01 \\
+\siglasaes{UC-EVT-03} & Configurare le categorie di biglietto
+& Organizzatore & Must & RF-ORG-02 \\
+\siglasaes{UC-EVT-04} & Pubblicare un evento
+& Organizzatore & Must & RF-ORG-01 \\
+\siglasaes{UC-EVT-05} & Configurare la mappa dei posti
+& Organizzatore & Could & RF-ORG-06 \\
+\siglasaes{UC-EVT-06} & Personalizzare pagina pubblica e biglietti
+& Organizzatore & Could & RF-ORG-07 \\
+
+\addlinespace
+\multicolumn{5}{@{}l}{\textbf{STF -- Gestione dello staff}} \\*
+\siglasaes{UC-STF-01} & Gestire gli account dello staff
+& Organizzatore & Must & RF-ORG-04 \\
+\siglasaes{UC-STF-02} & Assegnare lo staff agli eventi
+& Organizzatore & Must & RF-ORG-04 \\
+
+\addlinespace
+\multicolumn{5}{@{}l}{\textbf{ACS -- Controllo accessi}} \\*
+\siglasaes{UC-ACS-01} & Consultare gli eventi assegnati
+& Staff & Must & RF-STF-01 \\
+\siglasaes{UC-ACS-02} & Verificare un biglietto
+& Staff & Must & RF-STF-02 \\
+\siglasaes{UC-ACS-03} & Registrare un ingresso
+& Staff & Must & RF-STF-03 \\
+
+\addlinespace
+\multicolumn{5}{@{}l}{\textbf{REP -- Vendite e reportistica}} \\*
+\siglasaes{UC-REP-01} & Consultare ordini e biglietti dei propri eventi
+& Organizzatore & Must & RF-ORG-03 \\
+\siglasaes{UC-REP-02} & Consultare il cruscotto vendite
+& Organizzatore & Should & RF-ORG-05 \\
+\siglasaes{UC-REP-03} & Consultare il cruscotto della piattaforma
+& Amministratore & Should & RF-ADM-04 \\
+\siglasaes{UC-REP-04} & Monitorare vendite lorde e commissioni
+& Amministratore & Should & RF-ADM-05 \\
+
+\addlinespace
+\multicolumn{5}{@{}l}{\textbf{ADM -- Amministrazione della piattaforma}} \\*
+\siglasaes{UC-ADM-01} & Registrare un organizzatore
+& Amministratore & Must & RF-ADM-01 \\
+\siglasaes{UC-ADM-02} & Gestire le categorie di evento
+& Amministratore & Must & RF-ADM-02 \\
+\siglasaes{UC-ADM-03} & Configurare la commissione della piattaforma
+& Amministratore & Must & RF-ADM-02 \\
+\siglasaes{UC-ADM-04} & Cercare e consultare gli eventi della piattaforma
+& Amministratore & Must / Should & RF-ADM-03\newline RF-ADM-04\newline RF-ADM-05 \\
+
+\bottomrule
+\caption{Catalogo dei casi d'uso e requisiti di riferimento}
+\label{tab:catalogo-casi-uso}\\
+\end{longtable}
+\endgroup
+
+Quando una scheda copre requisiti con priorità diverse, la tabella
+riporta entrambe le priorità e la scheda indica a quale flusso si
+applica ciascuna.
+
+Nel caso \siglasaes{UC-ACC-02}, \emph{Utente registrato} indica
+il ruolo comune a Cliente, Organizzatore, Staff e Amministratore.
+\siglasaes{RF-CLI-01} è il riferimento esplicito della traccia
+per l'autenticazione del cliente.
+
+Per \siglasaes{UC-ACQ-03}, il pagamento simulato
+(\siglasaes{RF-CLI-04}) è \emph{Must}. Il pagamento tramite
+fornitore esterno in ambiente di test (\siglasaes{RF-CLI-06})
+e la conferma via email (\siglasaes{RF-CLI-07}) sono \emph{Should}.
+
+Per \siglasaes{UC-EVT-02}, la modifica dell'evento è \emph{Must}.
+L'invio via email degli avvisi di variazione è \emph{Should} e
+costituisce un'estensione rispetto ai requisiti della traccia, che
+prevedono l'email solo per le conferme d'acquisto.
+
+Per \siglasaes{UC-CAT-01}, la consultazione del catalogo è \emph{Must}.
+La consultazione della pagina pubblica dell'organizzatore, personalizzata
+secondo \siglasaes{RF-ORG-07}, è \emph{Could}.
+
+\section{Relazioni tra casi d'uso}
+\label{sec:relazioni-casi-uso}
+
+La relazione \emph{include} indica che il caso d'uso di base
+esegue sempre il comportamento del caso incluso. La relazione
+\emph{extend} indica che un caso d'uso aggiunge un comportamento
+al caso di base quando si verifica una determinata condizione.
+
+\begin{itemize}
+    \item \siglasaes{UC-ACS-03} (\emph{Registrare un ingresso})
+    include \siglasaes{UC-ACS-02} (\emph{Verificare un biglietto}).
+    Prima di registrare l'ingresso, il sistema verifica la validità
+    del biglietto per l'evento selezionato. Lo staff può verificare
+    un biglietto anche senza registrare l'ingresso.
+
+    \item \siglasaes{UC-ACQ-02} (\emph{Selezionare i posti sulla mappa})
+    estende \siglasaes{UC-ACQ-01} (\emph{Prenotare biglietti}).
+    La selezione dei posti si applica agli eventi per i quali è
+    disponibile una mappa interattiva dei posti numerati.
+
+    \item \siglasaes{UC-ACC-03} (\emph{Accedere con Google})
+    estende \siglasaes{UC-ACC-02} (\emph{Autenticarsi}) e
+    \siglasaes{UC-ACC-01} (\emph{Registrarsi come cliente}).
+    Il flusso si attiva quando l'utente sceglie
+    \emph{Accedi con Google} dalla schermata di accesso
+    o di registrazione, se l'opzione è disponibile.
+
+    \item \siglasaes{UC-ACQ-04} (\emph{Far scadere le prenotazioni})
+    estende \siglasaes{UC-ACQ-03} (\emph{Completare l'acquisto}).
+    Il comportamento si aggiunge quando il pagamento è rifiutato
+    o non può essere avviato dopo la scadenza originaria, oppure
+    quando si raggiunge il tempo massimo di attesa dell'esito.
+    Negli altri casi \siglasaes{UC-ACQ-04} è avviato dal Timer
+    alla scadenza della prenotazione. È quindi anche un caso d'uso
+    autonomo, con il Timer come attore primario: nel diagramma dei
+    casi d'uso compare sia come estensione di \siglasaes{UC-ACQ-03}
+    sia associato al Timer.
+\end{itemize}
+
+Per le operazioni riservate, la presenza di una sessione autenticata
+con il ruolo richiesto è indicata come precondizione nelle rispettive
+schede. L'interazione con il fornitore di pagamento esterno e
+l'invio della conferma via email sono descritti come comportamenti
+\emph{Should} nella scheda di \siglasaes{UC-ACQ-03}
+(\emph{Completare l'acquisto}). L'invio degli avvisi di variazione
+è descritto come comportamento \emph{Should} nella scheda di
+\siglasaes{UC-EVT-02} (\emph{Modificare un evento}).

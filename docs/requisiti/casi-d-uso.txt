@@ -1,0 +1,1717 @@
+Casi d’uso
+
+Aree funzionali
+
+I requisiti del Capitolo [chap:contesto-requisiti] sono raggruppati per attore, così da rendere esplicite le funzionalità richieste da ciascun ruolo. I casi d’uso sono organizzati per area funzionale secondo due principi.
+
+-  Coesione. Una stessa area raccoglie i casi d’uso che riguardano uno stesso insieme di funzionalità. Ad esempio, la prenotazione temporanea dei biglietti, il pagamento e la consultazione dei biglietti acquistati rientrano tutti nell’area Acquisto.
+
+-  Casi d’uso condivisi. Quando più ruoli partecipano allo stesso caso d’uso, questo viene descritto una sola volta e associato a tutti gli attori coinvolti. Ad esempio, l’autenticazione è condivisa da clienti, organizzatori, staff e amministratori e rientra nell’area Account e accesso.
+
+La Tabella 1.1 presenta le aree funzionali e le sigle utilizzate negli identificativi dei casi d’uso.
+
+  Sigla  Area funzionale  Contenuto
+  Sigla  Area funzionale  Contenuto
+  ACC  Account e accesso  Registrazione dei clienti e autenticazione degli utenti.
+  CAT  Catalogo eventi  Ricerca e consultazione degli eventi pubblicati, valutazioni e recensioni.
+  ACQ  Acquisto  Prenotazione temporanea e scadenza, pagamento, emissione, consultazione e stampa dei biglietti.
+  EVT  Gestione eventi  Creazione, configurazione e pubblicazione degli eventi da parte degli organizzatori.
+  STF  Gestione dello staff  Gestione degli account dello staff e assegnazione degli addetti agli eventi.
+  ACS  Controllo accessi  Consultazione degli eventi assegnati, verifica dei biglietti e registrazione degli ingressi.
+  REP  Vendite e reportistica  Consultazione di ordini e biglietti, cruscotti delle vendite, monitoraggio delle commissioni e riepilogo degli ingressi.
+  ADM  Amministrazione della piattaforma  Registrazione degli organizzatori, gestione delle impostazioni condivise e consultazione degli eventi della piattaforma.
+
+  : Aree funzionali della piattaforma
+
+Catalogo dei casi d’uso
+
+La Tabella 1.2 elenca i casi d’uso della piattaforma secondo le aree funzionali definite nella Sezione 1.1. Ogni identificativo è formato dal prefisso UC, dalla sigla dell’area e da un numero progressivo. Ad esempio, UC-ACQ-01 identifica il primo caso d’uso dell’area Acquisto.
+
+Per ciascun caso sono indicati l’attore primario, la priorità e i requisiti funzionali di riferimento. Uno stesso requisito può essere sviluppato in più casi d’uso. Ad esempio, RF-CLI-03 riguarda sia la creazione della prenotazione sia il rilascio dei biglietti alla sua scadenza.
+
+  ID  Caso d’uso  Attore primario  Priorità  Requisiti
+  ID  Caso d’uso  Attore primario  Priorità  Requisiti
+  UC-ACC-01  Registrarsi come cliente  Visitatore  Must / Could  RF-CLI-01RF-CLI-10
+  UC-ACC-02  Autenticarsi  Utente registrato  Must / Could  RF-CLI-01RF-CLI-10
+  UC-ACC-03  Accedere con Google  Visitatore, Cliente  Could  RF-CLI-10
+  UC-CAT-01  Cercare e consultare eventi  Visitatore, Cliente  Must / Could  RF-CLI-02RF-ORG-07
+  UC-CAT-02  Valutare e recensire un evento  Cliente  Could  RF-CLI-09
+  UC-ACQ-01  Prenotare biglietti  Cliente  Must  RF-CLI-03
+  UC-ACQ-02  Selezionare i posti sulla mappa  Cliente  Could  RF-CLI-08
+  UC-ACQ-03  Completare l’acquisto  Cliente  Must / Should  RF-CLI-04RF-CLI-06RF-CLI-07
+  UC-ACQ-04  Far scadere le prenotazioni  Timer  Must  RF-CLI-03
+  UC-ACQ-05  Consultare e stampare i propri biglietti  Cliente  Must  RF-CLI-05
+  UC-EVT-01  Creare un evento  Organizzatore  Must  RF-ORG-01
+  UC-EVT-02  Modificare un evento  Organizzatore  Must / Should  RF-ORG-01
+  UC-EVT-03  Configurare le categorie di biglietto  Organizzatore  Must  RF-ORG-02
+  UC-EVT-04  Pubblicare un evento  Organizzatore  Must  RF-ORG-01
+  UC-EVT-05  Configurare la mappa dei posti  Organizzatore  Could  RF-ORG-06
+  UC-EVT-06  Personalizzare pagina pubblica e biglietti  Organizzatore  Could  RF-ORG-07
+  UC-STF-01  Gestire gli account dello staff  Organizzatore  Must  RF-ORG-04
+  UC-STF-02  Assegnare lo staff agli eventi  Organizzatore  Must  RF-ORG-04
+  UC-ACS-01  Consultare gli eventi assegnati  Staff  Must  RF-STF-01
+  UC-ACS-02  Verificare un biglietto  Staff  Must  RF-STF-02
+  UC-ACS-03  Registrare un ingresso  Staff  Must  RF-STF-03
+  UC-REP-01  Consultare ordini e biglietti dei propri eventi  Organizzatore  Must  RF-ORG-03
+  UC-REP-02  Consultare il cruscotto vendite  Organizzatore  Should  RF-ORG-05
+  UC-REP-03  Consultare il cruscotto della piattaforma  Amministratore  Should  RF-ADM-04
+  UC-REP-04  Monitorare vendite lorde e commissioni  Amministratore  Should  RF-ADM-05
+  UC-ADM-01  Registrare un organizzatore  Amministratore  Must  RF-ADM-01
+  UC-ADM-02  Gestire le categorie di evento  Amministratore  Must  RF-ADM-02
+  UC-ADM-03  Configurare la commissione della piattaforma  Amministratore  Must  RF-ADM-02
+  UC-ADM-04  Cercare e consultare gli eventi della piattaforma  Amministratore  Must / Should  RF-ADM-03RF-ADM-04RF-ADM-05
+
+  : Catalogo dei casi d’uso e requisiti di riferimento
+
+Quando una scheda copre requisiti con priorità diverse, la tabella riporta entrambe le priorità e la scheda indica a quale flusso si applica ciascuna.
+
+Nel caso UC-ACC-02, Utente registrato indica il ruolo comune a Cliente, Organizzatore, Staff e Amministratore. RF-CLI-01 è il riferimento esplicito della traccia per l’autenticazione del cliente.
+
+Per UC-ACQ-03, il pagamento simulato (RF-CLI-04) è Must. Il pagamento tramite fornitore esterno in ambiente di test (RF-CLI-06) e la conferma via email (RF-CLI-07) sono Should.
+
+Per UC-EVT-02, la modifica dell’evento è Must. L’invio via email degli avvisi di variazione è Should e costituisce un’estensione rispetto ai requisiti della traccia, che prevedono l’email solo per le conferme d’acquisto.
+
+Per UC-CAT-01, la consultazione del catalogo è Must. La consultazione della pagina pubblica dell’organizzatore, personalizzata secondo RF-ORG-07, è Could.
+
+Relazioni tra casi d’uso
+
+La relazione include indica che il caso d’uso di base esegue sempre il comportamento del caso incluso. La relazione extend indica che un caso d’uso aggiunge un comportamento al caso di base quando si verifica una determinata condizione.
+
+-  UC-ACS-03 (Registrare un ingresso) include UC-ACS-02 (Verificare un biglietto). Prima di registrare l’ingresso, il sistema verifica la validità del biglietto per l’evento selezionato. Lo staff può verificare un biglietto anche senza registrare l’ingresso.
+
+-  UC-ACQ-02 (Selezionare i posti sulla mappa) estende UC-ACQ-01 (Prenotare biglietti). La selezione dei posti si applica agli eventi per i quali è disponibile una mappa interattiva dei posti numerati.
+
+-  UC-ACC-03 (Accedere con Google) estende UC-ACC-02 (Autenticarsi) e UC-ACC-01 (Registrarsi come cliente). Il flusso si attiva quando l’utente sceglie Accedi con Google dalla schermata di accesso o di registrazione, se l’opzione è disponibile.
+
+-  UC-ACQ-04 (Far scadere le prenotazioni) estende UC-ACQ-03 (Completare l’acquisto). Il comportamento si aggiunge quando il pagamento è rifiutato o non può essere avviato dopo la scadenza originaria, oppure quando si raggiunge il tempo massimo di attesa dell’esito. Negli altri casi UC-ACQ-04 è avviato dal Timer alla scadenza della prenotazione. È quindi anche un caso d’uso autonomo, con il Timer come attore primario: nel diagramma dei casi d’uso compare sia come estensione di UC-ACQ-03 sia associato al Timer.
+
+Per le operazioni riservate, la presenza di una sessione autenticata con il ruolo richiesto è indicata come precondizione nelle rispettive schede. L’interazione con il fornitore di pagamento esterno e l’invio della conferma via email sono descritti come comportamenti Should nella scheda di UC-ACQ-03 (Completare l’acquisto). L’invio degli avvisi di variazione è descritto come comportamento Should nella scheda di UC-EVT-02 (Modificare un evento).
+
+Specifica dei casi d’uso
+
+Per ciascun caso d’uso del catalogo sono descritti gli attori, le condizioni iniziali, l’esito atteso e la sequenza delle interazioni con la piattaforma. I flussi alternativi richiamano il passo del flusso principale da cui si diramano.
+
+Account e accesso
+
+UC-ACC-01 – Registrarsi come cliente
+
+  Campo  Descrizione
+  Campo  Descrizione
+  Area  ACC – Account e accesso
+  Attore primario  Visitatore.
+  Attore secondario  Google Identity Provider, coinvolto solo nel flusso facoltativo di accesso con Google.
+  Priorità  Must. Could per il flusso facoltativo di accesso con Google.
+  Requisito di riferimento  RF-CLI-01 per la registrazione. RF-CLI-10 per il flusso facoltativo con Google.
+  Precondizione  Il visitatore non dispone di una sessione autenticata.
+  Evento di avvio  Il visitatore sceglie di registrarsi.
+  Postcondizioni di successo  L’utente dispone di una sessione autenticata con ruolo Cliente. Nel flusso principale, il sistema ha creato un nuovo account. Nel flusso facoltativo con Google, la sessione è associata a un account Cliente esistente oppure a un nuovo account creato secondo UC-ACC-03.
+
+  : Scheda del caso d’uso UC-ACC-01
+
+Flusso principale
+
+1.  Il visitatore avvia la registrazione.
+
+2.  Il sistema presenta il modulo e richiede nome, cognome, indirizzo email e password.
+
+3.  Il visitatore compila e invia il modulo.
+
+4.  Il sistema verifica che i dati richiesti siano presenti e validi.
+
+5.  Il sistema verifica che l’indirizzo email non sia già associato a un account.
+
+6.  Il sistema crea l’account con ruolo Cliente e lo associa all’indirizzo email indicato.
+
+7.  Il sistema avvia una sessione autenticata e conferma la registrazione.
+
+Flussi alternativi
+
+1a – Registrazione durante la selezione dei biglietti
+
+  Il visitatore sceglie di registrarsi dopo che il sistema gli ha chiesto di autenticarsi per prenotare. Il flusso prosegue dal passo 2. Dopo il passo 7, il sistema lo riporta alla selezione dei biglietti (UC-ACQ-01).
+
+2a – Accesso con Google (Could)
+
+  Se l’opzione è disponibile, il visitatore sceglie di proseguire con Google. Il sistema esegue UC-ACC-03 (Accedere con Google).
+
+Eccezioni
+
+4a – Dati mancanti o non validi
+
+  Il sistema indica i campi da correggere. Il visitatore può correggere i dati e inviare nuovamente il modulo dal passo 3.
+
+5a – Indirizzo email già registrato
+
+  Il sistema segnala che l’indirizzo è già in uso e propone di accedere all’account esistente (UC-ACC-02). Il flusso di registrazione termina senza creare un account.
+
+6a – Creazione dell’account non riuscita
+
+  Il sistema comunica al visitatore che può riprovare. La registrazione termina senza lasciare un account parziale.
+
+Requisito speciale
+
+La password deve avere almeno otto caratteri ed essere memorizzata con una funzione di hash adatta alle password.
+
+UC-ACC-02 – Autenticarsi
+
+  Campo  Descrizione
+  Campo  Descrizione
+  Area  ACC – Account e accesso
+  Attore primario  Utente registrato con ruolo Cliente, Organizzatore, Staff o Amministratore.
+  Attore secondario  Google Identity Provider, coinvolto solo nella modalità facoltativa di accesso con Google.
+  Priorità  Must. Could per la modalità facoltativa di accesso con Google.
+  Requisito di riferimento  RF-CLI-01 per l’autenticazione del cliente. RF-CLI-10 per l’accesso facoltativo con Google.
+  Precondizione  L’utente non dispone di una sessione autenticata. Per il flusso con email e password, possiede un account sulla piattaforma.
+  Evento di avvio  L’utente sceglie di accedere oppure tenta di utilizzare una funzionalità riservata.
+  Postcondizioni di successo  Il sistema ha avviato una sessione autenticata associata all’identità e al ruolo dell’utente. Per Organizzatore e Staff, la sessione è associata anche al relativo organizzatore.
+
+  : Scheda del caso d’uso UC-ACC-02
+
+Flusso principale
+
+1.  L’utente avvia l’accesso.
+
+2.  Il sistema richiede indirizzo email e password.
+
+3.  L’utente inserisce le credenziali e le invia.
+
+4.  Il sistema verifica le credenziali e controlla che l’account sia attivo.
+
+5.  Il sistema avvia la sessione autenticata e indirizza l’utente all’interfaccia del proprio ruolo.
+
+Flussi alternativi
+
+1a – Accesso da una funzionalità riservata
+
+  Il sistema richiede l’autenticazione e il flusso riprende dal passo 2. Dopo il passo 5, se l’utente è autorizzato, il sistema lo riporta alla funzionalità richiesta. Altrimenti lo indirizza all’interfaccia del proprio ruolo.
+
+2a – Accesso con Google (Could)
+
+  Se l’opzione è disponibile, chi accede come cliente può scegliere Google. L’autenticazione prosegue secondo UC-ACC-03 (Accedere con Google).
+
+4a – Primo accesso con credenziali temporanee
+
+  Se le credenziali sono valide e la password è temporanea, il sistema richiede all’utente di impostarne una nuova. Se la nuova password non rispetta i criteri previsti, il sistema chiede di correggerla. Dopo l’aggiornamento, il flusso riprende dal passo 5.
+
+Eccezioni
+
+4b – Credenziali non valide o account disattivato
+
+  Il sistema mostra un messaggio generico di accesso non riuscito. Non avvia alcuna sessione e ripropone il modulo di accesso dal passo 2.
+
+4c – Limite di tentativi raggiunto
+
+  Il sistema limita temporaneamente ulteriori tentativi di accesso e invita l’utente a riprovare più tardi.
+
+Requisito speciale
+
+Il sistema trasmette le credenziali su un canale cifrato e fa scadere la sessione dopo un periodo di inattività. Per ogni operazione riservata, il sistema verifica l’identità e il ruolo dell’utente e, quando l’operazione riguarda i dati di un organizzatore, il suo ambito di accesso.
+
+UC-ACC-03 – Accedere con Google
+
+  Campo  Descrizione
+  Campo  Descrizione
+  Area  ACC – Account e accesso
+  Attore primario  Visitatore o Cliente privo di una sessione autenticata.
+  Attore secondario  Google Identity Provider.
+  Priorità  Could
+  Requisito di riferimento  RF-CLI-10.
+  Precondizione  L’utente dispone di un account Google e l’opzione di accesso con Google è disponibile.
+  Evento di avvio  L’utente sceglie Accedi con Google durante l’autenticazione (UC-ACC-02) o la registrazione (UC-ACC-01).
+  Postcondizioni di successo  L’utente dispone di una sessione autenticata con ruolo Cliente. Se è stato creato un nuovo account, il sistema lo ha associato all’identità Google usata per l’accesso.
+
+  : Scheda del caso d’uso UC-ACC-03
+
+Flusso principale
+
+1.  L’utente sceglie Accedi con Google.
+
+2.  Il sistema indirizza l’utente a Google.
+
+3.  L’utente seleziona il proprio account Google e completa l’autenticazione richiesta.
+
+4.  Google restituisce l’esito dell’autenticazione e il sistema verifica l’identità ricevuta.
+
+5.  Il sistema individua l’account Cliente attivo già collegato a tale identità.
+
+6.  Il sistema apre una sessione autenticata con ruolo Cliente e prosegue dal punto da cui era stato avviato l’accesso.
+
+Flussi alternativi
+
+5a – Primo accesso senza un account sulla piattaforma
+
+  Se l’identità Google non è collegata e l’indirizzo email verificato non è associato ad alcun account sulla piattaforma, il sistema crea un account con ruolo Cliente e lo collega all’identità Google. Il flusso prosegue dal passo 6.
+
+5b – Account Cliente esistente da collegare
+
+  Se l’identità Google non è ancora collegata e l’indirizzo email verificato appartiene a un account Cliente attivo, il sistema chiede all’utente di autenticarsi con le credenziali di quell’account (UC-ACC-02). Dopo l’autenticazione, il sistema chiede al cliente di confermare il collegamento. Se il cliente conferma, il sistema collega l’identità Google all’account esistente. Se il cliente annulla, l’accesso appena effettuato resta valido e l’identità Google non viene collegata.
+
+Eccezioni
+
+3a – Accesso annullato
+
+  Il sistema riporta l’utente alla schermata da cui aveva avviato l’accesso. Il tentativo termina senza aprire una sessione o creare un account.
+
+4a – Google non disponibile o risposta non verificabile
+
+  Il sistema segnala che l’accesso con Google non è riuscito e ripropone l’accesso con email e password (UC-ACC-02).
+
+5c – Ruolo diverso da Cliente
+
+  Il sistema rifiuta l’accesso con Google. L’utente può tornare alla schermata di autenticazione della piattaforma.
+
+Catalogo eventi
+
+UC-CAT-01 – Cercare e consultare eventi
+
+  Campo  Descrizione
+  Campo  Descrizione
+  Area  CAT – Catalogo eventi
+  Attore primario  Visitatore o Cliente.
+  Attore secondario  Nessuno.
+  Priorità  Must. Could per la pagina pubblica dell’organizzatore.
+  Requisito di riferimento  RF-CLI-02. RF-ORG-07 per la pagina pubblica dell’organizzatore.
+  Precondizione  Nessuna. Il catalogo è pubblico.
+  Evento di avvio  L’utente apre il catalogo degli eventi.
+  Postcondizioni di successo  L’utente ha consultato un evento in stato Pubblicato o In corso e ha visualizzato i prezzi e la disponibilità dei biglietti per categoria.
+
+  : Scheda del caso d’uso UC-CAT-01
+
+Flusso principale
+
+1.  L’utente apre il catalogo.
+
+2.  Il sistema mostra gli eventi in stato Pubblicato o In corso, ordinati per data. Per ciascun evento mostra titolo, data, luogo, categoria, immagine di copertina e prezzo minimo, se disponibile.
+
+3.  L’utente specifica uno o più criteri di ricerca, come testo libero, categoria, intervallo di date, luogo o organizzatore.
+
+4.  Il sistema mostra gli eventi che soddisfano i criteri.
+
+5.  L’utente seleziona un evento.
+
+6.  Il sistema mostra la descrizione dell’evento, l’organizzatore, la data e l’ora, il luogo e l’immagine di copertina. Per ciascuna categoria di biglietto mostra il prezzo, il periodo di vendita e la disponibilità.
+
+Flussi alternativi
+
+1a – Accesso diretto al dettaglio
+
+  L’utente apre il collegamento a un evento in stato Pubblicato o In corso e il flusso prosegue dal passo 6.
+
+1b – Evento concluso da I miei biglietti (Could)
+
+  Se la funzionalità di recensione è disponibile, il cliente può aprire dalla sezione I miei biglietti (UC-ACQ-05, flusso 4c) il dettaglio di un evento in stato Concluso. Il sistema mostra i dati dell’evento e le eventuali recensioni. Le vendite risultano chiuse.
+
+3a – Consultazione senza criteri di ricerca
+
+  L’utente consulta l’elenco del passo 2 e seleziona un evento. Il flusso prosegue dal passo 6.
+
+6a – Vendite non ancora aperte o già chiuse
+
+  Il sistema indica lo stato della categoria interessata e impedisce di selezionarla per la prenotazione.
+
+6b – Categoria esaurita
+
+  Il sistema segnala che i biglietti della categoria sono esauriti e impedisce di selezionarla per la prenotazione.
+
+6c – Recensioni disponibili (Could)
+
+  Se la funzionalità è disponibile e l’evento ha ricevuto recensioni, il sistema mostra la valutazione media e le recensioni (UC-CAT-02).
+
+6d – Pagina pubblica dell’organizzatore (Could)
+
+  Se la funzionalità è disponibile, dal dettaglio dell’evento l’utente apre la pagina pubblica dell’organizzatore. Il sistema la mostra con l’aspetto configurato dall’organizzatore (UC-EVT-06) e con l’elenco dei suoi eventi in stato Pubblicato o In corso. Se l’utente seleziona uno di questi eventi, il flusso prosegue dal passo 6.
+
+Eccezioni
+
+4a – Nessun risultato
+
+  Il sistema informa l’utente che nessun evento corrisponde ai criteri inseriti. L’utente può modificarli e ripetere la ricerca dal passo 3.
+
+Requisito speciale
+
+La disponibilità mostrata nel dettaglio è indicativa e può cambiare durante la consultazione. Il sistema la verifica nuovamente prima di confermare la prenotazione (UC-ACQ-01).
+
+UC-CAT-02 – Valutare e recensire un evento
+
+  Campo  Descrizione
+  Campo  Descrizione
+  Area  CAT – Catalogo eventi
+  Attore primario  Cliente.
+  Attore secondario  Nessuno.
+  Priorità  Could
+  Requisito di riferimento  RF-CLI-09.
+  Precondizione  Il cliente dispone di una sessione autenticata.
+  Evento di avvio  Il cliente sceglie di recensire un evento dal relativo dettaglio o dalla sezione dei biglietti acquistati (UC-ACQ-05).
+  Postcondizioni di successo  La recensione è associata al cliente e all’evento ed è visibile nel dettaglio dell’evento. La valutazione media tiene conto del nuovo voto.
+
+  : Scheda del caso d’uso UC-CAT-02
+
+Flusso principale
+
+1.  Il cliente sceglie di recensire un evento.
+
+2.  Il sistema verifica che l’evento sia in stato Concluso, che almeno uno dei biglietti acquistati dal cliente per quell’evento risulti utilizzato (UC-ACS-03) e che il cliente non abbia già recensito l’evento.
+
+3.  Il sistema presenta il modulo con un voto da 1 a 5 e un campo facoltativo per il commento.
+
+4.  Il cliente seleziona il voto, inserisce eventualmente un commento e invia il modulo.
+
+5.  Il sistema verifica i dati della recensione. Al momento del salvataggio controlla nuovamente che il cliente non abbia già recensito l’evento. Il controllo e il salvataggio avvengono in un’unica operazione. Se la recensione viene salvata, il sistema aggiorna la valutazione media dell’evento. Se esiste già una recensione del cliente per l’evento, si applica l’eccezione 5b.
+
+6.  Il sistema conferma la pubblicazione. La recensione è visibile nel dettaglio dell’evento (UC-CAT-01).
+
+Eccezioni
+
+2a – Evento non concluso o nessun biglietto utilizzato
+
+  Il sistema indica il motivo per cui il cliente non può recensire l’evento: l’evento non è ancora in stato Concluso, oppure nessuno dei biglietti acquistati dal cliente per quell’evento risulta utilizzato. Il caso d’uso termina.
+
+2b – Evento già recensito
+
+  Il sistema mostra la recensione già pubblicata dal cliente. Il caso d’uso termina senza registrare una seconda recensione.
+
+5a – Dati della recensione non validi
+
+  Se il voto è assente o fuori dall’intervallo previsto, oppure il commento supera la lunghezza massima, il sistema indica il campo da correggere. Il cliente può inviare nuovamente il modulo dal passo 4.
+
+5b – Recensione già pubblicata durante la compilazione
+
+  Se una recensione dello stesso cliente per l’evento è stata salvata nel frattempo, il sistema mostra quella già pubblicata. La seconda richiesta non registra una recensione e non aggiunge un voto alla media. Il caso d’uso termina.
+
+Acquisto
+
+UC-ACQ-01 – Prenotare biglietti
+
+  Campo  Descrizione
+  Campo  Descrizione
+  Area  ACQ – Acquisto
+  Attore primario  Cliente.
+  Attore secondario  Nessuno.
+  Priorità  Must
+  Requisito di riferimento  RF-CLI-03.
+  Precondizione  L’utente sta consultando il dettaglio di un evento in stato Pubblicato (UC-CAT-01).
+  Evento di avvio  L’utente sceglie di acquistare biglietti per l’evento.
+  Postcondizioni di successo  Il cliente dispone di una prenotazione in stato Attiva con una scadenza. I biglietti riservati sono sottratti alla disponibilità delle categorie interessate e restano indisponibili agli altri clienti finché la prenotazione è valida.
+
+  : Scheda del caso d’uso UC-ACQ-01
+
+Flusso principale
+
+1.  L’utente sceglie di acquistare biglietti per l’evento. Se è autenticato come Cliente, il sistema verifica se ha già una prenotazione in stato Attiva o In pagamento per lo stesso evento. Se non ne trova, il flusso prosegue dal passo 2. Altrimenti si applica il flusso 1b o 1c.
+
+2.  Il sistema mostra le categorie acquistabili, con il prezzo e la disponibilità di ciascuna.
+
+3.  Il cliente seleziona le quantità desiderate per una o più categorie. Il sistema mostra il riepilogo con le categorie selezionate, le quantità, l’importo totale, la data, l’ora e il luogo dell’evento. Il cliente verifica il riepilogo e conferma la richiesta di prenotazione.
+
+4.  Il sistema verifica che la quantità totale rispetti il limite previsto per una singola prenotazione.
+
+5.  Il sistema verifica che data, ora e luogo dell’evento e l’importo totale coincidano con quelli confermati dal cliente al passo 3. Verifica inoltre che le categorie siano ancora in vendita, che tutti i biglietti richiesti siano disponibili e che il cliente non abbia, nel frattempo, un’altra prenotazione in stato Attiva o In pagamento per lo stesso evento. Se tutti i controlli hanno esito positivo, il sistema crea la prenotazione e riserva tutti i biglietti richiesti. I controlli e la creazione della prenotazione avvengono in un’unica operazione, anche rispetto ad altre richieste dello stesso cliente e alle modifiche dell’evento da parte dell’organizzatore. Da quel momento decorre il tempo per avviare il pagamento e gli altri clienti non possono prenotare né acquistare i biglietti riservati.
+
+6.  Il sistema mostra il riepilogo con i biglietti riservati, l’importo totale e il tempo residuo. Il cliente può procedere con UC-ACQ-03 (Completare l’acquisto).
+
+Flussi alternativi
+
+1a – Utente privo di una sessione autenticata
+
+  Il sistema propone di autenticarsi (UC-ACC-02) o di registrarsi (UC-ACC-01). Se l’utente ottiene una sessione come Cliente, il sistema esegue il controllo del passo 1 per l’evento selezionato.
+
+1b – Prenotazione già attiva per lo stesso evento
+
+  Il sistema mostra la prenotazione esistente. Prima di riutilizzarla o sostituirla, verifica che sia ancora valida e che il pagamento non sia stato avviato. Se il cliente sceglie di riutilizzarla, il flusso prosegue dal passo 6 con la scadenza originaria. Se sceglie di sostituirla, il sistema avvisa che la prenotazione precedente sarà annullata prima della nuova selezione e che i relativi biglietti potrebbero non essere più disponibili. Se il cliente conferma, il sistema annulla la prenotazione precedente, libera i relativi biglietti e riprende dal passo 2. Se nel frattempo è iniziato il pagamento, si applica il flusso 1c. Se la prenotazione è nello stato Scaduta, il cliente può riprendere la selezione dal passo 2.
+
+1c – Pagamento già in corso per lo stesso evento
+
+  Il sistema mostra lo stato del pagamento (UC-ACQ-03). La prenotazione esistente resta associata al pagamento e il caso d’uso termina senza creare una nuova prenotazione.
+
+2a – Selezione dei posti sulla mappa (Could)
+
+  Se l’evento offre una mappa interattiva e il cliente sceglie di usarla, i passi da 2 a 5 sono sostituiti dal flusso di UC-ACQ-02. Se la prenotazione dei posti riesce, il flusso riprende dal passo 6 con la prenotazione già attiva.
+
+Eccezioni
+
+4a – Limite per prenotazione superato
+
+  Il sistema indica il limite consentito. Il cliente può modificare le quantità dal passo 3.
+
+5a – Disponibilità insufficiente
+
+  Se almeno una categoria non ha abbastanza biglietti, il sistema non riserva alcun biglietto per la richiesta e mostra la disponibilità aggiornata. Il cliente può modificare la selezione dal passo 3.
+
+5b – Vendite chiuse durante la selezione
+
+  Il sistema informa il cliente che la categoria interessata non è più acquistabile e non riserva alcun biglietto per la richiesta. Il flusso riprende dal passo 2 con le categorie ancora in vendita.
+
+5c – Prenotazione non riuscita
+
+  Se il sistema non riesce a creare la prenotazione, nessun biglietto resta riservato per la richiesta. Il sistema segnala il problema e invita il cliente a riprovare.
+
+5d – Dati dell’evento o importo cambiati durante la selezione
+
+  Se data, ora, luogo o importo totale sono cambiati dopo la conferma, il sistema indica la variazione e mostra i dati aggiornati. Per questa richiesta non crea alcuna prenotazione. Il flusso riprende dal passo 2 e il cliente deve confermare nuovamente il riepilogo al passo 3.
+
+5e – Altra prenotazione per lo stesso evento
+
+  Se nel frattempo è stata creata un’altra prenotazione del cliente per lo stesso evento, il sistema non crea la nuova prenotazione e mostra quella esistente. Si applica il flusso 1b se la prenotazione esistente è Attiva, il flusso 1c se è In pagamento.
+
+Requisito speciale
+
+In presenza di richieste concorrenti, il sistema può riservare solo i biglietti effettivamente disponibili al momento della conferma. L’invio ripetuto della stessa richiesta non deve creare prenotazioni duplicate. Un cliente non può avere più di una prenotazione in stato Attiva o In pagamento per lo stesso evento, anche in presenza di richieste concorrenti.
+
+UC-ACQ-02 – Selezionare i posti sulla mappa
+
+  Campo  Descrizione
+  Campo  Descrizione
+  Area  ACQ – Acquisto
+  Attore primario  Cliente.
+  Attore secondario  Nessuno.
+  Priorità  Could
+  Requisito di riferimento  RF-CLI-08, con le condizioni di prenotazione definite in RF-CLI-03.
+  Precondizione  Il cliente è autenticato e ha avviato UC-ACQ-01 per un evento in stato Pubblicato con una mappa interattiva dei posti configurata (UC-EVT-05).
+  Evento di avvio  Il cliente sceglie di selezionare i posti sulla mappa durante la prenotazione.
+  Postcondizioni di successo  Il cliente dispone di una prenotazione in stato Attiva con una scadenza. Ciascun posto confermato è riservato al cliente con la relativa categoria e il relativo prezzo. Finché la prenotazione è valida, il posto è indisponibile agli altri clienti.
+
+  : Scheda del caso d’uso UC-ACQ-02
+
+Flusso principale
+
+1.  Il sistema mostra la mappa con sezioni, file e posti. Per ciascun posto indica la categoria, il prezzo e lo stato (Libero, Riservato o Venduto, Sezione [sec:stati-biglietto-posti]).
+
+2.  Il cliente seleziona uno o più posti indicati come liberi.
+
+3.  Il sistema mostra il riepilogo della selezione con i posti scelti, le rispettive categorie, l’importo totale e i dati dell’evento: data, ora e luogo.
+
+4.  Il cliente conferma la richiesta di prenotazione per i posti selezionati.
+
+5.  Il sistema verifica che data, ora e luogo dell’evento e l’importo totale coincidano con quelli mostrati nel riepilogo confermato al passo 4. Verifica inoltre che la selezione rispetti il limite per prenotazione, che le categorie siano ancora in vendita, che tutti i posti selezionati appartengano alla mappa in uso e siano disponibili e che il cliente non abbia, nel frattempo, un’altra prenotazione in stato Attiva o In pagamento per lo stesso evento. Se i controlli hanno esito positivo, il sistema crea la prenotazione e riserva tutti i posti al cliente. I controlli e la creazione della prenotazione avvengono in un’unica operazione. Da quel momento decorre il tempo per avviare il pagamento e gli altri clienti non possono prenotare né acquistare i posti riservati.
+
+6.  Il flusso riprende dal passo 6 di UC-ACQ-01. Il sistema mostra il riepilogo della prenotazione e il tempo residuo.
+
+Flussi alternativi
+
+2a – Deselezione di un posto
+
+  Prima della conferma, il cliente rimuove un posto dalla selezione. Il sistema aggiorna il riepilogo al passo 3 e il cliente può continuare a modificare la selezione.
+
+Eccezioni
+
+5a – Uno o più posti non sono più disponibili
+
+  Se, alla conferma, almeno un posto selezionato non è più presente nella mappa oppure è stato riservato o venduto, il sistema non crea la prenotazione e non riserva alcun posto della selezione. Mostra la mappa aggiornata, indica quali posti non sono più disponibili e consente al cliente di rivedere la selezione dal passo 2.
+
+5b – Limite per prenotazione superato
+
+  Il sistema indica il numero massimo di posti prenotabili. Il cliente può ridurre la selezione dal passo 2.
+
+5c – Vendite chiuse durante la selezione
+
+  Il sistema aggiorna la mappa, indica i posti che non sono più acquistabili e non riserva alcun posto per la richiesta. Se rimangono posti acquistabili, il cliente può modificare la selezione dal passo 2. Altrimenti il caso d’uso termina.
+
+5d – Prenotazione non riuscita
+
+  Se il sistema non riesce a creare la prenotazione, nessun posto resta riservato per la richiesta. Il sistema segnala il problema e invita il cliente a riprovare.
+
+5e – Dati dell’evento o importo cambiati durante la selezione
+
+  Se data, ora, luogo o importo totale sono cambiati dopo la conferma, il sistema indica la variazione e mostra i valori aggiornati. Per questa richiesta non riserva alcun posto. Il flusso riprende dal passo 1 con la mappa in uso. Il cliente verifica i posti disponibili e conferma di nuovo il riepilogo al passo 4.
+
+5f – Altra prenotazione per lo stesso evento
+
+  Se nel frattempo è stata creata un’altra prenotazione del cliente per lo stesso evento, il sistema non riserva alcun posto e mostra la prenotazione esistente. Si applica il flusso 1b o 1c di UC-ACQ-01.
+
+Requisito speciale
+
+Se più clienti confermano contemporaneamente la selezione dello stesso posto, al massimo una delle richieste può ottenere la riserva. Le altre richieste seguono l’eccezione 5a.
+
+UC-ACQ-03 – Completare l’acquisto
+
+  Campo  Descrizione
+  Campo  Descrizione
+  Area  ACQ – Acquisto
+  Attore primario  Cliente.
+  Attore secondario  Servizio di pagamento e Servizio email, coinvolti nelle rispettive funzionalità Should.
+  Priorità  Must per l’acquisto con pagamento simulato. Should per il pagamento tramite provider esterno e per la conferma via email.
+  Requisito di riferimento  RF-CLI-04, RF-CLI-06 e RF-CLI-07.
+  Precondizione  Il cliente è autenticato e ha una prenotazione a lui intestata, creata con UC-ACQ-01 o UC-ACQ-02.
+  Evento di avvio  Il cliente sceglie di completare l’acquisto dal riepilogo della prenotazione.
+  Postcondizioni di successo  L’ordine è nello stato Completato e la prenotazione è convertita in acquisto. I biglietti o i posti associati risultano venduti. I biglietti digitali, ciascuno con un codice QR univoco, sono disponibili al cliente (UC-ACQ-05).
+
+  : Scheda del caso d’uso UC-ACQ-03
+
+Flusso principale
+
+1.  Il cliente apre il riepilogo della prenotazione. Il sistema mostra i biglietti riservati, l’importo totale, il tempo residuo per avviare il pagamento e i dati correnti dell’evento, inclusi data, ora e luogo. Se questi dati differiscono da quelli confermati al momento della prenotazione, il sistema evidenzia le variazioni.
+
+2.  Il cliente sceglie il metodo di pagamento, conferma i dati dell’evento mostrati nel riepilogo e richiede l’avvio del pagamento.
+
+3.  Il sistema verifica che la prenotazione appartenga al cliente e che per essa non esistano né un pagamento già confermato né un tentativo di pagamento in corso.
+
+4.  Il sistema verifica che la prenotazione sia ancora valida e che data, ora e luogo dell’evento coincidano con quelli appena confermati dal cliente.
+
+5.  Il sistema ricontrolla le condizioni dei passi 3 e 4. Se sono soddisfatte, crea l’ordine nello stato In attesa di pagamento e pone la prenotazione nello stato In pagamento. Il ricontrollo, la creazione dell’ordine e il cambio di stato avvengono in un’unica operazione rispetto ad altre richieste per la stessa prenotazione e a eventuali modifiche concorrenti dell’evento. Se una condizione non è più soddisfatta, si applica l’eccezione corrispondente e non viene creato un nuovo ordine. Dal passaggio allo stato In pagamento decorre il tempo massimo di attesa dell’esito. Durante l’attesa i biglietti o i posti restano riservati anche se scade il termine originario della prenotazione.
+
+6.  Il sistema esegue il pagamento simulato e riceve un esito positivo entro il tempo massimo di attesa.
+
+7.  Il sistema registra nell’ordine la data e l’ora di conferma del pagamento, l’importo lordo, l’aliquota applicata, l’importo della commissione e il ricavo netto dell’organizzatore. La commissione è calcolata con l’aliquota vigente al momento della conferma del pagamento. Il ricavo netto è pari all’importo lordo meno la commissione. Il sistema converte quindi la prenotazione in acquisto e pone l’ordine nello stato Pagato. I biglietti o i posti risultano venduti.
+
+8.  Il sistema emette tutti i biglietti dell’ordine e assegna a ciascuno un codice QR univoco. Quando tutti i biglietti sono disponibili al cliente, l’ordine passa allo stato Completato e viene contabilizzato nei report di vendita (Sezione [sec:stati-ordine]).
+
+9.  Il sistema mostra la conferma dell’acquisto. Il cliente può consultare i biglietti mediante UC-ACQ-05.
+
+Flussi alternativi
+
+2a – Rinuncia prima del pagamento
+
+  Il cliente annulla l’acquisto prima di avviare il pagamento. Il sistema annulla la prenotazione, libera i biglietti o i posti riservati e conclude il caso d’uso.
+
+6a – Pagamento tramite provider esterno (Should)
+
+  Se il cliente ha scelto il provider esterno al passo 2, il sistema avvia il pagamento in ambiente di test. Il cliente completa l’operazione presso il provider, che comunica l’esito alla piattaforma. Se l’esito è positivo e arriva entro il tempo massimo di attesa, il flusso riprende dal passo 7.
+
+9a – Conferma via email (Should)
+
+  Dopo aver completato l’acquisto, il sistema richiede al Servizio email di inviare al cliente la conferma.
+
+Eccezioni
+
+3a – Pagamento già in corso
+
+  Il sistema mostra lo stato del pagamento esistente. La richiesta ripetuta non genera un secondo ordine né un secondo tentativo di pagamento.
+
+3b – Pagamento già confermato per la prenotazione
+
+  Il sistema recupera l’ordine esistente. Se tutti i biglietti sono disponibili, mostra la conferma dell’acquisto e consente di consultarli tramite UC-ACQ-05. Se l’emissione è ancora in corso, mostra lo stato Biglietti in preparazione, come nell’eccezione 8a. La richiesta termina senza creare un nuovo ordine o avviare un altro pagamento.
+
+4a – Prenotazione scaduta prima dell’avvio
+
+  Il sistema informa il cliente che il tempo a disposizione è terminato. Il pagamento non viene avviato. Il rilascio dei biglietti o dei posti segue UC-ACQ-04.
+
+4b – Dati dell’evento cambiati prima del pagamento
+
+  Se data, ora o luogo sono cambiati dopo l’ultima conferma del cliente, il sistema non avvia il pagamento e torna al passo 1 mostrando la variazione. La prenotazione resta valida fino alla scadenza originaria. Per proseguire, il cliente deve confermare i dati aggiornati al passo 2.
+
+6b – Pagamento rifiutato o impossibile da avviare
+
+  Il sistema registra l’esito negativo e lo comunica al cliente. Se la scadenza originaria della prenotazione non è ancora trascorsa, il sistema chiude il tentativo, annulla l’ordine in attesa e riporta la prenotazione allo stato Attiva, con la stessa scadenza. Il cliente può riprovare dal passo 1. Se la scadenza è già trascorsa, il sistema prosegue con il flusso 2c di UC-ACQ-04.
+
+6c – Tempo massimo di attesa dell’esito raggiunto
+
+  Se il tempo massimo di attesa viene raggiunto e il pagamento è ancora senza esito, il sistema prosegue con il flusso 2b di UC-ACQ-04. Una conferma ricevuta dopo l’annullamento non riapre l’ordine e non produce biglietti. Se il pagamento era stato avviato tramite il provider esterno, il sistema registra l’esito tardivo per consentirne la verifica. Il rimborso automatico è escluso dalla prima versione (Sezione [sec:esclusioni-prima-versione]).
+
+8a – Emissione dei biglietti non completata
+
+  Il sistema mostra al cliente che il pagamento è confermato e che i biglietti sono in preparazione. I biglietti o i posti restano venduti. Il sistema riprende l’emissione sullo stesso ordine, mantenendo i biglietti e i codici QR già generati. Fino al completamento dell’emissione, l’ordine resta nello stato Pagato e non viene contabilizzato nei report di vendita. Eventuali nuove richieste del cliente mostrano lo stato dell’ordine e non avviano un altro pagamento.
+
+9b – Conferma via email non recapitata
+
+  L’acquisto resta valido e i biglietti rimangono consultabili nella piattaforma.
+
+Requisito speciale
+
+Il sistema elabora una sola volta l’esito dello stesso pagamento, anche se lo riceve più volte. Se la conferma del pagamento e il rilascio della prenotazione sono concorrenti, il sistema deve garantire un solo esito definitivo. Un biglietto o un posto risultante venduto non può tornare disponibile per effetto della scadenza.
+
+UC-ACQ-04 – Far scadere le prenotazioni
+
+  Campo  Descrizione
+  Campo  Descrizione
+  Area  ACQ – Acquisto
+  Attore primario  Timer.
+  Attore secondario  Nessuno.
+  Priorità  Must
+  Requisito di riferimento  RF-CLI-03.
+  Precondizione  Esiste una prenotazione in stato Attiva o In pagamento da verificare.
+  Evento di avvio  Il Timer segnala la scadenza della prenotazione o il raggiungimento del tempo massimo di attesa del pagamento. Il rilascio può essere avviato anche da UC-ACQ-03, che questo caso d’uso estende, quando il pagamento viene rifiutato o non può essere avviato dopo la scadenza originaria della prenotazione.
+  Postcondizioni di successo  La prenotazione per cui sono maturate le condizioni di rilascio è nello stato Scaduta. I relativi biglietti o posti sono rilasciati e tornano prenotabili solo se il periodo di vendita è ancora aperto. Se esiste un ordine ancora in attesa di pagamento per quella prenotazione, l’ordine è nello stato Annullato.
+
+  : Scheda del caso d’uso UC-ACQ-04
+
+Flusso principale
+
+1.  Il Timer segnala che la prenotazione ha raggiunto la scadenza.
+
+2.  Il sistema verifica che la prenotazione sia ancora nello stato Attiva, che il suo termine sia scaduto e che non ci sia un pagamento in corso. Se la prenotazione è già nello stato Scaduta o Annullata, si applica l’eccezione 3b oppure, se il rilascio non è stato completato, l’eccezione 3c.
+
+3.  Il sistema pone la prenotazione nello stato Scaduta e rilascia i biglietti o i posti riservati, aggiornando la disponibilità delle categorie interessate. I biglietti o i posti rilasciati sono nuovamente prenotabili solo se il relativo periodo di vendita è ancora aperto.
+
+Flussi alternativi
+
+2a – Pagamento in corso entro il tempo massimo di attesa
+
+  Il sistema mantiene la prenotazione nello stato In pagamento e i biglietti o i posti restano riservati. La gestione dell’esito prosegue secondo UC-ACQ-03.
+
+2b – Tempo massimo di attesa dell’esito raggiunto
+
+  Il sistema verifica che il pagamento sia ancora senza esito e prosegue dal passo 3. Nella stessa operazione che rende disponibili i biglietti o i posti, chiude il tentativo di pagamento e annulla l’ordine ancora in attesa. Se l’acquisto è già stato confermato, si applica l’eccezione 3a.
+
+2c – Esito negativo dopo la scadenza originaria
+
+  Quando UC-ACQ-03 registra un pagamento rifiutato o impossibile da avviare dopo la scadenza originaria, il sistema prosegue dal passo 3. Nella stessa operazione che rende disponibili i biglietti o i posti, chiude il tentativo e annulla l’eventuale ordine ancora in attesa.
+
+Eccezioni
+
+3a – Prenotazione già convertita in acquisto
+
+  Se la conferma del pagamento ha già convertito la prenotazione in acquisto, il sistema mantiene venduti i biglietti o i posti e termina il caso d’uso.
+
+3b – Rilascio già completato
+
+  Se la prenotazione è già nello stato Scaduta o Annullata e il rilascio è stato completato, il sistema termina il caso d’uso senza incrementare di nuovo la disponibilità.
+
+3c – Rilascio non riuscito
+
+  La prenotazione scaduta non può più essere usata per avviare un pagamento. Il sistema ritenta l’operazione prevista dal flusso che ha avviato il rilascio. Se il rilascio è stato avviato dal flusso 2b o 2c, il sistema ripete in un’unica operazione il rilascio dei biglietti o dei posti, la chiusura del tentativo di pagamento e l’annullamento dell’eventuale ordine ancora in attesa. La disponibilità viene aggiornata una sola volta. Se l’operazione risulta già completata, si applica l’eccezione 3b.
+
+Requisito speciale
+
+Il rilascio deve aggiornare lo stato della prenotazione e la disponibilità dei biglietti o dei posti una sola volta, anche in caso di segnalazioni ripetute o concorrenti.
+
+UC-ACQ-05 – Consultare e stampare i propri biglietti
+
+  Campo  Descrizione
+  Campo  Descrizione
+  Area  ACQ – Acquisto
+  Attore primario  Cliente.
+  Attore secondario  Nessuno.
+  Priorità  Must
+  Requisito di riferimento  RF-CLI-05.
+  Precondizione  Il cliente dispone di una sessione autenticata.
+  Evento di avvio  Il cliente apre la sezione I miei biglietti dall’interfaccia web o mobile.
+  Postcondizioni di successo  Il cliente ha visualizzato il biglietto selezionato, incluso il relativo codice QR. Se ha richiesto la stampa, il sistema ha reso disponibile la versione stampabile.
+
+  : Scheda del caso d’uso UC-ACQ-05
+
+Flusso principale
+
+1.  Il cliente apre la sezione I miei biglietti.
+
+2.  Il sistema mostra i biglietti emessi a seguito degli acquisti del cliente (UC-ACQ-03).
+
+3.  Il cliente seleziona un biglietto.
+
+4.  Il sistema verifica che il biglietto appartenga al cliente e ne mostra il dettaglio con evento, data, luogo, categoria, posto se previsto, stato, codice QR univoco e codice completo del biglietto in chiaro.
+
+Flussi alternativi
+
+2a – Ordine con biglietti in preparazione
+
+  Se un ordine del cliente è nello stato Pagato (UC-ACQ-03, eccezione 8a), il sistema lo mostra con l’indicazione Biglietti in preparazione. I biglietti diventano consultabili quando l’ordine passa allo stato Completato.
+
+4a – Stampa del biglietto
+
+  Dopo aver visualizzato il dettaglio, il cliente sceglie di stampare il biglietto. Il sistema rende disponibile una versione stampabile con i dati del biglietto, lo stesso codice QR mostrato a schermo e il codice completo del biglietto stampato in chiaro sotto il QR. Se per il biglietto è prevista una personalizzazione, il sistema applica l’aspetto configurato dall’organizzatore (UC-EVT-06).
+
+4b – Biglietto già utilizzato
+
+  Il sistema mostra il biglietto con lo stato Utilizzato e indica la data e l’ora dell’ingresso registrato (UC-ACS-03).
+
+4c – Consultazione di un evento concluso (Could)
+
+  Se la funzionalità di recensione è disponibile, dal dettaglio di un biglietto acquistato il cliente può aprire il dettaglio dell’evento concluso (UC-CAT-01, flusso 1b). Dal dettaglio può chiedere di recensire l’evento. Il sistema verifica i requisiti per pubblicare la recensione secondo UC-CAT-02.
+
+Eccezioni
+
+2b – Nessun biglietto acquistato
+
+  Il sistema informa il cliente che non ha ancora biglietti e propone di consultare il catalogo degli eventi (UC-CAT-01).
+
+Gestione eventi
+
+L’organizzatore gestisce gli eventi del proprio tenant. Un evento diventa visibile nel catalogo solo dopo la pubblicazione.
+
+UC-EVT-01 – Creare un evento
+
+  Campo  Descrizione
+  Campo  Descrizione
+  Area  EVT – Gestione eventi
+  Attore primario  Organizzatore.
+  Attore secondario  Nessuno.
+  Priorità  Must
+  Requisito di riferimento  RF-ORG-01.
+  Precondizione  L’utente dispone di una sessione autenticata con ruolo Organizzatore.
+  Evento di avvio  L’organizzatore sceglie di creare un nuovo evento dall’area di gestione.
+  Postcondizioni di successo  Il sistema ha salvato l’evento in stato Bozza e lo ha associato al tenant dell’organizzatore. La bozza è disponibile nell’area di gestione del tenant.
+
+  : Scheda del caso d’uso UC-EVT-01
+
+Flusso principale
+
+1.  L’organizzatore sceglie di creare un evento.
+
+2.  Il sistema presenta il modulo per inserire titolo, descrizione, categoria, data e ora di inizio e di fine, nome e indirizzo del luogo e immagine di copertina. Il modulo propone le categorie di evento attive.
+
+3.  L’organizzatore inserisce i dati dell’evento e richiede il salvataggio della bozza.
+
+4.  Il sistema verifica la validità dei dati inseriti, inclusa la coerenza tra inizio e fine dell’evento e l’ammissibilità dell’immagine di copertina. Se l’organizzatore ha selezionato una categoria di evento, il sistema verifica che esista e sia ancora attiva.
+
+5.  Il sistema salva l’evento in stato Bozza e lo associa al tenant dell’organizzatore.
+
+6.  Il sistema conferma il salvataggio e propone di configurare le categorie di biglietto (UC-EVT-03).
+
+Flussi alternativi
+
+3a – Salvataggio di una bozza incompleta
+
+  L’organizzatore lascia vuoti alcuni campi e richiede il salvataggio. Il sistema verifica al passo 4 i dati presenti e, se sono validi, salva la bozza al passo 5. La completezza dei dati viene verificata al momento della pubblicazione (UC-EVT-04).
+
+3b – Riutilizzo di un luogo già configurato
+
+  L’organizzatore seleziona un luogo già usato per un proprio evento. Il sistema precompila nome e indirizzo. Se la funzionalità di gestione della mappa dei posti è disponibile (Could) e per il luogo selezionato è configurata una mappa, il sistema la associa alla bozza al momento del salvataggio (UC-EVT-05). L’organizzatore prosegue con la compilazione del modulo.
+
+Eccezioni
+
+4a – Dati inseriti non validi
+
+  Se un dato inserito non è valido, ad esempio perché la fine dell’evento precede l’inizio o l’immagine ha un formato non ammesso, il sistema indica i campi da correggere. Il flusso riprende dal passo 3.
+
+4b – Categoria di evento non più attiva
+
+  Se la categoria selezionata è stata disattivata o eliminata mentre il modulo era aperto, il sistema indica di scegliere una categoria attiva oppure di lasciare il campo vuoto per salvare una bozza incompleta (flusso 3a). Il flusso riprende dal passo 3.
+
+UC-EVT-02 – Modificare un evento
+
+  Campo  Descrizione
+  Campo  Descrizione
+  Area  EVT – Gestione eventi
+  Attore primario  Organizzatore.
+  Attore secondario  Servizio email, coinvolto nell’invio facoltativo degli avvisi di variazione (Should).
+  Priorità  Must per la modifica dell’evento. Should per gli avvisi di variazione via email.
+  Requisito di riferimento  RF-ORG-01. Gli avvisi di variazione costituiscono un’estensione rispetto ai requisiti della traccia.
+  Precondizione  L’utente dispone di una sessione autenticata con ruolo Organizzatore. L’evento appartiene al suo tenant.
+  Evento di avvio  L’organizzatore apre la scheda di un proprio evento dall’area di gestione per modificarlo.
+  Postcondizioni di successo  Il sistema ha salvato le modifiche. L’evento aggiornato è disponibile nell’area di gestione. Se l’evento è già pubblicato, i dati aggiornati sono visibili nel catalogo (UC-CAT-01).
+
+  : Scheda del caso d’uso UC-EVT-02
+
+Flusso principale
+
+1.  L’organizzatore apre la scheda di uno dei propri eventi.
+
+2.  Il sistema mostra lo stato dell’evento, i dati attuali e i campi modificabili. Se la categoria di una bozza è stata disattivata o eliminata, il sistema la segnala come non più disponibile e indica che servirà una categoria attiva per pubblicare l’evento. Per una nuova assegnazione, il sistema propone soltanto le categorie attive.
+
+3.  L’organizzatore modifica i campi desiderati e richiede il salvataggio.
+
+4.  Il sistema verifica che i dati inseriti siano validi e che le modifiche siano ammesse per lo stato dell’evento. Se l’organizzatore ha scelto una nuova categoria di evento, verifica che esista e sia ancora attiva. Per un evento già pubblicato, la categoria già assegnata può essere conservata anche se è stata disattivata.
+
+5.  Se è stata modificata la data o l’ora di inizio di un evento in stato Pubblicato, il sistema verifica che il nuovo inizio sia futuro e che tutti i periodi di vendita configurati terminino entro il nuovo inizio.
+
+6.  Se è stato cambiato il luogo di un evento con posti numerati, il sistema verifica che la nuova mappa permetta di mantenere sezione, fila, numero e categoria di ogni posto Riservato o Venduto, compresi quelli con un pagamento in corso.
+
+7.  Il sistema ricontrolla le condizioni dei passi 4–6 sui dati correnti e salva le modifiche. Il controllo e il salvataggio avvengono in un’unica operazione rispetto alle prenotazioni concorrenti. In caso di cambio di sede, il sistema aggiorna insieme il luogo, la mappa e la disponibilità dei posti, conservando le assegnazioni già confermate. I posti della nuova mappa non ancora associati restano senza categoria e non sono selezionabili finché l’organizzatore non li associa (UC-EVT-05, passo 6 e flusso 7a).
+
+8.  Il sistema conferma il salvataggio all’organizzatore e aggiorna i dati dell’evento nelle viste in cui è consultabile.
+
+Flussi alternativi
+
+2a – Evento già concluso
+
+  Il sistema mostra i dati dell’evento in sola consultazione. Il caso d’uso termina.
+
+2b – Evento in corso
+
+  Il sistema mostra i dati dell’evento e consente di modificare soltanto la descrizione e l’immagine di copertina. Data, ora e luogo non sono modificabili. Il flusso prosegue dal passo 3.
+
+3a – Modifica di data, ora o luogo di un evento in stato Pubblicato
+
+  Il sistema mostra all’organizzatore i dati precedenti e quelli proposti e chiede una conferma esplicita. Se l’organizzatore conferma, il flusso prosegue dal passo 4. Se annulla, torna al modulo di modifica senza salvare.
+
+  Dopo la conferma del passo 8, il sistema mostra i dati aggiornati nel catalogo e nella sezione I miei biglietti. I biglietti già emessi conservano il proprio codice e restano validi.
+
+  (Should) Se l’opzione è disponibile, il sistema invia un avviso via email ai clienti con una prenotazione in stato Attiva, un pagamento in corso o un biglietto acquistato per l’evento. L’avviso indica quali dati sono cambiati e riporta i nuovi valori.
+
+Eccezioni
+
+4a – Dati inseriti non validi
+
+  Il sistema indica i campi da correggere, compresa una categoria di evento non più attiva. Ad esempio, se viene modificato l’orario, la fine dell’evento deve essere successiva all’inizio. L’organizzatore può correggere i dati dal passo 3.
+
+4b – Modifica incompatibile con lo stato dell’evento
+
+  Il sistema indica il vincolo violato. Un evento già pubblicato deve conservare i dati obbligatori e non può essere riportato in stato Bozza. L’organizzatore può rivedere le modifiche dal passo 3.
+
+5a – Nuovo inizio non futuro
+
+  Il sistema indica che l’inizio di un evento in stato Pubblicato deve restare futuro. La modifica non viene salvata. L’organizzatore può rivedere la data o l’ora dal passo 3.
+
+5b – Periodi di vendita incompatibili con il nuovo inizio
+
+  Il sistema indica le categorie per cui il periodo di vendita termina dopo il nuovo inizio dell’evento. La modifica dell’evento non viene salvata. L’organizzatore può rivedere la data o l’ora dal passo 3, oppure correggere i periodi di vendita tramite UC-EVT-03 e poi riprovare.
+
+6a – Nuova sede incompatibile con i posti assegnati
+
+  Il sistema indica i posti che non possono essere mantenuti nella nuova sede e rifiuta il cambio di luogo. L’evento conserva la sede precedente e le assegnazioni esistenti. L’organizzatore può scegliere un’altra sede dal passo 3.
+
+7a – Condizioni non più soddisfatte al salvataggio
+
+  Se al passo 7 una delle condizioni dei passi 4–6 non è più soddisfatta, per esempio perché nel frattempo un posto è stato riservato, il sistema non salva la modifica e si applica l’eccezione corrispondente (4a, 4b, 5a, 5b o 6a).
+
+8a – Invio dell’avviso di variazione non riuscito
+
+  Se, dopo il salvataggio, il sistema non riesce a inviare l’avviso di variazione a uno o più destinatari, informa l’organizzatore che l’invio è riuscito solo in parte oppure è fallito del tutto. La modifica resta salvata e i dati aggiornati sono visibili nel catalogo e nella sezione I miei biglietti.
+
+UC-EVT-03 – Configurare le categorie di biglietto
+
+  Campo  Descrizione
+  Campo  Descrizione
+  Area  EVT – Gestione eventi
+  Attore primario  Organizzatore.
+  Attore secondario  Nessuno.
+  Priorità  Must
+  Requisito di riferimento  RF-ORG-02.
+  Precondizione  L’utente dispone di una sessione autenticata con ruolo Organizzatore. L’evento appartiene al suo tenant e non è in stato Concluso.
+  Evento di avvio  Dalla scheda dell’evento, l’organizzatore apre la gestione delle categorie di biglietto.
+  Postcondizioni di successo  Il sistema ha salvato la configurazione delle categorie e aggiornato la disponibilità dei biglietti interessati.
+
+  : Scheda del caso d’uso UC-EVT-03
+
+Flusso principale
+
+1.  L’organizzatore apre la gestione delle categorie di biglietto dell’evento.
+
+2.  Il sistema mostra le categorie esistenti con prezzo, quantità configurata, biglietti venduti, biglietti riservati e periodo di vendita.
+
+3.  L’organizzatore aggiunge una categoria indicando nome, descrizione facoltativa, prezzo, quantità, data e ora di apertura e chiusura delle vendite.
+
+4.  Il sistema verifica che il prezzo sia non negativo, che la quantità sia positiva e che l’apertura delle vendite preceda la chiusura. Se l’inizio dell’evento è già definito, verifica anche che le vendite terminino entro tale momento.
+
+5.  Il sistema salva la categoria, aggiorna la disponibilità e mostra l’elenco aggiornato.
+
+Flussi alternativi
+
+3a – Modifica di una categoria esistente
+
+  L’organizzatore seleziona una categoria esistente, modifica i campi desiderati e richiede il salvataggio. Al passo 4, il sistema verifica anche che la nuova quantità copra tutti i biglietti già venduti e quelli ancora riservati, compresi quelli con pagamento in corso. Il nuovo prezzo si applica alle prenotazioni confermate dopo la modifica. Gli acquisti e le prenotazioni già confermati conservano il loro prezzo.
+
+3b – Eliminazione di una categoria
+
+  L’organizzatore chiede di eliminare una categoria. Se non ci sono biglietti venduti o ancora riservati, il sistema la elimina e aggiorna l’elenco. Altrimenti mantiene la categoria e propone di chiudere le vendite per impedire nuove prenotazioni.
+
+3c – Categoria con posti numerati (Could)
+
+  Se la categoria è associata a posti di una mappa interattiva, il sistema ricava la quantità dal numero di posti assegnati alla categoria. L’organizzatore può cambiare tale assegnazione tramite UC-EVT-05.
+
+Eccezioni
+
+4a – Dati della categoria non validi
+
+  Il sistema indica i campi da correggere. L’organizzatore può rivedere i dati dal passo 3.
+
+4b – Quantità inferiore ai biglietti già impegnati
+
+  Se alla conferma la quantità richiesta è inferiore alla somma dei biglietti venduti e di quelli ancora riservati, il sistema rifiuta la modifica. Mostra i conteggi aggiornati e consente all’organizzatore di rivedere la quantità dal passo 3.
+
+Requisito speciale
+
+Il controllo della quantità minima e il salvataggio della modifica devono avvenire in un’unica operazione rispetto alle prenotazioni concorrenti. La riduzione della quantità e la conferma di nuove prenotazioni devono lasciare la disponibilità maggiore o uguale a zero.
+
+UC-EVT-04 – Pubblicare un evento
+
+  Campo  Descrizione
+  Campo  Descrizione
+  Area  EVT – Gestione eventi
+  Attore primario  Organizzatore.
+  Attore secondario  Nessuno.
+  Priorità  Must
+  Requisito di riferimento  RF-ORG-01.
+  Precondizione  L’utente dispone di una sessione autenticata con ruolo Organizzatore. L’evento appartiene al suo tenant ed è in stato Bozza.
+  Evento di avvio  L’organizzatore seleziona Pubblica dalla scheda dell’evento.
+  Postcondizioni di successo  L’evento è in stato Pubblicato ed è visibile nel catalogo (UC-CAT-01). I biglietti possono essere prenotati nei rispettivi periodi di vendita, nei limiti della disponibilità.
+
+  : Scheda del caso d’uso UC-EVT-04
+
+Flusso principale
+
+1.  L’organizzatore seleziona Pubblica dalla scheda dell’evento in stato Bozza.
+
+2.  Il sistema verifica che i dati obbligatori siano completi e validi e che la categoria di evento selezionata esista e sia attiva. Controlla che l’inizio dell’evento sia futuro e che sia configurata almeno una categoria di biglietto con quantità positiva. Verifica inoltre che i periodi di vendita configurati siano validi e terminino entro l’inizio dell’evento.
+
+3.  Il sistema mostra il riepilogo dei dati dell’evento, delle categorie di biglietto e dei periodi di vendita. Chiede all’organizzatore di confermare la pubblicazione e indica che l’evento pubblicato non può tornare in stato Bozza.
+
+4.  L’organizzatore conferma la pubblicazione.
+
+5.  Il sistema verifica che la bozza corrisponda al riepilogo confermato e che le condizioni di pubblicazione siano ancora soddisfatte. Imposta lo stato dell’evento a Pubblicato, lo rende visibile nel catalogo e conferma l’operazione all’organizzatore.
+
+Flussi alternativi
+
+3a – Nessun membro dello staff assegnato
+
+  Il sistema avvisa l’organizzatore e propone di assegnare lo staff all’evento (UC-STF-02). L’organizzatore può comunque proseguire dal passo 4.
+
+4a – Pubblicazione annullata
+
+  L’organizzatore annulla la richiesta. L’evento resta in stato Bozza.
+
+Eccezioni
+
+2a – Condizioni di pubblicazione non soddisfatte
+
+  L’evento resta in stato Bozza. Il sistema indica i dati mancanti o non validi e rimanda alla modifica dell’evento (UC-EVT-02) o alla configurazione delle categorie di biglietto (UC-EVT-03), a seconda del problema. Se la categoria di evento è stata disattivata o eliminata, il sistema chiede all’organizzatore di scegliere una categoria attiva in UC-EVT-02.
+
+5a – Bozza modificata dopo il riepilogo
+
+  Se i dati sono cambiati dopo la visualizzazione del riepilogo, l’evento resta in stato Bozza e il flusso riprende dal passo 2. Se i controlli riescono, il sistema mostra il riepilogo aggiornato e chiede una nuova conferma.
+
+5b – Condizioni di pubblicazione non più soddisfatte
+
+  Se un controllo fallisce al momento della conferma, il sistema mantiene l’evento in stato Bozza e indica il motivo, come nell’eccezione 2a.
+
+UC-EVT-05 – Configurare la mappa dei posti
+
+  Campo  Descrizione
+  Campo  Descrizione
+  Area  EVT – Gestione eventi
+  Attore primario  Organizzatore.
+  Attore secondario  Nessuno.
+  Priorità  Could
+  Requisito di riferimento  RF-ORG-06.
+  Precondizione  L’utente dispone di una sessione autenticata con ruolo Organizzatore. Per assegnare i posti alle categorie, l’evento deve appartenere al suo tenant, avere un luogo definito e disporre di categorie di biglietto (UC-EVT-03).
+  Evento di avvio  L’organizzatore sceglie di configurare la mappa dei posti di un luogo.
+  Postcondizioni di successo  La mappa del luogo è salvata. Se l’organizzatore ha configurato anche un evento, i posti risultano associati alle relative categorie e la quantità di ogni categoria corrisponde al numero di posti assegnati.
+
+  : Scheda del caso d’uso UC-EVT-05
+
+Flusso principale
+
+1.  L’organizzatore seleziona il luogo di cui intende configurare la mappa.
+
+2.  Il sistema mostra l’editor con una mappa vuota oppure con la configurazione già salvata per il luogo.
+
+3.  L’organizzatore definisce le sezioni, le file e i posti numerati di ciascuna fila.
+
+4.  Il sistema mostra l’anteprima della disposizione dei posti.
+
+5.  L’organizzatore conferma il salvataggio. Il sistema verifica la configurazione e salva la mappa del luogo.
+
+6.  L’organizzatore sceglie un proprio evento previsto in quel luogo e associa sezioni, file o singoli posti alle categorie di biglietto dell’evento. Per lo stesso evento, ciascun posto può essere associato a una sola categoria.
+
+7.  Il sistema verifica e salva le associazioni, aggiorna la quantità e la disponibilità di ogni categoria in base ai posti assegnati e conferma il salvataggio.
+
+Flussi alternativi
+
+3a – Configurazione a partire da una copia
+
+  L’organizzatore copia una propria mappa esistente e adatta la disposizione al luogo selezionato. Il flusso prosegue dal passo 4.
+
+5a – Salvataggio della sola mappa del luogo
+
+  L’organizzatore termina dopo il salvataggio della mappa. Potrà assegnare i posti alle categorie di un evento in un secondo momento.
+
+7a – Posti senza categoria
+
+  Se alcuni posti non sono associati a una categoria, il sistema salva le associazioni configurate e indica che i posti rimasti senza categoria non saranno selezionabili per la prenotazione.
+
+Eccezioni
+
+5b – Modifica della mappa che rimuove un posto impegnato
+
+  Se la modifica rimuove un posto già riservato o venduto per un evento che usa la mappa, il sistema rifiuta il salvataggio e indica i posti interessati. L’organizzatore può correggere la configurazione dal passo 3.
+
+7b – Riassegnazione di un posto impegnato
+
+  Se l’organizzatore tenta di cambiare o rimuovere la categoria di un posto già riservato o venduto per l’evento, il sistema rifiuta la modifica e indica i posti interessati. L’organizzatore può correggere le associazioni dal passo 6.
+
+Requisito speciale
+
+I controlli e il salvataggio devono tenere conto delle prenotazioni concorrenti (UC-ACQ-02). Un posto riservato, anche con pagamento in corso, o già venduto deve conservare la propria assegnazione.
+
+UC-EVT-06 – Personalizzare pagina pubblica e biglietti
+
+  Campo  Descrizione
+  Campo  Descrizione
+  Area  EVT – Gestione eventi
+  Attore primario  Organizzatore.
+  Attore secondario  Nessuno.
+  Priorità  Could
+  Requisito di riferimento  RF-ORG-07.
+  Precondizione  L’utente dispone di una sessione autenticata con ruolo Organizzatore. La personalizzazione riguarda il suo tenant.
+  Evento di avvio  L’organizzatore apre le impostazioni di personalizzazione della pagina pubblica o del modello di biglietto.
+  Postcondizioni di successo  Il sistema ha salvato le modifiche. La pagina pubblica (UC-CAT-01, flusso 6d) mostra la configurazione aggiornata oppure il nuovo modello viene applicato alle successive richieste di visualizzazione della versione stampabile (UC-ACQ-05).
+
+  : Scheda del caso d’uso UC-EVT-06
+
+Flusso principale
+
+1.  L’organizzatore apre la personalizzazione della propria pagina pubblica.
+
+2.  Il sistema mostra le impostazioni correnti e l’anteprima della pagina.
+
+3.  L’organizzatore modifica i campi desiderati tra nome visualizzato, logo, immagine di testata, descrizione, colori e recapiti pubblici.
+
+4.  Il sistema aggiorna l’anteprima e l’organizzatore conferma il salvataggio.
+
+5.  Il sistema verifica i dati inseriti, salva la configurazione e conferma l’aggiornamento. La pagina pubblica mostra le modifiche e l’elenco degli eventi pubblicati dall’organizzatore.
+
+Flussi alternativi
+
+1a – Personalizzazione del modello di biglietto
+
+  L’organizzatore apre la configurazione del modello stampabile. Il sistema mostra le impostazioni correnti e l’anteprima di un biglietto di esempio. L’organizzatore può modificare il logo, i colori e il testo aggiuntivo. Il sistema aggiorna l’anteprima e, dopo la conferma, verifica e salva il nuovo modello. Il modello viene applicato alle successive richieste della versione stampabile effettuate tramite UC-ACQ-05.
+
+Eccezioni
+
+5a – Immagine in formato o dimensione non ammessi
+
+  Il sistema indica quale immagine deve essere sostituita e mantiene la configurazione salvata in precedenza. L’organizzatore può correggere l’immagine dal passo 3 oppure tornare alla modifica del modello se sta seguendo il flusso 1a.
+
+Requisito speciale
+
+Il modello personalizzato deve mantenere leggibile il codice QR originale del biglietto. Nella versione stampabile il codice completo del biglietto deve comparire in chiaro sotto il QR, come previsto da UC-ACQ-05. Devono restare visibili anche l’evento, la data e l’ora, il luogo, la categoria e il posto, quando previsto.
+
+Gestione dello staff
+
+UC-STF-01 – Gestire gli account dello staff
+
+  Campo  Descrizione
+  Campo  Descrizione
+  Area  STF – Gestione dello staff
+  Attore primario  Organizzatore.
+  Attore secondario  Nessuno.
+  Priorità  Must
+  Requisito di riferimento  RF-ORG-04, limitatamente alla gestione degli account dello staff.
+  Precondizione  L’organizzatore dispone di una sessione autenticata con ruolo Organizzatore.
+  Evento di avvio  L’organizzatore sceglie di gestire gli account del proprio staff.
+  Postcondizioni di successo  Nel flusso principale, il sistema ha creato un account con ruolo Staff associato all’organizzatore, con un codice identificativo univoco e credenziali temporanee. Nei flussi alternativi, i dati dell’addetto risultano aggiornati, oppure l’account risulta disattivato o riattivato. Il codice identificativo resta invariato.
+
+  : Scheda del caso d’uso UC-STF-01
+
+Flusso principale
+
+1.  L’organizzatore apre la gestione dello staff.
+
+2.  Il sistema mostra gli addetti del proprio organizzatore, con codice identificativo, nome, cognome e stato, attivo o disattivato.
+
+3.  L’organizzatore sceglie di aggiungere un addetto e ne inserisce nome, cognome e indirizzo email.
+
+4.  Il sistema verifica che i dati richiesti siano presenti e validi.
+
+5.  Il sistema verifica che l’indirizzo email non sia associato ad alcun account.
+
+6.  Il sistema crea l’account con ruolo Staff, lo associa all’organizzatore, gli assegna un codice identificativo univoco e genera le credenziali temporanee.
+
+7.  Il sistema mostra il codice identificativo e le credenziali temporanee, che l’organizzatore comunica all’addetto.
+
+Flussi alternativi
+
+3a – Modifica di un addetto
+
+  L’organizzatore modifica il nome o il cognome di un addetto. Il sistema verifica i dati e li aggiorna. L’indirizzo email e il codice identificativo non sono modificabili.
+
+3b – Disattivazione di un addetto
+
+  L’organizzatore disattiva un addetto. Il sistema impedisce all’account di autenticarsi, chiude le sessioni aperte e rimuove l’addetto dalle assegnazioni agli eventi non conclusi. L’account e il codice identificativo restano registrati, e gli ingressi già registrati restano attribuiti all’addetto.
+
+3c – Riattivazione di un addetto
+
+  L’organizzatore riattiva un addetto disattivato. L’addetto può di nuovo autenticarsi con l’indirizzo email e la password del proprio account. Il sistema mantiene lo stesso codice identificativo per conservare il collegamento con gli ingressi già registrati. Le assegnazioni agli eventi devono essere effettuate nuovamente (UC-STF-02).
+
+Eccezioni
+
+4a – Dati mancanti o non validi
+
+  Il sistema indica i campi da correggere. L’organizzatore può correggere i dati e inviare nuovamente il modulo dal passo 3.
+
+5a – Indirizzo email già in uso
+
+  Il sistema segnala che l’indirizzo email è già associato a un account, senza indicare a quale organizzatore o ruolo appartenga. L’organizzatore può indicarne un altro dal passo 3.
+
+6a – Creazione non riuscita
+
+  Il sistema comunica all’organizzatore che può riprovare. L’operazione termina senza lasciare un account parziale.
+
+Requisito speciale
+
+Il sistema rifiuta qualsiasi richiesta che riguardi addetti di altri organizzatori. Il codice identificativo dell’addetto non è modificabile ed è visibile all’addetto nella propria applicazione. Il sistema usa questo codice per identificare chi ha registrato un ingresso (UC-ACS-03). Per accedere, l’addetto usa l’indirizzo email associato al proprio account e la password (UC-ACC-02). Le credenziali temporanee sono mostrate una sola volta e devono essere modificate dall’addetto al primo accesso. Gli account dello staff non possono essere eliminati, così che lo storico degli ingressi resti attribuibile.
+
+UC-STF-02 – Assegnare lo staff agli eventi
+
+  Campo  Descrizione
+  Campo  Descrizione
+  Area  STF – Gestione dello staff
+  Attore primario  Organizzatore.
+  Attore secondario  Nessuno.
+  Priorità  Must
+  Requisito di riferimento  RF-ORG-04, limitatamente all’assegnazione degli addetti agli eventi.
+  Precondizione  L’organizzatore dispone di una sessione autenticata con ruolo Organizzatore.
+  Evento di avvio  L’organizzatore sceglie di gestire lo staff di uno dei propri eventi.
+  Postcondizioni di successo  Le assegnazioni degli addetti all’evento sono aggiornate. Gli addetti assegnati possono operare sull’evento secondo UC-ACS-01.
+
+  : Scheda del caso d’uso UC-STF-02
+
+Flusso principale
+
+1.  L’organizzatore seleziona uno dei propri eventi, in stato Bozza, Pubblicato o In corso, e chiede di gestirne lo staff.
+
+2.  Il sistema mostra gli addetti già assegnati all’evento e gli addetti attivi del proprio organizzatore non ancora assegnati.
+
+3.  L’organizzatore seleziona gli addetti da assegnare.
+
+4.  Il sistema registra le assegnazioni e conferma. Se l’evento è in stato Bozza, gli addetti lo vedranno tra i propri eventi solo dopo la pubblicazione.
+
+Flussi alternativi
+
+3a – Rimozione di un’assegnazione
+
+  L’organizzatore rimuove uno o più addetti dall’evento. Il sistema registra la revoca, che ha effetto immediato: gli addetti rimossi non possono più verificare biglietti né registrare ingressi per l’evento. Gli ingressi già registrati restano validi e attribuiti agli addetti che li hanno registrati.
+
+Eccezioni
+
+1a – Evento concluso
+
+  L’organizzatore seleziona un evento in stato Concluso. Il sistema mostra gli addetti che erano assegnati in sola consultazione e non consente modifiche. Il caso d’uso termina.
+
+2a – Nessun addetto attivo da aggiungere
+
+  Se non ci sono addetti attivi ancora da assegnare all’evento, il sistema lo segnala. Se l’evento ha già addetti assegnati, l’organizzatore può revocare una delle assegnazioni tramite il flusso 3a. Il sistema propone anche di aprire la gestione degli account dello staff (UC-STF-01).
+
+Requisito speciale
+
+Il sistema rifiuta qualsiasi richiesta che riguardi addetti o eventi di altri organizzatori.
+
+Controllo accessi
+
+UC-ACS-01 – Consultare gli eventi assegnati
+
+  Campo  Descrizione
+  Campo  Descrizione
+  Area  ACS – Controllo accessi
+  Attore primario  Staff.
+  Attore secondario  Nessuno.
+  Priorità  Must
+  Requisito di riferimento  RF-STF-01.
+  Precondizione  L’addetto dispone di una sessione autenticata con ruolo Staff.
+  Evento di avvio  L’addetto sceglie di consultare gli eventi a cui è assegnato.
+  Postcondizioni di successo  L’addetto ha consultato il dettaglio di un evento assegnato. Se la finestra di ingresso è aperta, il sistema usa l’evento selezionato come contesto per la verifica dei biglietti (UC-ACS-02) e la registrazione degli ingressi (UC-ACS-03).
+
+  : Scheda del caso d’uso UC-ACS-01
+
+Flusso principale
+
+1.  L’addetto apre l’elenco dei propri eventi.
+
+2.  Il sistema mostra gli eventi in stato Pubblicato o In corso a cui l’addetto è assegnato, ordinati per data. Per ciascun evento indica titolo, data, ora di inizio e luogo.
+
+3.  L’addetto seleziona un evento dall’elenco.
+
+4.  Il sistema mostra il dettaglio dell’evento e verifica se la finestra di ingresso è aperta (Sezione [sec:finestra-ingresso]). Se è aperta, imposta l’evento come contesto per la verifica dei biglietti e la registrazione degli ingressi. Altrimenti si applica il flusso alternativo 4a.
+
+Flussi alternativi
+
+4a – Finestra di ingresso chiusa
+
+  L’addetto consulta i dati dell’evento in sola lettura. Il sistema indica lo stato della finestra di ingresso e mantiene disabilitate le funzioni di verifica e di registrazione. L’addetto può selezionare un altro evento dal passo 3.
+
+Eccezioni
+
+2a – Nessun evento assegnato
+
+  Il sistema comunica che l’addetto non risulta assegnato ad alcun evento in stato Pubblicato o In corso. Il caso d’uso termina.
+
+3a – Assegnazione revocata
+
+  Dopo la visualizzazione dell’elenco, l’organizzatore ha rimosso l’addetto dall’evento selezionato. Il sistema rifiuta la selezione e aggiorna l’elenco. L’addetto può selezionare un altro evento dal passo 3.
+
+UC-ACS-02 – Verificare un biglietto
+
+  Campo  Descrizione
+  Campo  Descrizione
+  Area  ACS – Controllo accessi
+  Attore primario  Staff.
+  Attore secondario  Nessuno.
+  Priorità  Must
+  Requisito di riferimento  RF-STF-02.
+  Precondizione  L’addetto dispone di una sessione autenticata con ruolo Staff e ha selezionato un evento a cui è assegnato (UC-ACS-01).
+  Evento di avvio  L’addetto sceglie di verificare un biglietto senza registrare l’ingresso, oppure UC-ACS-03 (Registrare un ingresso) esegue la verifica come primo passo.
+  Postcondizioni di successo  Il sistema ha mostrato l’esito della verifica. Lo stato del biglietto non è stato modificato. Quando la verifica è eseguita da UC-ACS-03, l’esito è restituito a quel caso d’uso.
+
+  : Scheda del caso d’uso UC-ACS-02
+
+Flusso principale
+
+1.  L’addetto inquadra il codice QR del biglietto presentato dal partecipante.
+
+2.  Il sistema decodifica il codice QR e ricava il codice del biglietto.
+
+3.  Il sistema verifica che l’addetto sia ancora assegnato all’evento selezionato e che la finestra di ingresso sia aperta (Sezione [sec:finestra-ingresso]).
+
+4.  Il sistema verifica che il codice corrisponda a un biglietto esistente, che il biglietto appartenga all’evento selezionato e che non sia nello stato Utilizzato.
+
+5.  Il sistema mostra l’esito valido, indicando la categoria del biglietto e il posto, se previsto, senza dati dell’acquirente.
+
+Flussi alternativi
+
+1a – Inserimento manuale del codice
+
+  Il codice QR non è leggibile, oppure l’addetto preferisce inserire il codice manualmente. L’addetto digita il codice stampato sul biglietto. Il flusso prosegue dal passo 3.
+
+Eccezioni
+
+3a – Assegnazione all’evento revocata
+
+  Il sistema segnala che l’addetto non è più assegnato all’evento selezionato. La verifica termina senza mostrare dati del biglietto. L’addetto torna all’elenco aggiornato degli eventi assegnati (UC-ACS-01).
+
+3b – Finestra di ingresso chiusa
+
+  Il sistema segnala che la verifica non è consentita in quel momento e indica gli orari della finestra di ingresso. La verifica termina senza mostrare un esito di validità del biglietto.
+
+3c – Verifica non disponibile
+
+  Se il dispositivo non riceve risposta dal sistema, mostra l’esito verifica non disponibile. L’addetto può ripetere la verifica dal passo 1 quando la connessione torna disponibile. Se la verifica è stata avviata da UC-ACS-03, il flusso prosegue nell’eccezione 1c di quel caso d’uso.
+
+4a – Biglietto sconosciuto
+
+  Il codice non corrisponde ad alcun biglietto. Il sistema mostra l’esito non valido – biglietto sconosciuto. Se il codice è stato inserito manualmente, il sistema invita l’addetto a controllarlo.
+
+4b – Biglietto di un altro evento
+
+  Il biglietto non appartiene all’evento selezionato. Il sistema mostra l’esito non valido – biglietto non valido per questo evento, senza indicare a quale evento appartenga.
+
+4c – Biglietto già utilizzato
+
+  Per il biglietto risulta già registrato un ingresso. Il sistema mostra l’esito non valido – già utilizzato, con data, ora e codice dell’addetto che ha registrato l’ingresso.
+
+Requisito speciale
+
+La verifica non modifica lo stato del biglietto ed è sempre basata sullo stato registrato nel sistema al momento della richiesta. L’esito non rivela informazioni su eventi diversi da quello selezionato né sugli acquirenti. Il tempo massimo per mostrare l’esito è specificato negli scenari degli attributi di qualità.
+
+UC-ACS-03 – Registrare un ingresso
+
+  Campo  Descrizione
+  Campo  Descrizione
+  Area  ACS – Controllo accessi
+  Attore primario  Staff.
+  Attore secondario  Nessuno.
+  Priorità  Must
+  Requisito di riferimento  RF-STF-03.
+  Precondizione  L’addetto dispone di una sessione autenticata con ruolo Staff e ha selezionato un evento a cui è assegnato (UC-ACS-01).
+  Evento di avvio  Un partecipante presenta il proprio biglietto al varco.
+  Postcondizioni di successo  Il sistema ha registrato l’ingresso, associandolo al biglietto, all’evento, al codice dell’addetto e alla data e all’ora di registrazione. Il biglietto è nello stato Utilizzato e non consente ulteriori ingressi.
+
+  : Scheda del caso d’uso UC-ACS-03
+
+Flusso principale
+
+1.  L’addetto scansiona il codice QR del biglietto. Il sistema esegue UC-ACS-02 (Verificare un biglietto), che conferma la validità del biglietto per l’evento selezionato.
+
+2.  Il sistema verifica che l’addetto sia ancora assegnato all’evento, che la finestra di ingresso sia aperta (Sezione [sec:finestra-ingresso]) e che il biglietto non sia stato utilizzato nel frattempo. Se tutti i controlli riescono, registra l’ingresso e pone il biglietto nello stato Utilizzato. I controlli e la registrazione avvengono in un’unica operazione. Se l’assegnazione è stata revocata, si applica l’eccezione 1d. Se la finestra è chiusa, si applica l’eccezione 1e. Se il biglietto è già stato utilizzato, si applica l’eccezione 2a.
+
+3.  Il sistema mostra l’esito ingresso consentito.
+
+4.  L’addetto consente l’accesso al partecipante.
+
+Flussi alternativi
+
+1b – Recupero dell’esito della stessa richiesta
+
+  Dopo un’interruzione della connessione, il dispositivo ripete la stessa richiesta di registrazione rimasta senza risposta. Se il sistema ha già registrato l’ingresso per quella richiesta, restituisce l’esito originario e lo indica come recuperato. Non registra un nuovo ingresso. L’addetto usa l’esito recuperato per concludere il controllo che era rimasto in sospeso.
+
+Eccezioni
+
+1a – Biglietto non valido
+
+  UC-ACS-02 restituisce l’esito non valido. Il sistema mostra l’esito ingresso negato con il motivo indicato e non registra alcun ingresso. L’addetto nega l’accesso al partecipante.
+
+1c – Verifica del biglietto non disponibile
+
+  Se UC-ACS-02 non riesce a ottenere l’esito della verifica per un problema di connessione, il sistema segnala che la verifica non è disponibile. L’addetto sospende l’accesso. Quando la connessione torna disponibile, può ripetere la verifica dal passo 1.
+
+1d – Assegnazione all’evento revocata
+
+  Se la revoca è rilevata durante la verifica (UC-ACS-02, eccezione 3a) o al passo 2, il sistema segnala che l’addetto non è più assegnato all’evento. Non registra l’ingresso né modifica lo stato del biglietto. L’addetto torna all’elenco aggiornato degli eventi assegnati (UC-ACS-01).
+
+1e – Finestra di ingresso chiusa
+
+  Se la finestra è chiusa durante la verifica (UC-ACS-02, eccezione 3b) o al passo 2, il sistema segnala che l’ingresso non è consentito in quel momento. L’addetto non consente l’accesso. Il sistema non registra un ingresso e lascia invariato lo stato del biglietto.
+
+2a – Biglietto utilizzato nel frattempo
+
+  Tra la verifica e la registrazione, lo stesso biglietto è stato registrato a un altro varco. Il sistema non registra un secondo ingresso e mostra l’esito ingresso negato – già utilizzato, con data, ora e codice dell’addetto che ha registrato l’ingresso. L’addetto nega l’accesso al partecipante.
+
+2b – Risposta del sistema non ricevuta
+
+  Il dispositivo non riceve l’esito della richiesta di registrazione. L’addetto sospende l’accesso in attesa dell’esito. Quando la connessione torna disponibile, il dispositivo ripete la stessa richiesta. Se l’ingresso era già stato registrato per quella richiesta, si applica il flusso 1b. Altrimenti il sistema verifica nuovamente le condizioni di ingresso prima di registrarlo.
+
+Requisito speciale
+
+La verifica che il biglietto non sia già utilizzato e la sua marcatura come utilizzato devono avvenire in un’unica operazione indivisibile, così che lo stesso biglietto non possa consentire due ingressi neppure se scansionato contemporaneamente a più varchi. Non è prevista la registrazione degli ingressi in assenza di connessione. A ogni registrazione il sistema verifica che l’addetto sia ancora assegnato all’evento. Il tempo massimo per mostrare l’esito è specificato negli scenari degli attributi di qualità.
+
+Vendite e reportistica
+
+UC-REP-01 – Consultare ordini e biglietti dei propri eventi
+
+  Campo  Descrizione
+  Campo  Descrizione
+  Area  REP – Vendite e reportistica
+  Attore primario  Organizzatore.
+  Attore secondario  Nessuno.
+  Priorità  Must
+  Requisito di riferimento  RF-ORG-03.
+  Precondizione  L’organizzatore dispone di una sessione autenticata con ruolo Organizzatore.
+  Evento di avvio  L’organizzatore sceglie di consultare gli ordini di uno dei propri eventi.
+  Postcondizioni di successo  L’organizzatore ha consultato gli ordini e i biglietti di interesse. Nessun dato è stato modificato.
+
+  : Scheda del caso d’uso UC-REP-01
+
+Flusso principale
+
+1.  L’organizzatore seleziona uno dei propri eventi e chiede di consultarne gli ordini.
+
+2.  Il sistema mostra gli ordini contabilizzati per l’evento, ossia gli ordini nello stato Completato (Sezione [sec:stati-ordine]). Per ciascun ordine indica il codice, la data di conferma del pagamento, il nome, il cognome e l’indirizzo email del cliente, il numero di biglietti, l’importo lordo, la commissione e il ricavo netto registrati nell’ordine.
+
+3.  L’organizzatore individua un ordine nell’elenco, eventualmente cercandolo per codice oppure per nome o indirizzo email del cliente.
+
+4.  L’organizzatore seleziona l’ordine.
+
+5.  Il sistema mostra i biglietti emessi per l’ordine. Per ciascun biglietto indica le ultime cifre del codice, la categoria, il posto se previsto e lo stato: Emesso, oppure Utilizzato con data e ora dell’ingresso.
+
+Flussi alternativi
+
+1a – Consultazione dei biglietti dell’evento
+
+  Dopo aver selezionato l’evento, l’organizzatore sceglie di consultarne i biglietti emessi. Il sistema mostra tutti i biglietti emessi per l’evento, con le informazioni del passo 5 e il codice dell’ordine di appartenenza, e consente di filtrarli per stato e per categoria. Il caso d’uso termina.
+
+Eccezioni
+
+2a – Nessun ordine contabilizzato per l’evento
+
+  Il sistema segnala che per l’evento non risultano ancora ordini contabilizzati. Il caso d’uso termina.
+
+3a – Nessun ordine corrispondente alla ricerca
+
+  Il sistema segnala che nessun ordine corrisponde ai criteri di ricerca. L’organizzatore può modificarli o tornare all’elenco completo dal passo 3.
+
+Requisito speciale
+
+Il sistema rifiuta qualsiasi richiesta relativa a eventi di altri organizzatori. Dei clienti sono mostrati soltanto nome, cognome e indirizzo email. Il codice completo e il codice QR dei biglietti non sono mai mostrati all’organizzatore, perché consentirebbero di utilizzare il biglietto.
+
+UC-REP-02 – Consultare il cruscotto vendite
+
+  Campo  Descrizione
+  Campo  Descrizione
+  Area  REP – Vendite e reportistica
+  Attore primario  Organizzatore.
+  Attore secondario  Nessuno.
+  Priorità  Should
+  Requisito di riferimento  RF-ORG-05.
+  Precondizione  L’organizzatore dispone di una sessione autenticata con ruolo Organizzatore.
+  Evento di avvio  L’organizzatore sceglie di consultare il cruscotto vendite.
+  Postcondizioni di successo  L’organizzatore ha consultato i dati di vendita dei propri eventi secondo i filtri impostati. Nessun dato è stato modificato.
+
+  : Scheda del caso d’uso UC-REP-02
+
+Flusso principale
+
+1.  L’organizzatore apre il cruscotto vendite.
+
+2.  Il sistema mostra, per l’insieme dei propri eventi e per ciascuno di essi, il numero di biglietti venduti, le vendite lorde, le commissioni della piattaforma e i ricavi netti. Per ogni evento indica anche la quota percentuale sulle vendite lorde complessive.
+
+3.  L’organizzatore imposta i filtri: uno dei propri eventi oppure tutti, e il periodo di acquisto.
+
+4.  Il sistema mostra e ricalcola i valori considerando soltanto gli ordini contabilizzati dei propri eventi (UC-REP-01) che rientrano nei filtri impostati. Il periodo di acquisto si riferisce alla data di conferma del pagamento. Il sistema somma i biglietti venduti e gli importi lordi, le commissioni e i ricavi netti registrati negli ordini. Per ogni evento, calcola la quota percentuale dividendo le sue vendite lorde per il totale delle vendite lorde degli eventi compresi nei filtri. Se il totale è zero, la quota percentuale è indicata come non applicabile.
+
+Flussi alternativi
+
+1a – Avvio dalla scheda di un evento
+
+  L’organizzatore apre il cruscotto dalla scheda di uno dei propri eventi. Il sistema imposta il filtro su quell’evento e ne mostra i valori. Il flusso prosegue dal passo 3.
+
+Eccezioni
+
+4a – Nessun ordine contabilizzato per i filtri impostati
+
+  Il sistema mostra a zero il numero di biglietti venduti e gli importi. Indica la quota percentuale come non applicabile e segnala che non risultano ordini contabilizzati per i filtri impostati. L’organizzatore può modificare i filtri dal passo 3.
+
+Requisito speciale
+
+Il sistema rifiuta qualsiasi richiesta relativa a eventi di altri organizzatori. I valori possono essere aggiornati con un ritardo rispetto al completamento degli ordini, ma devono sempre riconciliarsi con gli ordini consultabili in UC-REP-01. Il ritardo massimo ammesso è specificato negli scenari degli attributi di qualità.
+
+UC-REP-03 – Consultare il cruscotto della piattaforma
+
+  Campo  Descrizione
+  Campo  Descrizione
+  Area  REP – Vendite e reportistica
+  Attore primario  Amministratore.
+  Attore secondario  Nessuno.
+  Priorità  Should
+  Requisito di riferimento  RF-ADM-04. I filtri per stato dell’evento e per periodo non sono richiesti esplicitamente dal requisito e sono previsti per rendere il cruscotto consultabile con lo stesso livello di dettaglio di UC-REP-04.
+  Precondizione  L’amministratore dispone di una sessione autenticata con ruolo Amministratore.
+  Evento di avvio  L’amministratore sceglie di consultare il cruscotto della piattaforma.
+  Postcondizioni di successo  L’amministratore ha consultato gli indicatori della piattaforma secondo i filtri impostati. Nessun dato è stato modificato.
+
+  : Scheda del caso d’uso UC-REP-03
+
+Flusso principale
+
+1.  L’amministratore apre il cruscotto della piattaforma.
+
+2.  Il sistema mostra il numero di eventi, suddiviso tra Pubblicato, In corso e Concluso, il numero di biglietti venduti per tali eventi e il numero di ingressi registrati, complessivi e suddivisi per organizzatore. Gli eventi in Bozza non sono considerati.
+
+3.  L’amministratore imposta i filtri: un singolo organizzatore oppure tutti, uno o più stati dell’evento tra Pubblicato, In corso e Concluso, e un periodo di svolgimento.
+
+4.  Il sistema individua gli eventi che soddisfano i filtri impostati. Il periodo di svolgimento si riferisce alla data di inizio dell’evento. Per gli eventi selezionati, mostra il numero di eventi, il numero di biglietti associati a ordini contabilizzati (Sezione [sec:stati-ordine]) e il numero di ingressi registrati tramite UC-ACS-03. Gli stessi criteri di conteggio si applicano ai valori mostrati al passo 2.
+
+Flussi alternativi
+
+4a – Dettaglio per evento
+
+  L’amministratore seleziona un organizzatore. Il sistema mostra, per ciascuno dei suoi eventi che soddisfano i filtri, lo stato, il numero di biglietti venduti e il numero di ingressi registrati. Un dettaglio analogo, limitato all’evento selezionato, è richiamato da UC-ADM-04 (flusso 6a).
+
+Eccezioni
+
+4b – Nessun evento per i filtri impostati
+
+  Il sistema segnala che nessun evento soddisfa i filtri e mostra gli indicatori a zero. L’amministratore può modificare i filtri dal passo 3.
+
+Requisito speciale
+
+Sono conteggiati come ingressi solo quelli registrati dallo staff (UC-ACS-03); le semplici verifiche dei biglietti (UC-ACS-02) non sono considerate. Gli indicatori possono essere aggiornati con un ritardo rispetto a vendite e ingressi, ma devono sempre riconciliarsi con i dati registrati. Il ritardo massimo ammesso è specificato negli scenari degli attributi di qualità.
+
+UC-REP-04 – Monitorare vendite lorde e commissioni
+
+  Campo  Descrizione
+  Campo  Descrizione
+  Area  REP – Vendite e reportistica
+  Attore primario  Amministratore.
+  Attore secondario  Nessuno.
+  Priorità  Should
+  Requisito di riferimento  RF-ADM-05.
+  Precondizione  L’amministratore dispone di una sessione autenticata con ruolo Amministratore.
+  Evento di avvio  L’amministratore sceglie di monitorare le vendite e le commissioni della piattaforma.
+  Postcondizioni di successo  L’amministratore ha consultato le vendite lorde e i ricavi da commissione secondo i filtri impostati. Nessun dato è stato modificato.
+
+  : Scheda del caso d’uso UC-REP-04
+
+Flusso principale
+
+1.  L’amministratore apre il monitoraggio delle vendite e delle commissioni.
+
+2.  Il sistema mostra le vendite lorde e i ricavi da commissione della piattaforma, complessivi e suddivisi per organizzatore.
+
+3.  L’amministratore imposta i filtri: un singolo organizzatore oppure tutti, e il periodo di acquisto.
+
+4.  Il sistema ricalcola i valori considerando soltanto gli ordini contabilizzati (Sezione [sec:stati-ordine]) che rientrano nei filtri impostati. Il periodo di acquisto si riferisce alla data di conferma del pagamento. Il sistema somma gli importi lordi e le commissioni registrati negli ordini. Gli stessi criteri si applicano ai valori mostrati al passo 2.
+
+Flussi alternativi
+
+4a – Dettaglio per evento
+
+  L’amministratore seleziona un organizzatore. Il sistema mostra per ciascun evento le vendite lorde e le commissioni relative agli ordini contabilizzati nel periodo impostato. Calcola la quota percentuale di ogni evento sulle vendite lorde complessive dell’organizzatore nello stesso periodo. Se il totale è zero, indica la quota come non applicabile. Il sistema ordina gli eventi per vendite lorde decrescenti. Un dettaglio analogo, limitato all’evento selezionato, è richiamato da UC-ADM-04 (flusso 6a).
+
+Eccezioni
+
+4b – Nessun ordine nel periodo
+
+  Il sistema mostra i valori a zero e segnala che non risultano ordini contabilizzati per i filtri impostati. L’amministratore può modificare i filtri dal passo 3.
+
+Requisito speciale
+
+I valori possono essere aggiornati con un ritardo rispetto al completamento degli ordini, ma devono sempre riconciliarsi con gli ordini registrati. Il ritardo massimo ammesso è specificato negli scenari degli attributi di qualità.
+
+Amministrazione della piattaforma
+
+UC-ADM-01 – Registrare un organizzatore
+
+  Campo  Descrizione
+  Campo  Descrizione
+  Area  ADM – Amministrazione della piattaforma
+  Attore primario  Amministratore.
+  Attore secondario  Nessuno.
+  Priorità  Must
+  Requisito di riferimento  RF-ADM-01.
+  Precondizione  L’amministratore dispone di una sessione autenticata con ruolo Amministratore.
+  Evento di avvio  L’amministratore sceglie di registrare un nuovo organizzatore oppure di consultare gli organizzatori registrati.
+  Postcondizioni di successo  Nel flusso principale, il sistema ha registrato l’organizzatore, che costituisce un nuovo tenant, e ha creato il relativo account gestore con ruolo Organizzatore e credenziali temporanee. Nei flussi alternativi, l’amministratore ha consultato gli organizzatori registrati oppure ne ha aggiornato i dati.
+
+  : Scheda del caso d’uso UC-ADM-01
+
+Flusso principale
+
+1.  L’amministratore avvia la registrazione di un organizzatore.
+
+2.  Il sistema presenta il modulo e richiede la denominazione e l’indirizzo email di contatto dell’organizzatore, e nome, cognome e indirizzo email del gestore.
+
+3.  L’amministratore compila e invia il modulo.
+
+4.  Il sistema verifica che i dati richiesti siano presenti e validi.
+
+5.  Il sistema verifica che la denominazione non sia già registrata, senza distinguere tra lettere maiuscole e minuscole, e che l’indirizzo email del gestore non sia associato ad alcun account.
+
+6.  Il sistema crea, in un’unica operazione, l’organizzatore e il relativo account gestore con credenziali temporanee.
+
+7.  Il sistema mostra le credenziali temporanee, che l’amministratore comunica al gestore.
+
+Flussi alternativi
+
+1a – Consultazione degli organizzatori registrati
+
+  L’amministratore apre l’elenco degli organizzatori. Il sistema mostra, per ciascuno, la denominazione, l’indirizzo email di contatto, il gestore e il numero di eventi già pubblicati, e consente di cercarli per denominazione. Se non risultano organizzatori registrati, il sistema lo segnala e propone di registrarne uno dal passo 2. L’amministratore seleziona un organizzatore e il sistema ne mostra la pagina, con i dati e l’elenco dei suoi eventi (UC-ADM-04). Da questa pagina l’amministratore può modificarne i dati (flusso 1b). Altrimenti il caso d’uso termina.
+
+1b – Modifica dei dati di un organizzatore
+
+  Dalla pagina di un organizzatore (flusso 1a oppure UC-ADM-04, flusso 5a), l’amministratore sceglie di modificarne i dati. Il sistema mostra la denominazione e l’indirizzo email di contatto attuali. L’amministratore li modifica e invia il modulo. Il sistema verifica che la denominazione sia presente e che l’indirizzo email di contatto sia valido. Controlla inoltre che la denominazione non coincida con quella di un altro organizzatore, senza distinguere tra maiuscole e minuscole. Se i controlli riescono, aggiorna i dati. La nuova denominazione vale per tutti gli eventi dell’organizzatore, compresi quelli in stato Concluso. Se un controllo fallisce, il sistema indica il dato da correggere, come nelle eccezioni 4a e 5a. Il caso d’uso termina.
+
+Eccezioni
+
+4a – Dati mancanti o non validi
+
+  Il sistema indica i campi da correggere. L’amministratore può correggere i dati e inviare nuovamente il modulo dal passo 3.
+
+5a – Denominazione già registrata
+
+  Il sistema segnala che esiste già un organizzatore con la stessa denominazione. L’amministratore può correggerla dal passo 3.
+
+5b – Indirizzo email del gestore già in uso
+
+  Il sistema segnala che l’indirizzo email è già associato a un account. L’amministratore può indicarne un altro dal passo 3.
+
+6a – Creazione non riuscita
+
+  Il sistema comunica all’amministratore che può riprovare. La registrazione termina senza lasciare un organizzatore o un account parziale.
+
+Requisito speciale
+
+Le credenziali temporanee sono mostrate una sola volta e devono essere modificate dal gestore al primo accesso. A partire dalla registrazione, i dati dell’organizzatore sono accessibili solo al suo gestore, al suo staff per quanto di competenza, e all’amministratore.
+
+UC-ADM-02 – Gestire le categorie di evento
+
+  Campo  Descrizione
+  Campo  Descrizione
+  Area  ADM – Amministrazione della piattaforma
+  Attore primario  Amministratore.
+  Attore secondario  Nessuno.
+  Priorità  Must
+  Requisito di riferimento  RF-ADM-02, limitatamente alle categorie di evento.
+  Precondizione  L’amministratore dispone di una sessione autenticata con ruolo Amministratore.
+  Evento di avvio  L’amministratore sceglie di gestire le categorie di evento.
+  Postcondizioni di successo  L’elenco delle categorie è aggiornato. Le categorie attive sono disponibili per gli organizzatori durante la creazione e la modifica degli eventi.
+
+  : Scheda del caso d’uso UC-ADM-02
+
+Flusso principale
+
+1.  L’amministratore apre la gestione delle categorie di evento.
+
+2.  Il sistema mostra le categorie con il loro stato, attiva o disattivata, e il numero di eventi già pubblicati che le usano.
+
+3.  L’amministratore sceglie di aggiungere una categoria e ne inserisce nome e descrizione.
+
+4.  Il sistema verifica che il nome sia presente e che non coincida con quello di un’altra categoria, senza distinguere tra lettere maiuscole e minuscole.
+
+5.  Il sistema registra la categoria come attiva. Da quel momento gli organizzatori possono associarla ai propri eventi.
+
+Flussi alternativi
+
+3a – Modifica di una categoria
+
+  L’amministratore modifica il nome o la descrizione di una categoria esistente. Il sistema esegue la verifica del passo 4 e aggiorna la categoria, che mantiene lo stesso identificativo. Il nuovo nome vale per tutti gli eventi associati, compresi quelli conclusi.
+
+3b – Disattivazione di una categoria
+
+  L’amministratore disattiva una categoria. Il sistema non la propone più agli organizzatori. Gli eventi già pubblicati la mantengono e restano ricercabili. Una bozza che la usa potrà essere pubblicata solo dopo la scelta di una categoria attiva (UC-EVT-04).
+
+3c – Riattivazione di una categoria
+
+  L’amministratore riattiva una categoria disattivata. Il sistema la propone di nuovo agli organizzatori.
+
+3d – Eliminazione di una categoria
+
+  L’amministratore chiede di eliminare una categoria. Se nessun evento già pubblicato la usa, il sistema la elimina. Una bozza che la usava potrà essere pubblicata solo dopo la scelta di una nuova categoria (UC-EVT-04). Se invece almeno uno di questi eventi la usa, il sistema rifiuta l’eliminazione e propone la disattivazione (flusso 3b).
+
+Eccezioni
+
+4a – Nome mancante o già in uso
+
+  Il sistema segnala che il nome è mancante o coincide con quello di un’altra categoria. L’amministratore può correggerlo dal passo 3.
+
+UC-ADM-03 – Configurare la commissione della piattaforma
+
+  Campo  Descrizione
+  Campo  Descrizione
+  Area  ADM – Amministrazione della piattaforma
+  Attore primario  Amministratore.
+  Attore secondario  Nessuno.
+  Priorità  Must
+  Requisito di riferimento  RF-ADM-02, limitatamente all’aliquota di commissione della piattaforma.
+  Precondizione  L’amministratore dispone di una sessione autenticata con ruolo Amministratore.
+  Evento di avvio  L’amministratore sceglie di modificare l’aliquota di commissione della piattaforma.
+  Postcondizioni di successo  Il sistema ha registrato la nuova aliquota, che si applica agli ordini il cui pagamento viene confermato a partire da quel momento. Lo storico riporta la variazione. Gli ordini già pagati mantengono l’aliquota con cui sono stati registrati.
+
+  : Scheda del caso d’uso UC-ADM-03
+
+Flusso principale
+
+1.  L’amministratore apre le impostazioni della commissione.
+
+2.  Il sistema mostra l’aliquota vigente e lo storico delle variazioni precedenti.
+
+3.  L’amministratore inserisce la nuova aliquota.
+
+4.  Il sistema verifica che il valore sia compreso tra 0% e 99%, con al massimo due cifre decimali.
+
+5.  Il sistema chiede conferma, ricordando che la nuova aliquota si applicherà agli ordini il cui pagamento sarà confermato dopo la modifica e non modificherà i prezzi dei biglietti.
+
+6.  L’amministratore conferma la modifica.
+
+7.  Il sistema registra la nuova aliquota, che si applica da quel momento, e aggiunge allo storico la variazione con l’amministratore che l’ha effettuata, data e ora, valore precedente e nuovo valore.
+
+Flussi alternativi
+
+6a – Modifica annullata
+
+  L’amministratore non conferma la modifica. L’aliquota vigente resta invariata e lo storico non viene aggiornato.
+
+Eccezioni
+
+4a – Valore non valido
+
+  Il sistema indica l’intervallo ammesso. L’amministratore può correggere il valore dal passo 3.
+
+4b – Aliquota uguale a quella vigente
+
+  Il sistema segnala che il valore coincide con l’aliquota vigente e che non è necessaria alcuna modifica. Il caso d’uso termina senza aggiornare lo storico.
+
+Requisito speciale
+
+Ogni ordine deve conservare l’aliquota applicata al momento della conferma del pagamento, così che le variazioni successive non alterino i valori già registrati. Lo storico delle variazioni non può essere modificato né cancellato.
+
+UC-ADM-04 – Cercare e consultare gli eventi della piattaforma
+
+  Campo  Descrizione
+  Campo  Descrizione
+  Area  ADM – Amministrazione della piattaforma
+  Attore primario  Amministratore.
+  Attore secondario  Nessuno.
+  Priorità  Must. Should per la consultazione dei dati di vendita.
+  Requisito di riferimento  RF-ADM-03 per la ricerca e la consultazione degli eventi. RF-ADM-04 e RF-ADM-05 per il flusso facoltativo di consultazione dei dati di vendita.
+  Precondizione  L’amministratore dispone di una sessione autenticata con ruolo Amministratore.
+  Evento di avvio  L’amministratore sceglie di consultare gli eventi della piattaforma.
+  Postcondizioni di successo  L’amministratore ha consultato gli eventi di interesse. Nessun dato è stato modificato.
+
+  : Scheda del caso d’uso UC-ADM-04
+
+Flusso principale
+
+1.  L’amministratore apre l’elenco degli eventi della piattaforma.
+
+2.  Il sistema mostra gli eventi in stato Pubblicato, In corso e Concluso di tutti gli organizzatori, esclusi quelli in Bozza. Per ciascun evento indica titolo, organizzatore, categoria, data, luogo e stato.
+
+3.  L’amministratore imposta uno o più filtri tra organizzatore, categoria, stato, intervallo di date e testo libero.
+
+4.  Il sistema mostra gli eventi che soddisfano i filtri impostati.
+
+5.  L’amministratore seleziona un evento.
+
+6.  Il sistema mostra, in sola consultazione, il dettaglio dell’evento e delle relative categorie di biglietto.
+
+Flussi alternativi
+
+5a – Consultazione degli eventi di un organizzatore
+
+  L’amministratore seleziona l’organizzatore di un evento dell’elenco. Il sistema mostra la pagina dell’organizzatore (la stessa di UC-ADM-01, flusso 1a) con l’elenco dei suoi eventi, applicando il filtro per organizzatore. Il flusso prosegue dal passo 5.
+
+6a – Consultazione dei dati di vendita (Should)
+
+  Se l’opzione è disponibile, l’amministratore chiede di consultare i dati di vendita dell’evento selezionato al passo 5. Il sistema mostra, per il solo evento selezionato, il numero di biglietti venduti e di ingressi registrati secondo UC-REP-03, nonché le vendite lorde e le commissioni secondo UC-REP-04.
+
+Eccezioni
+
+4a – Nessun evento corrispondente
+
+  Il sistema comunica che nessun evento soddisfa i filtri impostati. L’amministratore può modificare i filtri dal passo 3.

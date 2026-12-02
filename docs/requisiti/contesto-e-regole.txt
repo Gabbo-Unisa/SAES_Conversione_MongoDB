@@ -1,0 +1,311 @@
+Introduzione
+
+Il progetto prevede la realizzazione di una piattaforma di biglietteria online attraverso la quale più organizzatori possono vendere biglietti per i propri eventi. La piattaforma è multi-tenant. Ogni organizzatore costituisce un tenant e dispone di un proprio ambito operativo, entro il quale gestisce gli eventi, le vendite e lo staff. Il catalogo degli eventi pubblicati è consultabile dai clienti, mentre l’accesso alle funzioni di gestione e ai relativi dati dipende dal ruolo dell’utente e dall’organizzazione di appartenenza.
+
+I clienti possono cercare gli eventi, verificare la disponibilità dei biglietti, prenotarli temporaneamente e completare l’acquisto con un pagamento simulato. Possono inoltre visualizzare e stampare i biglietti digitali acquistati, ciascuno associato a un codice QR univoco. Lo staff verifica il codice QR all’ingresso e registra l’accesso. L’amministratore della piattaforma registra gli organizzatori, assegna loro un account gestore e configura le impostazioni comuni.
+
+Il presente Requirements Document definisce l’ambito del prodotto e specifica i requisiti della piattaforma. I casi d’uso descrivono le interazioni tra gli attori e il sistema. Gli scenari degli attributi di qualità, oggetto della fase successiva, preciseranno il comportamento atteso in presenza di picchi di traffico all’apertura delle vendite, guasti, richieste concorrenti e tentativi di accesso ai dati di un altro organizzatore. Il documento costituisce la base per la progettazione dell’architettura e per la successiva verifica del sistema.
+
+Contesto del sistema e requisiti funzionali
+
+Confine del sistema
+
+La piattaforma comprende la consultazione del catalogo, la gestione degli eventi e delle vendite, l’acquisto e l’emissione dei biglietti, il controllo degli ingressi e l’amministrazione della piattaforma. Il catalogo raccoglie gli eventi pubblicati dai diversi organizzatori. L’accesso ai dati e alle operazioni dipende dal ruolo dell’utente e, dove applicabile, dall’organizzatore o dall’evento a cui è associato.
+
+Il pagamento simulato rientra nel perimetro obbligatorio. Le integrazioni con un fornitore di pagamento in ambiente di test e con un servizio di invio email supportano funzionalità Should. L’accesso con Google è una funzionalità Could.
+
+[]
+
+Legenda. Il diagramma usa una notazione informale. Il riquadro centrale delimita la piattaforma. Le figure stilizzate rappresentano gli attori umani. I riquadri in basso rappresentano i servizi esterni e quello in alto rappresenta il Timer, modellato come attore automatico. Le linee indicano interazioni e le etichette ne descrivono lo scopo.
+
+Diagramma di contesto: il sistema, gli attori umani (a sinistra e a destra) e i sistemi esterni (in basso e in alto).
+
+Attori
+
+La Tabella 2.1 presenta i cinque attori principali, l’ambito in cui possono operare e il canale attraverso cui interagiscono con la piattaforma.
+
+  Attore  Descrizione  Ambito dei dati  Canale
+  Attore  Descrizione  Ambito dei dati  Canale
+  Visitatore  Persona non autenticata che consulta il catalogo pubblico degli eventi e può registrarsi come cliente  Pubblico  Web e mobile
+  ClienteCustomer  Consulta il catalogo, prenota e acquista biglietti e accede ai biglietti acquistati.  Catalogo pubblico e propri biglietti.  Web e mobile
+  OrganizzatoreEvent Organizer  Opera con un account gestore e gestisce eventi, vendite e staff.  Dati del proprio tenant.  Web
+  Staff degli eventiEvent Staff  Scansiona i codici QR, verifica i biglietti e registra gli ingressi.  Eventi assegnati e relativi biglietti per il controllo degli ingressi.  Mobile
+  AmministratorePlatform Administrator  Registra gli organizzatori, configura le impostazioni comuni e monitora l’attività della piattaforma.  Organizzatori, impostazioni comuni ed eventi della piattaforma.  Web
+
+  : Attori principali e canali di accesso
+
+L’attore astratto Utente registrato generalizza Cliente, Organizzatore, Staff e Amministratore e partecipa ai casi d’uso comuni a tutti gli utenti dotati di credenziali.
+
+Attori secondari
+
+La Figura 2.1 mostra i servizi esterni con cui la piattaforma interagisce e il Timer, che rappresenta lo stimolo temporale associato alla scadenza delle prenotazioni. La priorità riportata nella tabella si riferisce alla funzionalità supportata da ciascun attore.
+
+  Attore  Ruolo  Priorità
+  Attore  Ruolo  Priorità
+  Servizio di pagamento  Elabora il pagamento dell’ordine in un ambiente di test e ne comunica l’esito alla piattaforma.  Should
+  Servizio email  Recapita ai clienti le conferme d’acquisto e gli avvisi di variazione di data, ora o luogo degli eventi pubblicati.  Should
+  Google Identity Provider  Supporta l’autenticazione dei clienti che scelgono di accedere con il proprio account Google.  Could
+  Timer  Rappresenta il trascorrere del tempo e innesca la gestione delle prenotazioni scadute. La piattaforma rende quindi nuovamente disponibili i biglietti riservati.  Must
+
+  : Attori secondari della piattaforma
+
+Requisiti funzionali
+
+I 25 requisiti funzionali sono raggruppati per attore e riportati in ordine di priorità. I requisiti Must sono obbligatori, quelli Should sono desiderabili e quelli Could sono facoltativi.
+
+Il prefisso RF indica un requisito funzionale. Le sigle CLI, ORG, STF e ADM indicano rispettivamente Cliente, Organizzatore, Staff e Amministratore. Il numero è progressivo all’interno di ciascun ruolo. Per esempio, RF-CLI-03 identifica il terzo requisito funzionale del Cliente.
+
+Cliente
+
+  ID requisito  Descrizione  Priorità
+  ID requisito  Descrizione  Priorità
+  RF-CLI-01  Il sistema deve consentire al cliente di creare un account e autenticarsi.  Must
+  RF-CLI-02  Il sistema deve consentire al cliente di esplorare e cercare gli eventi, visualizzandone descrizione, data, luogo, prezzi e disponibilità dei biglietti.  Must
+  RF-CLI-03  Il sistema deve consentire al cliente di selezionare i biglietti durante il checkout e di riservarli temporaneamente. Dalla conferma della prenotazione decorre il tempo a disposizione per avviare il pagamento. Se il pagamento viene avviato entro la scadenza, i biglietti restano riservati fino all’esito o al raggiungimento del tempo massimo di attesa, anche se nel frattempo scade il termine originario della prenotazione. Finché i biglietti sono riservati, gli altri clienti non possono né prenotarli né acquistarli. Se la prenotazione scade senza che sia in corso un pagamento, oppure si raggiunge il tempo massimo di attesa senza ricevere un esito, il sistema deve renderli nuovamente disponibili.  Must
+  RF-CLI-04  Il sistema deve consentire al cliente di completare l’acquisto mediante un pagamento simulato.  Must
+  RF-CLI-05  Il sistema deve consentire al cliente di visualizzare e stampare i biglietti digitali acquistati, ciascuno con un codice QR univoco.  Must
+  RF-CLI-06  Il sistema dovrebbe consentire al cliente di pagare tramite un fornitore esterno in ambiente di test.  Should
+  RF-CLI-07  Il sistema dovrebbe inviare al cliente una conferma via email al completamento dell’acquisto.  Should
+  RF-CLI-08  Il sistema potrebbe consentire al cliente di selezionare singoli posti disponibili su una mappa interattiva durante il checkout. Alla conferma della prenotazione, il sistema riserva al cliente i posti selezionati secondo le condizioni definite in RF-CLI-03.  Could
+  RF-CLI-09  Il sistema potrebbe consentire al cliente di valutare e recensire gli eventi conclusi a cui ha partecipato, cioè quelli per cui risulta utilizzato almeno uno dei biglietti che ha acquistato.  Could
+  RF-CLI-10  Il sistema potrebbe consentire al cliente di autenticarsi tramite il proprio account Google.  Could
+
+  : Requisiti funzionali del Cliente
+
+Organizzatore di eventi
+
+  ID requisito  Descrizione  Priorità
+  ID requisito  Descrizione  Priorità
+  RF-ORG-01  Il sistema deve consentire all’organizzatore di creare, modificare e pubblicare i propri eventi, specificandone descrizione, categoria, data, luogo e immagine di copertina.  Must
+  RF-ORG-02  Il sistema deve consentire all’organizzatore di definire le categorie dei biglietti e di configurare il prezzo, la quantità e il periodo di vendita di ciascuna categoria.  Must
+  RF-ORG-03  Il sistema deve consentire all’organizzatore di consultare gli ordini e i biglietti emessi per i propri eventi.  Must
+  RF-ORG-04  Il sistema deve consentire all’organizzatore di gestire gli account del proprio staff e di assegnare gli addetti ai propri eventi.  Must
+  RF-ORG-05  Il sistema dovrebbe fornire all’organizzatore un cruscotto filtrabile per evento e periodo di acquisto, con il numero di biglietti venduti, le vendite lorde, le commissioni della piattaforma e i ricavi netti.  Should
+  RF-ORG-06  Il sistema potrebbe consentire all’organizzatore di configurare le mappe dei posti dei luoghi, definendo sezioni, file, posti e categorie di biglietto associate.  Could
+  RF-ORG-07  Il sistema potrebbe consentire all’organizzatore di personalizzare la propria pagina pubblica e l’aspetto dei propri biglietti.  Could
+
+  : Requisiti funzionali dell’Organizzatore di eventi
+
+Staff degli eventi
+
+  ID requisito  Descrizione  Priorità
+  ID requisito  Descrizione  Priorità
+  RF-STF-01  Il sistema deve consentire all’addetto di visualizzare gli eventi a cui è stato assegnato.  Must
+  RF-STF-02  Il sistema deve consentire all’addetto di scansionare il codice QR di un biglietto e verificarne la validità per l’evento selezionato.  Must
+  RF-STF-03  Il sistema deve consentire all’addetto di registrare l’ingresso con un biglietto valido e impedire che lo stesso biglietto venga riutilizzato per registrare un secondo ingresso.  Must
+
+  : Requisiti funzionali dello Staff degli eventi
+
+Amministratore della piattaforma
+
+  ID requisito  Descrizione  Priorità
+  ID requisito  Descrizione  Priorità
+  RF-ADM-01  Il sistema deve consentire all’amministratore di registrare gli organizzatori e assegnare a ciascuno un account gestore.  Must
+  RF-ADM-02  Il sistema deve consentire all’amministratore di configurare le impostazioni condivise, comprese le categorie degli eventi e l’aliquota di commissione della piattaforma.  Must
+  RF-ADM-03  Il sistema deve consentire all’amministratore di esplorare e cercare gli eventi di tutti gli organizzatori.  Must
+  RF-ADM-04  Il sistema dovrebbe fornire all’amministratore un cruscotto filtrabile per organizzatore, con il numero di eventi, di biglietti venduti e di ingressi convalidati.  Should
+  RF-ADM-05  Il sistema dovrebbe consentire all’amministratore di monitorare le vendite lorde e i ricavi da commissione della piattaforma, con filtri per organizzatore e periodo di acquisto.  Should
+
+  : Requisiti funzionali dell’Amministratore della piattaforma
+
+Regole di dominio
+
+Stati dell’evento
+
+Bozza
+
+  L’evento è stato creato (UC-EVT-01) e attende la pubblicazione.
+
+Pubblicato
+
+  L’organizzatore ha pubblicato l’evento (UC-EVT-04) e l’ora di inizio è ancora futura.
+
+In corso
+
+  L’evento pubblicato ha raggiunto l’ora di inizio e l’ora di fine è ancora futura.
+
+Concluso
+
+  L’evento pubblicato ha raggiunto l’ora di fine.
+
+Il passaggio da Bozza a Pubblicato avviene su richiesta dell’organizzatore. I passaggi a In corso e Concluso avvengono automaticamente in base a data e ora nel fuso orario dell’evento. Il fuso orario dell’evento è quello del luogo in cui si svolge. Un evento in Bozza resta tale indipendentemente dalle date inserite.
+
+Finestra di ingresso
+
+La finestra di ingresso è l’intervallo in cui lo staff può verificare i biglietti ai varchi e registrare gli ingressi. La finestra si apre prima dell’orario di inizio dell’evento, in anticipo secondo il parametro Anticipo di apertura dei varchi (Sezione 2.4.6), e si chiude all’orario di fine. L’orario di apertura è incluso nella finestra, quello di chiusura è escluso. La regola vale anche per gli eventi che si svolgono su più giorni o che terminano dopo la mezzanotte. Gli orari sono interpretati nel fuso orario dell’evento.
+
+Lo staff può consultare gli eventi futuri a cui è assegnato. La verifica dei biglietti e la registrazione degli ingressi sono disponibili solo durante la finestra di ingresso.
+
+Stati della prenotazione
+
+Attiva
+
+  La prenotazione è stata confermata e riserva i biglietti o i posti al cliente fino alla scadenza. Il cliente può avviare il pagamento.
+
+In pagamento
+
+  Il sistema ha avviato il tentativo di pagamento. I biglietti o i posti restano riservati fino all’esito, entro il tempo massimo di attesa, anche se nel frattempo trascorre la scadenza originaria.
+
+Convertita in acquisto
+
+  Il pagamento è stato confermato. I biglietti o i posti risultano venduti e la scadenza della prenotazione non può renderli di nuovo disponibili.
+
+Scaduta
+
+  È trascorsa la scadenza originaria senza un pagamento in corso, oppure è stato raggiunto il tempo massimo di attesa dell’esito. La prenotazione non può più essere usata per pagare. Il sistema gestisce il rilascio secondo UC-ACQ-04.
+
+Annullata
+
+  Il cliente ha rinunciato all’acquisto prima di avviare il pagamento oppure ha scelto di sostituire la prenotazione. Il sistema libera i biglietti o i posti riservati.
+
+Se il pagamento viene rifiutato o non può essere avviato, la prenotazione torna Attiva solo se la scadenza originaria non è ancora trascorsa. Altrimenti passa a Scaduta, secondo UC-ACQ-03 e UC-ACQ-04.
+
+Il rilascio è l’operazione che restituisce alla disponibilità i biglietti o i posti di una prenotazione scaduta o annullata. Non è uno stato della prenotazione e produce effetto una sola volta.
+
+Stati dell’ordine
+
+In attesa di pagamento
+
+  L’ordine è stato creato all’avvio del pagamento (UC-ACQ-03) e attende l’esito.
+
+Pagato
+
+  Il pagamento è stato confermato. L’ordine registra data e ora della conferma, importo lordo, aliquota applicata, commissione e ricavo netto. I biglietti sono in preparazione.
+
+Completato
+
+  Tutti i biglietti dell’ordine sono stati emessi e sono disponibili al cliente.
+
+Annullato
+
+  Il tentativo di pagamento è stato chiuso senza conferma, perché il pagamento è stato rifiutato, non è stato possibile avviarlo oppure è stato raggiunto il tempo massimo di attesa dell’esito.
+
+Un ordine è contabilizzato quando si trova nello stato Completato. I cruscotti e i report di vendita considerano solo gli ordini contabilizzati (UC-REP-01–UC-REP-04). Un esito positivo ricevuto dopo l’annullamento non riapre l’ordine (UC-ACQ-03).
+
+Stati del biglietto e dei posti
+
+Ogni biglietto emesso si trova in uno dei seguenti stati.
+
+Emesso
+
+  Il biglietto è disponibile al cliente e consente un ingresso all’evento.
+
+Utilizzato
+
+  Per il biglietto è stato registrato un ingresso (UC-ACS-03). Il biglietto non consente ulteriori ingressi.
+
+Per gli eventi con posti numerati, ogni posto associato a una categoria di biglietto si trova in uno dei seguenti stati.
+
+Libero
+
+  Il posto non è riservato né venduto e può essere selezionato per una prenotazione (UC-ACQ-02).
+
+Riservato
+
+  Il posto è incluso in una prenotazione in stato Attiva o In pagamento.
+
+Venduto
+
+  Il posto è incluso in una prenotazione Convertita in acquisto.
+
+Un posto della mappa non associato ad alcuna categoria di biglietto non è selezionabile per la prenotazione (UC-EVT-05).
+
+Parametri di sistema
+
+Durata della prenotazione
+
+  Tempo a disposizione del cliente per avviare il pagamento. Decorre dalla conferma della prenotazione. Valore iniziale: 10 minuti.
+
+Numero massimo di biglietti per prenotazione
+
+  Limite sul totale dei biglietti o dei posti selezionati, considerando tutte le categorie della stessa prenotazione. Valore iniziale: 4 biglietti.
+
+Tempo massimo di attesa dell’esito del pagamento
+
+  Tempo durante il quale i biglietti o i posti restano riservati in attesa dell’esito. Decorre dal passaggio della prenotazione allo stato In pagamento. Il valore vale sia per il pagamento simulato sia per il fornitore esterno. Valore iniziale: 2 minuti.
+
+Aliquota iniziale della commissione
+
+  Aliquota applicata fino alla prima variazione registrata dall’amministratore mediante UC-ADM-03. Costituisce il primo valore dello storico delle aliquote, valido dall’avvio della piattaforma. Valore iniziale: 5%.
+
+Anticipo di apertura dei varchi
+
+  Intervallo che precede l’orario di inizio dell’evento, durante il quale la finestra di ingresso è già aperta (Sezione 2.4.2). Valore iniziale: 120 minuti.
+
+I valori iniziali sono impostati nella configurazione del sistema. L’amministratore può aggiornare l’aliquota della commissione tramite UC-ADM-03.
+
+Ipotesi di avvio
+
+-  Il primo account con ruolo Amministratore viene predisposto durante l’installazione della piattaforma. L’amministratore accede mediante UC-ACC-02.
+
+-  All’avvio la piattaforma dispone di un insieme iniziale di categorie di evento attive. L’amministratore può gestirle mediante UC-ADM-02.
+
+-  I biglietti sono al portatore. Un ingresso registrato riguarda il biglietto presentato e non l’identità di chi lo presenta.
+
+-  L’aliquota della commissione può assumere valori compresi tra 0% e 99%, con al massimo due cifre decimali (UC-ADM-03).
+
+Esclusioni della prima versione
+
+-  Eliminazione o ritiro di un evento da parte dell’amministratore della piattaforma.
+
+-  Unione di categorie di evento con riassegnazione degli eventi associati.
+
+-  Reset delle credenziali per gli utenti della piattaforma. Il cambio obbligatorio della password temporanea al primo accesso è previsto da UC-ACC-02.
+
+-  Modifica dell’indirizzo email di accesso degli account gestore e staff.
+
+-  Uscita e successivo rientro con lo stesso biglietto.
+
+-  Annullamento di un ingresso già registrato.
+
+-  Verifica dei biglietti e registrazione degli ingressi senza connessione alla piattaforma.
+
+-  Consultazione dello storico degli eventi conclusi dalla sezione degli eventi assegnati allo staff.
+
+-  Rimborso automatico di un pagamento confermato dal fornitore esterno dopo l’annullamento dell’ordine. L’esito tardivo non riapre l’ordine e non produce biglietti (UC-ACQ-03). Il rimborso potrà essere valutato in uno sviluppo futuro.
+
+Vincoli architetturali
+
+Architettura a microservizi
+
+  La piattaforma deve adottare un’architettura a microservizi.
+
+Interfacce per ruolo
+
+  La piattaforma deve offrire interfacce web per clienti, organizzatori e amministratori della piattaforma e interfacce mobile per clienti e staff degli eventi. Le funzionalità accessibili dipendono dal ruolo dell’utente.
+
+Glossario
+
+La Tabella 2.7 definisce i termini che nel documento assumono un significato specifico. Gli stati di eventi, prenotazioni, ordini, biglietti e posti sono scritti con l’iniziale maiuscola e in corsivo, per esempio In corso.
+
+  Termine  Definizione
+  Termine  Definizione
+  Account gestore  Account con cui l’organizzatore opera sulla piattaforma. È creato dall’amministratore insieme alla registrazione dell’organizzatore (UC-ADM-01).
+  Addetto  Singola persona dello Staff di un organizzatore, dotata di un account e di un codice identificativo (UC-STF-01).
+  Aliquota di commissione  Percentuale applicata all’importo lordo di un ordine per calcolare la commissione. Si applica l’aliquota vigente alla conferma del pagamento, che resta registrata nell’ordine (UC-ADM-03).
+  Assegnazione  Associazione tra un addetto e un evento che abilita l’addetto al controllo degli ingressi per quell’evento (UC-STF-02).
+  Biglietto  Titolo di accesso a un evento, emesso dopo la conferma del pagamento dell’ordine. Ha un codice e un codice QR univoci, è al portatore e consente un solo ingresso. I suoi stati sono descritti nella Sezione 2.4.5.
+  Categoria di biglietto  Tipologia di biglietto di un evento, con prezzo, quantità e periodo di vendita propri (UC-EVT-03). Da non confondere con la categoria di evento.
+  Categoria di evento  Classificazione degli eventi gestita dall’amministratore (UC-ADM-02) e usata per organizzare e filtrare il catalogo. Può essere attiva o disattivata.
+  Codice del biglietto  Identificativo univoco del biglietto. È rappresentato dal codice QR e riportato in chiaro sotto di esso, per consentirne l’inserimento manuale al varco (UC-ACS-02).
+  Codice identificativo dell’addetto  Codice univoco e immutabile assegnato dal sistema a ogni addetto. Identifica l’addetto negli esiti e nello storico degli ingressi. Non serve per l’autenticazione, che avviene con l’indirizzo email (UC-ACC-02).
+  Commissione  Importo spettante alla piattaforma per un ordine, pari all’importo lordo moltiplicato per l’aliquota applicata.
+  Disponibilità  Numero di biglietti di una categoria, o insieme di posti, non riservati da una prenotazione valida e non venduti.
+  Evento già pubblicato  Evento che non è più in Bozza, cioè in stato Pubblicato, In corso o Concluso (Sezione 2.4.1).
+  Finestra di ingresso  Intervallo in cui lo staff può verificare i biglietti e registrare gli ingressi di un evento (Sezione 2.4.2).
+  Importo lordo  Importo pagato dal cliente per un ordine, comprensivo della commissione. La somma degli importi lordi costituisce le vendite lorde.
+  Ingresso registrato  Registrazione dell’utilizzo di un biglietto ai varchi (UC-ACS-03). Gli ingressi convalidati citati in RF-ADM-04 corrispondono agli ingressi registrati.
+  Mappa dei posti  Rappresentazione delle sezioni, delle file e dei posti di un luogo (UC-EVT-05). Per ciascun evento, i posti sono associati alle categorie di biglietto.
+  Ordine  Acquisto dei biglietti di una prenotazione, creato all’avvio del pagamento. I suoi stati sono descritti nella Sezione 2.4.4.
+  Ordine contabilizzato  Ordine in stato Completato. È l’unico tipo di ordine considerato nei cruscotti e nei report di vendita.
+  Organizzatore  Organizzazione registrata che vende biglietti per i propri eventi. Ogni organizzatore costituisce un tenant: i suoi dati sono accessibili solo ai propri account e all’amministratore.
+  Periodo di acquisto  Filtro temporale dei report di vendita (UC-REP-02, UC-REP-04), riferito alla data di conferma del pagamento degli ordini.
+  Periodo di svolgimento  Filtro temporale del riepilogo per organizzatore (UC-REP-03), riferito alla data di inizio degli eventi.
+  Periodo di vendita  Intervallo in cui una categoria di biglietto può essere prenotata e acquistata. Termina entro l’inizio dell’evento (UC-EVT-03).
+  Prenotazione  Riserva temporanea di biglietti o posti per un cliente, che li sottrae alla disponibilità fino all’acquisto o alla scadenza. I suoi stati sono descritti nella Sezione 2.4.3.
+  Ricavo netto  Importo spettante all’organizzatore per un ordine, pari all’importo lordo meno la commissione.
+  Rilascio  Operazione che restituisce alla disponibilità i biglietti o i posti di una prenotazione scaduta o annullata. Produce effetto una sola volta (UC-ACQ-04).
+  Staff  Attore che rappresenta gli addetti di un organizzatore, indicato come Staff degli eventi nelle tabelle degli attori e dei requisiti.
+  Tentativo di pagamento  Esecuzione del pagamento di un ordine avviata dal cliente (UC-ACQ-03). Per una prenotazione può essere in corso un solo tentativo alla volta.
+
+  : Glossario

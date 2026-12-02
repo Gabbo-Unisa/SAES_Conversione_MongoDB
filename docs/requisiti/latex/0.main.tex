@@ -1,0 +1,105 @@
+\documentclass[12pt,a4paper,openany]{report}
+
+% --- Font Times New Roman ---
+\usepackage{newtxtext,newtxmath}
+
+% --- Margini 2.5 cm ---
+\usepackage[a4paper,top=2cm,bottom=2cm,left=2cm,right=2cm]{geometry}
+
+% --- Interlinea compatta ---
+\usepackage{setspace}
+\setstretch{1.15}
+
+% --- Lingua e input ---
+\usepackage[utf8]{inputenc}
+\usepackage[italian]{babel}
+
+% --- Pacchetti utili ---
+\usepackage{graphicx}
+\usepackage{caption}
+\usepackage{subcaption}
+
+\let\Bbbk\relax
+\usepackage{amsmath,amssymb}
+
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{xcolor}
+
+\usepackage{float}
+\usepackage[table]{xcolor}
+\usepackage{listings}
+\usepackage{hyperref}
+\usepackage{fontawesome5}
+\usepackage{booktabs}
+\usepackage[skip=2pt]{parskip}
+
+\usepackage{tikz}
+\usepackage{pgfmath}
+
+% --- Titoli capitoli ---
+\usepackage{titlesec}
+\usepackage{etoolbox}
+\usepackage{needspace}
+
+\pretocmd{\paragraph}{\Needspace{5\baselineskip}}{}{}
+
+% Non forza sempre pagina nuova a ogni capitolo.
+% Però se non c'è abbastanza spazio, manda il capitolo alla pagina successiva.
+\makeatletter
+\patchcmd{\chapter}
+  {\if@openright\cleardoublepage\else\clearpage\fi}
+  {\par\Needspace{10\baselineskip}}
+  {}
+  {}
+\makeatother
+
+% Titolo del capitolo compatto: "1 Introduction"
+\titleformat{\chapter}[hang]
+  {\normalfont\LARGE\bfseries}
+  {\thechapter\quad}
+  {0pt}
+  {}
+
+% Spaziatura del titolo del capitolo
+\titlespacing*{\chapter}{0pt}{8pt}{18pt}
+
+
+% --- Indice ---
+\usepackage{tocloft}
+\renewcommand{\cftchapleader}{\cftdotfill{\cftdotsep}}
+
+
+% --- Spaziature compatte per figure, tabelle e titoli ---
+%\setlength{\textfloatsep}{8pt plus 2pt minus 2pt}
+%\setlength{\floatsep}{6pt plus 2pt minus 2pt}
+%\setlength{\intextsep}{6pt plus 2pt minus 2pt}
+%\setlength{\abovecaptionskip}{4pt}
+%\setlength{\belowcaptionskip}{2pt}
+
+%\titlespacing*{\section}{0pt}{8pt}{4pt}
+%\titlespacing*{\subsection}{0pt}{6pt}{3pt}
+
+% --- Tabella delle operazioni su più pagine ---
+\usepackage{array}
+\usepackage{longtable}
+
+\begin{document}
+
+% Frontespizio
+\include{1.Frontespizio}
+
+% Indice automatico
+\tableofcontents
+\clearpage
+
+\include{2.Introduzione}
+\include{3.Contesto_del_sistema_RF}
+\include{4.Casi_d_uso}
+\include{5.Specifica_dei_casi_d_uso}
+
+
+
+
+\end{document}
