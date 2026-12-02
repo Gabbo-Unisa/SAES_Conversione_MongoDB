@@ -5,18 +5,12 @@ import { formatEventDateTime, formatPrice } from './format';
 export function EventCard({
   event,
   reason,
-  analytics = false,
 }: {
   event: Schemas['PublicEvent'];
   reason?: string;
-  analytics?: boolean;
 }) {
   return (
-    <article
-      className="public-event-card"
-      aria-label={event.title}
-      data-analytics-event={analytics ? event.id : undefined}
-    >
+    <article className="public-event-card" aria-label={event.title}>
       <Link href={'/events/' + event.id} className="event-link">
         <div className="event-card-art">
           {event.coverId && (

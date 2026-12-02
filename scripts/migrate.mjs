@@ -1,5 +1,4 @@
 import { execFileSync } from 'node:child_process';
-import { migrateAnalytics } from './analytics-database.mjs';
 import { migrateWaitlist } from './waitlist-database.mjs';
 if (process.env.RECOMMENDATIONS_ENABLED === 'true')
   execFileSync(process.execPath, ['scripts/recommendations.mjs', 'migrate'], {
@@ -7,7 +6,6 @@ if (process.env.RECOMMENDATIONS_ENABLED === 'true')
     windowsHide: true,
     env: process.env,
   });
-await migrateAnalytics();
 await migrateWaitlist();
 for (const service of ['catalog', 'booking', 'payments', 'tickets']) {
   execFileSync(

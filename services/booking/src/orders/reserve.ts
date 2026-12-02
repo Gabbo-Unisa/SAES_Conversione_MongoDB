@@ -39,20 +39,8 @@ export class Reserve {
     private readonly db: Database,
     private readonly contactBox?: SecretBox,
   ) {}
-  async run(
-    buyer: string,
-    keyInput: unknown,
-    input: unknown,
-    email?: string,
-    analyticsSessionId?: string,
-  ): Promise<Result> {
-    return this.execute(
-      buyer,
-      keyInput,
-      parseInput(reserveInput, input),
-      email,
-      analyticsSessionId,
-    );
+  async run(buyer: string, keyInput: unknown, input: unknown, email?: string): Promise<Result> {
+    return this.execute(buyer, keyInput, parseInput(reserveInput, input), email);
   }
   async category(
     buyer: string,
@@ -62,7 +50,7 @@ export class Reserve {
     entryId: string,
     email: string,
   ) {
-    return this.execute(buyer, key, { saleId, seatIds: [] }, email, undefined, {
+    return this.execute(buyer, key, { saleId, seatIds: [] }, email, {
       id: categoryId,
       entryId,
     });
@@ -72,7 +60,6 @@ export class Reserve {
     keyInput: unknown,
     data: Input,
     email?: string,
-    analyticsSessionId?: string,
     category?: { id: string; entryId: string },
   ): Promise<Result> {
     const key = parseInput(z.uuid(), keyInput).toLowerCase();
@@ -99,7 +86,7 @@ export class Reserve {
           body: z.record(z.string(), z.json()).parse(previous.response),
         };
       }
-      const result = await this.create(tx, buyer, data, email, analyticsSessionId, category);
+      const result = await this.create(tx, buyer, data, email, category);
       await tx.reservationRequest.create({
         data: {
           buyerSubject: buyer,
@@ -118,7 +105,6 @@ export class Reserve {
     buyer: string,
     data: Input,
     email?: string,
-    analyticsSessionId?: string,
     category?: { id: string; entryId: string },
   ): Promise<Result> {
     // SHARE permits concurrent buyers but conflicts with the pause UPDATE.
@@ -179,7 +165,6 @@ export class Reserve {
         contactEmail: email && this.contactBox ? this.contactBox.seal(email, id) : null,
         saleId: sale.id,
         buyerSubject: buyer,
-        analyticsSessionId: analyticsSessionId ?? null,
         waitlistEntryId: category?.entryId ?? null,
         organizationId: sale.organizationId,
         title: sale.title,

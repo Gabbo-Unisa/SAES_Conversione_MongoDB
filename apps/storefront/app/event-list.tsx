@@ -6,14 +6,12 @@ import { EventCard } from './event-card';
 export function EventList({
   result,
   search,
-  searchProof,
 }: {
   result: Schemas['PublicEventPage'];
   search: Search;
-  searchProof?: string | undefined;
 }) {
   return (
-    <div id="catalog" data-search-proof={searchProof}>
+    <div id="catalog">
       <div className="results-heading">
         <h2>Ближайшие мероприятия</h2>
         <p>Найдено: {result.total}</p>
@@ -27,7 +25,7 @@ export function EventList({
       ) : (
         <div className="public-event-grid">
           {result.events.map((event) => (
-            <EventCard event={event} key={event.id} analytics />
+            <EventCard event={event} key={event.id} />
           ))}
         </div>
       )}

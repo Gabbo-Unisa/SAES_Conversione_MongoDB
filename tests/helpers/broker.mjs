@@ -19,7 +19,6 @@ export async function cleanBroker(namespace) {
       'payment-refunds',
       'catalog-refunds',
       'search',
-      'analytics',
       'waitlist',
       'recommendations',
     ]) {

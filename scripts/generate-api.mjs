@@ -12,7 +12,6 @@ const auth = JSON.parse(readFileSync('apps/bff/auth.openapi.json', 'utf8'));
 const realtime = JSON.parse(readFileSync('apps/bff/realtime.openapi.json', 'utf8'));
 const ops = JSON.parse(readFileSync('apps/bff/ops.openapi.json', 'utf8'));
 const search = JSON.parse(readFileSync('services/search/openapi.json', 'utf8'));
-const analytics = JSON.parse(readFileSync('services/analytics/openapi.json', 'utf8'));
 const waitlist = JSON.parse(readFileSync('services/waitlist/openapi.json', 'utf8'));
 const recommendations = JSON.parse(readFileSync('services/recommendations/openapi.json', 'utf8'));
 assert.deepEqual(
@@ -40,7 +39,6 @@ const schema = {
     ...realtime.paths,
     ...ops.paths,
     ...search.paths,
-    ...analytics.paths,
     ...waitlist.paths,
     ...recommendations.paths,
     ...Object.fromEntries(
@@ -56,7 +54,6 @@ const schema = {
       ...realtime.components.schemas,
       ...ops.components.schemas,
       ...search.components.schemas,
-      ...analytics.components.schemas,
       ...waitlist.components.schemas,
       ...recommendations.components.schemas,
       ...payments.components.schemas,

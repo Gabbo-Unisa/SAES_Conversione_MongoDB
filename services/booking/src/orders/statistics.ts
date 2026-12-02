@@ -6,11 +6,10 @@ export async function recordOrderStatistics(tx: Transaction, orderId: string) {
     where: { id: orderId },
     include: { _count: { select: { items: true } } },
   });
-  const { analyticsSessionId, ...data } = orderStatisticsSchema.parse({
+  const data = orderStatisticsSchema.parse({
     orderId: order.id,
     saleId: order.saleId,
     organizationId: order.organizationId,
-    analyticsSessionId: order.analyticsSessionId,
     state: order.state,
     seatCount: order._count.items,
     totalMinor: order.totalMinor,
@@ -25,7 +24,7 @@ export async function recordOrderStatistics(tx: Transaction, orderId: string) {
     'OrderStatisticsChanged.v1',
     order.id,
     order.state === 'HELD' ? 1 : 2,
-    analyticsSessionId ? { ...data, analyticsSessionId } : data,
+    data,
   );
   await tx.outbox.create({ data: { id: event.eventId, envelope: event } });
 }

@@ -1,10 +1,8 @@
 import { Module, type DynamicModule } from '@nestjs/common';
 import { HealthModule, Readiness, probeIdentity, TokenVerifier } from '@eventflow/service-runtime';
-import { AnalyticsProxy } from './analytics/controller';
 import { WaitlistProxy } from './waitlist.controller';
 import { OfflineCheckInProxy } from './offline-check-in.controller';
 import { RecommendationsProxy } from './recommendations.controller';
-import { AnalyticsBridge } from './analytics/service';
 import { OpsController } from './ops.controller';
 import { AuthModule } from './auth/auth.module';
 import type { AuthConfig } from './auth/config';
@@ -37,7 +35,6 @@ export class AppModule {
       imports: [AuthModule.configure(config)],
       controllers: [
         SwaggerController,
-        AnalyticsProxy,
         WaitlistProxy,
         OfflineCheckInProxy,
         RecommendationsProxy,
@@ -52,11 +49,6 @@ export class AppModule {
         OpsController,
       ],
       providers: [
-        {
-          provide: AnalyticsBridge,
-          inject: [AuthService],
-          useFactory: (auth: AuthService) => new AnalyticsBridge(auth.config),
-        },
         {
           provide: DocumentPresence,
           inject: [SessionStore, AUTH_CONFIG],

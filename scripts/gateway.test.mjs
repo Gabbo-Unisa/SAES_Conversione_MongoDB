@@ -102,7 +102,6 @@ test('gateway lets bounded slow API operations finish and still times out regula
       ['GET', `${event}/cover`, 200],
       ['POST', '/api/v1/offline-check-in/sync', 200],
       ['POST', '/api/v1/orders', 200],
-      ['GET', `/api/v1/organizations/${id}/analytics`, 200],
       ['GET', `${event}/waitlist`, 200],
       ['GET', '/api/v1/events', 503],
       ['GET', '/api/v1/orders', 503],

@@ -53,25 +53,6 @@ export function clientConfigurations(env) {
       protocolMappers: [audience],
     },
     {
-      clientId: 'eventflow-analytics',
-      protocol: 'openid-connect',
-      publicClient: false,
-      secret: env.ANALYTICS_CLIENT_SECRET,
-      standardFlowEnabled: false,
-      implicitFlowEnabled: false,
-      directAccessGrantsEnabled: false,
-      serviceAccountsEnabled: true,
-      defaultClientScopes: ['basic', 'roles'],
-      protocolMappers: [
-        audience,
-        {
-          ...audience,
-          name: 'analytics-audience',
-          config: { ...audience.config, 'included.custom.audience': 'eventflow-analytics' },
-        },
-      ],
-    },
-    {
       clientId: 'eventflow-search',
       protocol: 'openid-connect',
       publicClient: false,
@@ -117,11 +98,6 @@ export function clientConfigurations(env) {
           ...audience,
           name: 'waitlist-audience',
           config: { ...audience.config, 'included.custom.audience': 'eventflow-waitlist' },
-        },
-        {
-          ...audience,
-          name: 'analytics-audience',
-          config: { ...audience.config, 'included.custom.audience': 'eventflow-analytics' },
         },
         audience,
         {

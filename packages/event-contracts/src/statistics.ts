@@ -6,7 +6,6 @@ export const orderStatisticsSchema = z
     orderId: z.uuid(),
     saleId: z.uuid(),
     organizationId: z.uuid(),
-    analyticsSessionId: z.uuid().nullable().optional(),
     state: z.enum(['HELD', 'CONFIRMED', 'EXPIRED', 'CANCELLED']),
     seatCount: z.number().int().min(1).max(MAX_SEATS_PER_ORDER),
     totalMinor: z.number().int().positive().max(MAX_ORDER_TOTAL_MINOR),

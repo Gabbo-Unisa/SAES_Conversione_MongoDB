@@ -1,5 +1,4 @@
 import { Module, type DynamicModule } from '@nestjs/common';
-import { AnalyticsMetadata } from './analytics-metadata.controller';
 import { RecommendationCatalog } from './recommendations.controller';
 import {
   HealthModule,
@@ -63,7 +62,6 @@ export class AppModule {
               SearchFeedController,
               SearchFallbackController,
               PolicyController,
-              AnalyticsMetadata,
               RecommendationCatalog,
               CoverController,
               PublicCoverController,

@@ -3,7 +3,6 @@ import type { ReactNode } from 'react';
 import '@eventflow/ui/brand.css';
 import './styles.css';
 import './theme.css';
-import { AnalyticsCollector } from './analytics';
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.PUBLIC_ORIGIN ?? 'http://127.0.0.1:18000'),
@@ -14,10 +13,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="ru">
-      <body>
-        <AnalyticsCollector />
-        {children}
-      </body>
+      <body>{children}</body>
     </html>
   );
 }

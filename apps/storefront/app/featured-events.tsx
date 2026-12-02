@@ -5,13 +5,7 @@ import { useRef, useState } from 'react';
 import type { Schemas } from '@eventflow/api-client';
 import { formatEventDateTime, formatPrice } from './format';
 
-export function FeaturedEvents({
-  events,
-  searchProof,
-}: {
-  events: Schemas['PublicEventPage']['events'];
-  searchProof: string | undefined;
-}) {
+export function FeaturedEvents({ events }: { events: Schemas['PublicEventPage']['events'] }) {
   const track = useRef<HTMLDivElement>(null);
   const [current, setCurrent] = useState(0);
 
@@ -22,11 +16,7 @@ export function FeaturedEvents({
   }
 
   return (
-    <section
-      className="featured-events"
-      aria-label="Ближайшие события"
-      data-search-proof={searchProof}
-    >
+    <section className="featured-events" aria-label="Ближайшие события">
       <div
         className="featured-track"
         ref={track}
@@ -36,7 +26,7 @@ export function FeaturedEvents({
         }}
       >
         {events.map((event, index) => (
-          <article className="featured-slide" key={event.id} data-analytics-event={event.id}>
+          <article className="featured-slide" key={event.id}>
             <Link href={'/events/' + event.id} className="featured-link">
               <div className="featured-art">
                 {event.coverId && (

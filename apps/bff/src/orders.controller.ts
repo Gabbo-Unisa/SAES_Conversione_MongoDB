@@ -2,7 +2,6 @@ import { All, Controller, Inject, Req, Res } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { ApiError, parseInput } from '@eventflow/service-runtime';
 import { z } from 'zod';
-import { AnalyticsBridge } from './analytics/service';
 import { AuthService } from './auth/auth.service';
 import { requireProxySession } from './auth/proxy-session';
 import { orderRoute, type OrderUpstream } from './orders.routes';
@@ -14,10 +13,7 @@ const ORDER_PUBLICATION_CHECK_TIMEOUT_MS = 5_000;
 
 @Controller('api/v1/orders')
 export class OrdersController {
-  constructor(
-    @Inject(AuthService) private readonly auth: AuthService,
-    @Inject(AnalyticsBridge) private readonly analytics: AnalyticsBridge,
-  ) {}
+  constructor(@Inject(AuthService) private readonly auth: AuthService) {}
   @All(['', '{*path}'])
   async forward(@Req() request: Request, @Res() response: Response) {
     const path = request.path;
@@ -34,10 +30,6 @@ export class OrdersController {
     try {
       const url = upstreamUrl(this.auth.config[`${service}_URL`], path, request.originalUrl);
       const key = request.header('idempotency-key');
-      const analyticsSession =
-        route.reserve && this.analytics.enabled
-          ? this.analytics.session.read(request)?.id
-          : undefined;
       upstream = await fetch(url, {
         method: request.method,
         redirect: 'error',
@@ -48,7 +40,6 @@ export class OrdersController {
           'x-request-id': response.locals.requestId,
           traceparent: response.locals.traceparent,
           ...(key ? { 'idempotency-key': key } : {}),
-          ...(analyticsSession ? { 'x-analytics-session': analyticsSession } : {}),
         },
         ...(request.method === 'GET' || request.body === undefined
           ? {}

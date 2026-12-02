@@ -15,13 +15,6 @@ const extendedApiRoutes = [
   },
   { methods: ['GET', 'POST'], path: /^\/api\/v1\/offline-check-in\/(?:keys|sessions|sync)\/?$/ },
   {
-    methods: ['GET'],
-    path: new RegExp(
-      `^/api/v1/(?:organizations/${uuidSegment}/analytics(?:/waitlist)?|analytics/search-quality)/?$`,
-      'i',
-    ),
-  },
-  {
     methods: ['GET', 'POST', 'PUT'],
     path: new RegExp(
       `^/api/v1/(?:waitlist(?:/${uuidSegment}(?:/cancel)?)?|events/${uuidSegment}/waitlist|${eventScope}/waitlist)/?$`,

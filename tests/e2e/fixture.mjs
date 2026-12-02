@@ -10,7 +10,6 @@ import { bookingFixture } from '../helpers/booking.mjs';
 import { paymentService } from '../helpers/payment-service.mjs';
 import { ticketsService } from '../helpers/tickets-service.mjs';
 import { createGateway } from '../../scripts/gateway.mjs';
-import { analyticsFixture } from '../helpers/analytics.mjs';
 import { waitlistDatabase } from '../helpers/waitlist-database.mjs';
 import { searchEngineFixture } from '../helpers/opensearch.mjs';
 import { recommendationsFixture } from '../helpers/recommendations.mjs';
@@ -34,7 +33,6 @@ export async function fullStack({
   payments = false,
   tickets = false,
   search = false,
-  analytics = false,
   waitlist = false,
   recommendations = false,
   gatewayLimits,
@@ -60,7 +58,6 @@ export async function fullStack({
   let catalogOrigin;
   let recommendationsApp;
   const bookingPort = await availablePort();
-  const analyticsData = analytics ? await analyticsFixture() : undefined;
   const waitlistData = waitlist ? await waitlistDatabase(namespace) : undefined;
   const searchIndex = search ? searchEngineFixture() : undefined;
   async function startBooking() {
@@ -109,7 +106,6 @@ export async function fullStack({
     await ticketsApp?.close();
     await recommendationsApp?.close();
     await searchIndex?.close();
-    await analyticsData?.close();
     await waitlistData?.close();
     await paymentsService?.close();
     await bookingService?.close();
@@ -148,13 +144,6 @@ export async function fullStack({
       SESSION_PREFIX: prefix,
       EVENTFLOW_LOG_REQUESTS: '0',
       NEXT_TELEMETRY_DISABLED: '1',
-      ...(analyticsData
-        ? {
-            ANALYTICS_DATABASE_URL: analyticsData.env.ANALYTICS_DATABASE_URL,
-            ANALYTICS_DATABASE: analyticsData.env.ANALYTICS_DATABASE,
-          }
-        : {}),
-      ANALYTICS_ENABLED: analytics ? 'true' : 'false',
       WAITLIST_ENABLED: waitlist ? 'true' : 'false',
       ...(waitlistData ? { WAITLIST_DATABASE_URL: waitlistData.databaseUrl } : {}),
       SEARCH_ENABLED: search ? 'true' : 'false',
@@ -219,11 +208,6 @@ export async function fullStack({
         CATALOG_URL: catalog,
         ...(typeof tickets === 'object' ? tickets : {}),
       });
-    const analyticsOrigin = analytics
-      ? await start('services/analytics', () => ['dist/main.js'], '/health/ready', {
-          CATALOG_URL: catalog,
-        })
-      : 'http://127.0.0.1:1';
     const bff = await start('apps/bff', () => ['dist/main.js'], '/health/ready', {
       WAITLIST_URL: waitlistData
         ? await start('services/waitlist', () => ['dist/main.js'], '/health/ready', {
@@ -234,7 +218,6 @@ export async function fullStack({
       CATALOG_URL: catalog,
       RECOMMENDATIONS_URL: recommendationsApp?.origin ?? 'http://127.0.0.1:1',
       SEARCH_URL: searchOrigin,
-      ANALYTICS_URL: analyticsOrigin,
       BOOKING_URL: `http://127.0.0.1:${bookingPort}`,
       PAYMENTS_URL: paymentsService?.origin ?? 'http://127.0.0.1:1',
       TICKETS_URL: ticketsApp?.origin ?? 'http://127.0.0.1:1',
@@ -276,7 +259,6 @@ export async function fullStack({
       catalog,
       recommendations: recommendationsApp,
       bff,
-      analytics: analyticsData && { ...analyticsData, origin: analyticsOrigin },
       search: searchIndex && { origin: searchOrigin, engine: searchIndex.engine },
       catalogDatabase: database,
       waitlist: waitlistData,

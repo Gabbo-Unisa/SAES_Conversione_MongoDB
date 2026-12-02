@@ -59,7 +59,6 @@ export const searchQuerySchema = z
   );
 export type SearchQuery = z.infer<typeof searchQuerySchema>;
 export const searchPageSchema = z.strictObject({
-  searchProof: z.string().max(20000).optional(),
   events: z.array(searchDocumentSchema).max(MAX_SEARCH_PAGE_SIZE),
   total: z.number().int().nonnegative(),
   page: z.number().int().min(1).max(MAX_SEARCH_PAGE),
