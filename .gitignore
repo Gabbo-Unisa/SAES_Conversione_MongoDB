@@ -1,7 +1,5 @@
-# Local planning and workspace files
-*.md
-*.mdx
-/docs/
+# File locali di lavoro e degli assistenti di programmazione.
+# A differenza di EventFlow, docs/, i file .md e CLAUDE.md restano nella repo.
 /work/
 .agents/
 .claude/
@@ -15,19 +13,18 @@
 .claude.json
 .cursorrules
 AGENTS.*
-CLAUDE.*
 GEMINI.*
 **/prompts/
 **/handoffs/
 
-# Secrets and local overrides
+# Segreti e configurazioni locali
 .env
 .env.*
 !.env.example
 *.pem
 *.key
 
-# Application/tool output
+# File generati da applicazioni e strumenti
 node_modules/
 .next/
 dist/
