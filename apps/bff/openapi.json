@@ -1,0 +1,5220 @@
+{
+  "openapi": "3.1.0",
+  "info": { "title": "EventFlow public API", "version": "1.0.0" },
+  "paths": {
+    "/api/v1/organizations": {
+      "get": {
+        "operationId": "listOrganizations",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "organizations": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/Organization" }
+                    }
+                  },
+                  "required": ["organizations"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createOrganization",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/OrganizationInput" } }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Organization" } }
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{id}": {
+      "get": {
+        "operationId": "getOrganization",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Organization" } }
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "renameOrganization",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/OrganizationInput" } }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Organization" } }
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{id}/audit": {
+      "get": {
+        "operationId": "listAudit",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "entries": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/AuditEntry" }
+                    }
+                  },
+                  "required": ["entries"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{id}/members": {
+      "get": {
+        "operationId": "listMembers",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "members": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/Member" }
+                    }
+                  },
+                  "required": ["members"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{id}/members/{user}": {
+      "patch": {
+        "operationId": "changeRole",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          { "name": "user", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": { "role": { "$ref": "#/components/schemas/Role" } },
+                "required": ["role"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "userSubject": { "type": "string" },
+                    "role": { "$ref": "#/components/schemas/Role" }
+                  },
+                  "required": ["userSubject", "role"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "removeMember",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          { "name": "user", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "userSubject": { "type": "string" }, "role": { "type": "null" } },
+                  "required": ["userSubject", "role"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{id}/members/{user}/events/{eventId}": {
+      "put": {
+        "operationId": "assignEvent",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          { "name": "user", "in": "path", "required": true, "schema": { "type": "string" } },
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": { "assigned": { "type": "boolean" } },
+                "required": ["assigned"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "assigned": { "type": "boolean" } },
+                  "required": ["assigned"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{id}/invitations": {
+      "get": {
+        "operationId": "listInvitations",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "invitations": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/Invitation" }
+                    }
+                  },
+                  "required": ["invitations"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createInvitation",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/InvitationInput" } }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/InvitationCreated" } }
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{id}/invitations/{invitationId}": {
+      "delete": {
+        "operationId": "revokeInvitation",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "name": "invitationId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "revoked": { "type": "boolean" } },
+                  "required": ["revoked"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/invitations/accept": {
+      "post": {
+        "operationId": "acceptInvitation",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": { "token": { "type": "string", "pattern": "^[\\w-]{43}$" } },
+                "required": ["token"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "organizationId": { "type": "string", "format": "uuid" },
+                    "role": { "$ref": "#/components/schemas/Role" }
+                  },
+                  "required": ["organizationId", "role"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{id}/events": {
+      "get": {
+        "operationId": "listDrafts",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "events": { "type": "array", "items": { "$ref": "#/components/schemas/Draft" } }
+                  },
+                  "required": ["events"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createDraft",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/DraftInput" } }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Draft" } }
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{id}/events/{eventId}": {
+      "get": {
+        "operationId": "getDraft",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Draft" } }
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "updateDraft",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/DraftInput" } }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Draft" } }
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{id}/events/{eventId}/configuration": {
+      "put": {
+        "operationId": "configureDraft",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "revision": { "type": "integer", "minimum": 0, "maximum": 2147483647 },
+                  "configuration": { "$ref": "#/components/schemas/EventConfiguration" }
+                },
+                "required": ["revision", "configuration"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Draft" } }
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{id}/events/{eventId}/cover": {
+      "get": {
+        "operationId": "previewCover",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Validated WebP image",
+            "content": { "image/webp": { "schema": { "type": "string", "format": "binary" } } }
+          },
+          "default": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "uploadCover",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": { "file": { "type": "string", "format": "binary" } },
+                "required": ["file"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Draft" } }
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/covers/{id}": {
+      "get": {
+        "operationId": "publicCover",
+        "security": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Validated WebP image",
+            "content": { "image/webp": { "schema": { "type": "string", "format": "binary" } } }
+          },
+          "default": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{id}/events/{eventId}/publication": {
+      "post": {
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "operationId": "publishEvent",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["revision"],
+                "additionalProperties": false,
+                "properties": { "revision": { "type": "integer", "minimum": 0 } }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Publication requested or existing publication",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Publication" } }
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{id}/events/{eventId}/availability": {
+      "put": {
+        "operationId": "changeSaleAvailability",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["paused", "expectedVersion"],
+                "properties": {
+                  "paused": { "type": "boolean" },
+                  "expectedVersion": { "type": "integer", "minimum": 0 }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Publication requested or existing publication",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Publication" } }
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/events": {
+      "get": {
+        "operationId": "listPublicEvents",
+        "security": [],
+        "parameters": [
+          { "name": "q", "in": "query", "schema": { "type": "string" } },
+          { "name": "city", "in": "query", "schema": { "type": "string" } },
+          { "name": "from", "in": "query", "schema": { "type": "string", "format": "date" } },
+          { "name": "to", "in": "query", "schema": { "type": "string", "format": "date" } },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": { "type": "integer", "minimum": 1, "maximum": 1000, "default": 1 }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": { "type": "integer", "minimum": 1, "maximum": 48, "default": 12 }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/PublicEventPage" } }
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/events/{id}": {
+      "get": {
+        "operationId": "getPublicEvent",
+        "security": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/PublicEvent" } }
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{id}/events/{eventId}/publication/retry": {
+      "post": {
+        "operationId": "retryPublication",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["expectedAttempt"],
+                "additionalProperties": false,
+                "properties": { "expectedAttempt": { "type": "integer", "minimum": 1 } }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Publication requested or existing publication",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Publication" } }
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{id}/statistics": {
+      "get": {
+        "operationId": "getSalesStatistics",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "name": "eventId",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "format": "date" }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "format": "date" }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "minimum": 1, "maximum": 1000 }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "minimum": 1, "maximum": 50 }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/SalesStatistics" } }
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sales/{id}": {
+      "get": {
+        "operationId": "getPublicSale",
+        "security": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/PublicSale" } }
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/orders": {
+      "post": {
+        "operationId": "reserveOrder",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Order" } }
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/ReserveOrder" } }
+          }
+        }
+      },
+      "get": {
+        "operationId": "listMyOrders",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "minimum": 1, "maximum": 10000 }
+          },
+          {
+            "name": "saleId",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/OrderList" } }
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/orders/{id}": {
+      "get": {
+        "operationId": "getMyOrder",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Order" } }
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/orders/{id}/cancel": {
+      "post": {
+        "operationId": "cancelMyOrder",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Order" } }
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{organizationId}/events/{eventId}/orders": {
+      "get": {
+        "operationId": "getOrganizerOrders",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": { "type": "integer", "minimum": 1, "maximum": 10000 }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/OrganizerOrderList" }
+              }
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{organizationId}/events/{eventId}/orders/{id}/refund": {
+      "post": {
+        "operationId": "requestOrderRefund",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["reason"],
+                "properties": { "reason": { "type": "string", "minLength": 2, "maxLength": 240 } },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Success",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/OrderRefund" } }
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/session": {
+      "get": {
+        "operationId": "getSession",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Session" } }
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/logout": {
+      "post": {
+        "operationId": "logout",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "logoutUrl": { "type": "string", "format": "uri" } },
+                  "required": ["logoutUrl"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/login": {
+      "get": {
+        "operationId": "login",
+        "security": [],
+        "parameters": [{ "name": "returnTo", "in": "query", "schema": { "type": "string" } }],
+        "responses": {
+          "302": { "description": "Redirect to Keycloak" },
+          "default": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/callback": {
+      "get": {
+        "operationId": "loginCallback",
+        "security": [],
+        "responses": {
+          "303": { "description": "Redirect to application" },
+          "default": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sales/{id}/updates": {
+      "get": {
+        "operationId": "subscribeSaleUpdates",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "SSE update frames; ready requires a fresh API snapshot. No replay is promised.",
+            "content": { "text/event-stream": { "schema": { "type": "string" } } }
+          },
+          "default": {
+            "description": "Connection denied or temporarily unavailable",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/orders/{id}/updates": {
+      "get": {
+        "operationId": "subscribeOrderUpdates",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "SSE update frames; ready requires a fresh API snapshot. No replay is promised.",
+            "content": { "text/event-stream": { "schema": { "type": "string" } } }
+          },
+          "default": {
+            "description": "Connection denied or temporarily unavailable",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{organizationId}/events/{eventId}/orders/updates": {
+      "get": {
+        "operationId": "subscribeOrganizerOrderUpdates",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "SSE update frames; ready requires a fresh API snapshot. No replay is promised.",
+            "content": { "text/event-stream": { "schema": { "type": "string" } } }
+          },
+          "default": {
+            "description": "Connection denied or temporarily unavailable",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ops/access": {
+      "get": {
+        "operationId": "operatorAccess",
+        "responses": {
+          "200": {
+            "description": "Verified operator capabilities",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/OpsAccess" } }
+            }
+          },
+          "401": {
+            "description": "Operator request rejected or temporarily unavailable",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/OpsError" } }
+            }
+          },
+          "403": {
+            "description": "Operator request rejected or temporarily unavailable",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/OpsError" } }
+            }
+          },
+          "404": {
+            "description": "Operator request rejected or temporarily unavailable",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/OpsError" } }
+            }
+          },
+          "409": {
+            "description": "Operator request rejected or temporarily unavailable",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/OpsError" } }
+            }
+          },
+          "422": {
+            "description": "Operator request rejected or temporarily unavailable",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/OpsError" } }
+            }
+          },
+          "503": {
+            "description": "Operator request rejected or temporarily unavailable",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/OpsError" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ops/issues": {
+      "get": {
+        "operationId": "operatorOverview",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": { "type": "integer", "minimum": 1, "maximum": 50 }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "schema": { "type": "string", "enum": ["payment", "refund", "webhook", "mail"] }
+          },
+          { "name": "orderId", "in": "query", "schema": { "type": "string", "format": "uuid" } },
+          { "name": "cursor", "in": "query", "schema": { "type": "string", "maxLength": 600 } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operator view",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/OpsOverview" } }
+            }
+          },
+          "401": {
+            "description": "Operator request rejected or temporarily unavailable",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/OpsError" } }
+            }
+          },
+          "403": {
+            "description": "Operator request rejected or temporarily unavailable",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/OpsError" } }
+            }
+          },
+          "404": {
+            "description": "Operator request rejected or temporarily unavailable",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/OpsError" } }
+            }
+          },
+          "409": {
+            "description": "Operator request rejected or temporarily unavailable",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/OpsError" } }
+            }
+          },
+          "422": {
+            "description": "Operator request rejected or temporarily unavailable",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/OpsError" } }
+            }
+          },
+          "503": {
+            "description": "Operator request rejected or temporarily unavailable",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/OpsError" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ops/issues/{service}": {
+      "get": {
+        "operationId": "operatorIssues",
+        "parameters": [
+          {
+            "name": "service",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "enum": ["payments", "catalog", "tickets"] }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": { "type": "integer", "minimum": 1, "maximum": 50 }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "schema": { "type": "string", "enum": ["payment", "refund", "webhook", "mail"] }
+          },
+          { "name": "orderId", "in": "query", "schema": { "type": "string", "format": "uuid" } },
+          { "name": "cursor", "in": "query", "schema": { "type": "string", "maxLength": 600 } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operator view",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/OpsPage" } }
+            }
+          },
+          "401": {
+            "description": "Operator request rejected or temporarily unavailable",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/OpsError" } }
+            }
+          },
+          "403": {
+            "description": "Operator request rejected or temporarily unavailable",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/OpsError" } }
+            }
+          },
+          "404": {
+            "description": "Operator request rejected or temporarily unavailable",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/OpsError" } }
+            }
+          },
+          "409": {
+            "description": "Operator request rejected or temporarily unavailable",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/OpsError" } }
+            }
+          },
+          "422": {
+            "description": "Operator request rejected or temporarily unavailable",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/OpsError" } }
+            }
+          },
+          "503": {
+            "description": "Operator request rejected or temporarily unavailable",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/OpsError" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ops/issues/{service}/{kind}/{id}": {
+      "get": {
+        "operationId": "operatorDetail",
+        "parameters": [
+          {
+            "name": "service",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "enum": ["payments", "catalog", "tickets"] }
+          },
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "enum": ["payment", "refund", "webhook", "mail"] }
+          },
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sanitized operator case and authoritative action history",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/OpsDetail" } }
+            }
+          },
+          "401": {
+            "description": "Operator request rejected or temporarily unavailable",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/OpsError" } }
+            }
+          },
+          "403": {
+            "description": "Operator request rejected or temporarily unavailable",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/OpsError" } }
+            }
+          },
+          "404": {
+            "description": "Operator request rejected or temporarily unavailable",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/OpsError" } }
+            }
+          },
+          "409": {
+            "description": "Operator request rejected or temporarily unavailable",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/OpsError" } }
+            }
+          },
+          "422": {
+            "description": "Operator request rejected or temporarily unavailable",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/OpsError" } }
+            }
+          },
+          "503": {
+            "description": "Operator request rejected or temporarily unavailable",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/OpsError" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ops/issues/{service}/{kind}/{id}/recover": {
+      "post": {
+        "operationId": "operatorRecover",
+        "parameters": [
+          {
+            "name": "service",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "enum": ["payments", "catalog", "tickets"] }
+          },
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "enum": ["payment", "refund", "webhook", "mail"] }
+          },
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } },
+          {
+            "name": "idempotency-key",
+            "in": "header",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/OpsRecovery" } }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Recovery accepted; final state is read from the case",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["accepted"],
+                  "properties": { "accepted": { "type": "boolean", "enum": [true] } }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Operator request rejected or temporarily unavailable",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/OpsError" } }
+            }
+          },
+          "403": {
+            "description": "Operator request rejected or temporarily unavailable",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/OpsError" } }
+            }
+          },
+          "404": {
+            "description": "Operator request rejected or temporarily unavailable",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/OpsError" } }
+            }
+          },
+          "409": {
+            "description": "Operator request rejected or temporarily unavailable",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/OpsError" } }
+            }
+          },
+          "422": {
+            "description": "Operator request rejected or temporarily unavailable",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/OpsError" } }
+            }
+          },
+          "503": {
+            "description": "Operator request rejected or temporarily unavailable",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/OpsError" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/search/events": {
+      "get": {
+        "operationId": "searchEvents",
+        "security": [],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "maxLength": 160 }
+          },
+          {
+            "name": "city",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "maxLength": 100 }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "format": "date" }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "format": "date" }
+          },
+          {
+            "name": "minPriceMinor",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "minimum": 0, "maximum": 100000000 }
+          },
+          {
+            "name": "maxPriceMinor",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "minimum": 0, "maximum": 100000000 }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": ["relevance", "date", "price_asc", "price_desc"],
+              "default": "date"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "minimum": 1, "maximum": 200, "default": 1 }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "minimum": 1, "maximum": 48, "default": 12 }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Public discovery result",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/SearchPage" } }
+            }
+          },
+          "422": {
+            "description": "Invalid query",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "503": {
+            "description": "Search temporarily unavailable",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/search/suggest": {
+      "get": {
+        "operationId": "suggestEvents",
+        "security": [],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "maxLength": 160 }
+          },
+          {
+            "name": "city",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "maxLength": 100 }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "format": "date" }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "format": "date" }
+          },
+          {
+            "name": "minPriceMinor",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "minimum": 0, "maximum": 100000000 }
+          },
+          {
+            "name": "maxPriceMinor",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "minimum": 0, "maximum": 100000000 }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": ["relevance", "date", "price_asc", "price_desc"],
+              "default": "date"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "minimum": 1, "maximum": 200, "default": 1 }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "minimum": 1, "maximum": 48, "default": 12 }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Public discovery result",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/SearchSuggestions" } }
+            }
+          },
+          "422": {
+            "description": "Invalid query",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "503": {
+            "description": "Search temporarily unavailable",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{id}/analytics": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "required": true,
+            "schema": { "type": "string", "format": "date" }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": true,
+            "schema": { "type": "string", "format": "date" }
+          },
+          {
+            "in": "query",
+            "name": "eventId",
+            "required": false,
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "in": "query",
+            "name": "source",
+            "required": false,
+            "schema": { "type": "string", "enum": ["catalog", "search", "direct"] }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Result",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ProductAnalytics" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/analytics/search-quality": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "from",
+            "required": true,
+            "schema": { "type": "string", "format": "date" }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": true,
+            "schema": { "type": "string", "format": "date" }
+          },
+          {
+            "in": "query",
+            "name": "eventId",
+            "required": false,
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "in": "query",
+            "name": "source",
+            "required": false,
+            "schema": { "type": "string", "enum": ["catalog", "search", "direct"] }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Result",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/SearchAnalytics" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/analytics/context": {
+      "get": {
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Result",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/AnalyticsContext" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/analytics/events": {
+      "post": {
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/AnalyticsBatch" } }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Result",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/AnalyticsAccepted" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{id}/analytics/waitlist": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "required": true,
+            "schema": { "type": "string", "format": "date" }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": true,
+            "schema": { "type": "string", "format": "date" }
+          },
+          {
+            "in": "query",
+            "name": "eventId",
+            "required": false,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Result",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/WaitlistAnalytics" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/events/{id}/waitlist": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/WaitlistInfo" } }
+            }
+          },
+          "401": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "403": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "404": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "409": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "422": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "503": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/waitlist": {
+      "get": {
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/WaitlistEntries" } }
+            }
+          },
+          "401": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "403": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "404": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "409": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "422": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "503": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          }
+        }
+      },
+      "post": {
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/WaitlistEntry" } }
+            }
+          },
+          "401": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "403": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "404": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "409": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "422": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "503": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/WaitlistJoin" } }
+          }
+        }
+      }
+    },
+    "/api/v1/waitlist/{id}": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/WaitlistEntry" } }
+            }
+          },
+          "401": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "403": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "404": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "409": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "422": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "503": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/waitlist/{id}/cancel": {
+      "post": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/WaitlistEntry" } }
+            }
+          },
+          "401": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "403": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "404": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "409": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "422": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "503": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [],
+                "properties": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/waitlist/{id}/updates": {
+      "get": {
+        "operationId": "subscribeWaitlistUpdates",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "SSE update frames; ready requires a fresh API snapshot. No replay is promised.",
+            "content": { "text/event-stream": { "schema": { "type": "string" } } }
+          },
+          "default": {
+            "description": "Connection denied or temporarily unavailable",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{org}/events/{id}/waitlist": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/WaitlistSummary" } }
+            }
+          },
+          "401": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "403": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "404": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "409": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "422": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "503": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          }
+        }
+      },
+      "put": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/WaitlistSummary" } }
+            }
+          },
+          "401": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "403": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "404": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "409": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "422": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          },
+          "503": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["enabled"],
+                "properties": { "enabled": { "type": "boolean" } }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/events/{id}/similar": {
+      "get": {
+        "summary": "Similar",
+        "operationId": "similarEvents",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid", "title": "Id" }
+          },
+          {
+            "name": "city",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "maxLength": 100, "default": "", "title": "City" }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [{ "type": "string", "format": "date" }, { "type": "null" }],
+              "title": "From"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [{ "type": "string", "format": "date" }, { "type": "null" }],
+              "title": "To"
+            }
+          },
+          {
+            "name": "minPriceMinor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                { "type": "integer", "maximum": 100000000, "minimum": 0 },
+                { "type": "null" }
+              ],
+              "title": "Minpriceminor"
+            }
+          },
+          {
+            "name": "maxPriceMinor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                { "type": "integer", "maximum": 100000000, "minimum": 0 },
+                { "type": "null" }
+              ],
+              "title": "Maxpriceminor"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 12,
+              "minimum": 1,
+              "default": 6,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RecommendationPage" }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RecommendationError" }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RecommendationError" }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RecommendationError" }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/v1/recommendations/interests": {
+      "get": {
+        "summary": "Interests",
+        "operationId": "recommendationInterests",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/InterestOptions" } }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/v1/recommendations/profile": {
+      "get": {
+        "summary": "Profile",
+        "operationId": "recommendationProfile",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ProfileState" } }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RecommendationError" }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RecommendationError" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RecommendationError" }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RecommendationError" }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RecommendationError" }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RecommendationError" }
+              }
+            }
+          }
+        },
+        "security": [{ "session": [] }]
+      },
+      "put": {
+        "summary": "Save Profile",
+        "operationId": "saveRecommendationInterests",
+        "requestBody": {
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/PreferenceInput" } }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ProfileState" } }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RecommendationError" }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RecommendationError" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RecommendationError" }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RecommendationError" }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RecommendationError" }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RecommendationError" }
+              }
+            }
+          }
+        },
+        "security": [{ "session": [] }]
+      }
+    },
+    "/api/v1/recommendations/favorites/{id}": {
+      "put": {
+        "summary": "Add Favorite",
+        "operationId": "addRecommendationFavorite",
+        "security": [{ "session": [] }],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid", "title": "Id" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ProfileState" } }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RecommendationError" }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RecommendationError" }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RecommendationError" }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RecommendationError" }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RecommendationError" }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RecommendationError" }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Remove Favorite",
+        "operationId": "removeRecommendationFavorite",
+        "security": [{ "session": [] }],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid", "title": "Id" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ProfileState" } }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RecommendationError" }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RecommendationError" }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RecommendationError" }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RecommendationError" }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RecommendationError" }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RecommendationError" }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/recommendations/me": {
+      "get": {
+        "summary": "Personal",
+        "operationId": "personalRecommendations",
+        "security": [{ "session": [] }],
+        "parameters": [
+          {
+            "name": "city",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "maxLength": 100, "default": "", "title": "City" }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [{ "type": "string", "format": "date" }, { "type": "null" }],
+              "title": "From"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [{ "type": "string", "format": "date" }, { "type": "null" }],
+              "title": "To"
+            }
+          },
+          {
+            "name": "minPriceMinor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                { "type": "integer", "maximum": 100000000, "minimum": 0 },
+                { "type": "null" }
+              ],
+              "title": "Minpriceminor"
+            }
+          },
+          {
+            "name": "maxPriceMinor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                { "type": "integer", "maximum": 100000000, "minimum": 0 },
+                { "type": "null" }
+              ],
+              "title": "Maxpriceminor"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 12,
+              "minimum": 1,
+              "default": 6,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RecommendationPage" }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RecommendationError" }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RecommendationError" }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RecommendationError" }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RecommendationError" }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RecommendationError" }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RecommendationError" }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/orders/{id}/payment-attempt": {
+      "post": {
+        "operationId": "createPaymentAttempt",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "type": "object", "additionalProperties": false } }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/PaymentAttemptReference" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/orders/{id}/payment-status": {
+      "get": {
+        "operationId": "getPaymentStatus",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/PaymentStatus" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/orders/{id}/payment-attempt/fake-confirm": {
+      "post": {
+        "operationId": "confirmFakePayment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["outcome"],
+                "properties": { "outcome": { "enum": ["success", "decline", "processing"] } }
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Success",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/PaymentAccepted" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/webhooks/stripe": {
+      "post": {
+        "operationId": "receiveStripeWebhook",
+        "security": [],
+        "parameters": [
+          {
+            "name": "Stripe-Signature",
+            "in": "header",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "type": "object" } } }
+        },
+        "responses": {
+          "200": { "description": "Verified event durably recorded" },
+          "400": { "description": "Invalid signature, event or environment" }
+        }
+      }
+    },
+    "/api/v1/check-in": {
+      "post": {
+        "operationId": "checkInTicket",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/CheckInInput" } }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The authoritative admission result",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/CheckInResponse" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/orders/{id}/tickets": {
+      "get": {
+        "operationId": "listOrderTickets",
+        "parameters": [{ "$ref": "#/components/parameters/TicketOrderId" }],
+        "responses": {
+          "200": {
+            "description": "Issued tickets for the authenticated buyer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["tickets"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "tickets": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/OrderTicket" }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": { "description": "No tickets available to this buyer" }
+        }
+      }
+    },
+    "/api/v1/orders/{id}/tickets/{ticketId}/code": {
+      "get": {
+        "operationId": "getManualTicketCode",
+        "parameters": [
+          { "$ref": "#/components/parameters/TicketOrderId" },
+          { "$ref": "#/components/parameters/TicketId" }
+        ],
+        "responses": {
+          "200": {
+            "description": "The ticket credential for authorized manual entry",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["code"],
+                  "properties": { "code": { "type": "string", "pattern": "^[A-Za-z0-9_-]{32}$" } }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/orders/{id}/tickets/{ticketId}/qr": {
+      "get": {
+        "operationId": "getOrderTicketQr",
+        "parameters": [
+          { "$ref": "#/components/parameters/TicketOrderId" },
+          { "$ref": "#/components/parameters/TicketId" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Private, non-cacheable ticket QR image",
+            "content": { "image/png": { "schema": { "type": "string", "format": "binary" } } }
+          },
+          "404": { "description": "No matching ticket available to this buyer" }
+        }
+      }
+    },
+    "/api/v1/offline-check-in/keys": {
+      "get": {
+        "operationId": "getOfflineCheckInKeys",
+        "responses": {
+          "200": {
+            "description": "Authenticated Ed25519 verification keys",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/OfflineKeys" } }
+            }
+          },
+          "401": { "description": "Authentication required" },
+          "403": { "description": "Verified email and current scope permission required" },
+          "409": {
+            "description": "Idempotency conflict or unavailable preparation window/snapshot size"
+          },
+          "503": { "description": "Signing key or policy unavailable" }
+        }
+      }
+    },
+    "/api/v1/offline-check-in/sessions": {
+      "post": {
+        "operationId": "prepareOfflineCheckIn",
+        "responses": {
+          "200": {
+            "description": "Signed snapshot for current assigned gate staff or owner/manager; 30-minute TTL capped at admission end",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/OfflineBundle" } }
+            }
+          },
+          "401": { "description": "Authentication required" },
+          "403": { "description": "Verified email and current scope permission required" },
+          "409": {
+            "description": "Idempotency conflict or unavailable preparation window/snapshot size"
+          },
+          "503": { "description": "Signing key or policy unavailable" }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/OfflinePrepare" } }
+          }
+        }
+      }
+    },
+    "/api/v1/offline-check-in/sync": {
+      "post": {
+        "operationId": "syncOfflineCheckIn",
+        "responses": {
+          "200": {
+            "description": "Authoritative per-operation results. Partial progress persists; exact retries replay after expiry. Current admission policy required.",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/OfflineSyncResult" } }
+            }
+          },
+          "401": { "description": "Authentication required" },
+          "403": { "description": "Verified email and current scope permission required" },
+          "409": {
+            "description": "Idempotency conflict or unavailable preparation window/snapshot size"
+          },
+          "503": { "description": "Signing key or policy unavailable" }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/OfflineSync" } }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ApiError": {
+        "type": "object",
+        "properties": {
+          "code": { "type": "string" },
+          "message": { "type": "string" },
+          "requestId": { "type": "string" },
+          "retryable": { "type": "boolean" },
+          "fieldErrors": {
+            "type": "object",
+            "additionalProperties": { "type": "array", "items": { "type": "string" } }
+          }
+        },
+        "required": ["code", "message", "requestId", "retryable"],
+        "additionalProperties": false
+      },
+      "Role": { "type": "string", "enum": ["OWNER", "MANAGER", "STAFF"] },
+      "Organization": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "name": { "type": "string" },
+          "role": { "$ref": "#/components/schemas/Role" }
+        },
+        "required": ["id", "name", "role"],
+        "additionalProperties": false
+      },
+      "OrganizationInput": {
+        "type": "object",
+        "properties": { "name": { "type": "string", "minLength": 2, "maxLength": 100 } },
+        "required": ["name"],
+        "additionalProperties": false
+      },
+      "Member": {
+        "type": "object",
+        "properties": {
+          "userSubject": { "type": "string" },
+          "email": { "type": "string", "format": "email" },
+          "role": { "$ref": "#/components/schemas/Role" },
+          "assignments": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": { "eventId": { "type": "string", "format": "uuid" } },
+              "required": ["eventId"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["userSubject", "email", "role", "assignments"],
+        "additionalProperties": false
+      },
+      "Invitation": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "email": { "type": "string", "format": "email" },
+          "role": { "$ref": "#/components/schemas/Role" },
+          "expiresAt": { "type": "string", "format": "date-time" },
+          "acceptedAt": {
+            "anyOf": [{ "type": "string", "format": "date-time" }, { "type": "null" }]
+          },
+          "revokedAt": {
+            "anyOf": [{ "type": "string", "format": "date-time" }, { "type": "null" }]
+          }
+        },
+        "required": ["id", "email", "role", "expiresAt", "acceptedAt", "revokedAt"],
+        "additionalProperties": false
+      },
+      "InvitationInput": {
+        "type": "object",
+        "properties": {
+          "email": { "type": "string", "format": "email", "maxLength": 254 },
+          "role": { "type": "string", "enum": ["MANAGER", "STAFF"] }
+        },
+        "required": ["email", "role"],
+        "additionalProperties": false
+      },
+      "InvitationCreated": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "token": { "type": "string" },
+          "expiresAt": { "type": "string", "format": "date-time" }
+        },
+        "required": ["id", "token", "expiresAt"],
+        "additionalProperties": false
+      },
+      "Draft": {
+        "type": "object",
+        "properties": {
+          "collaborative": { "type": "boolean" },
+          "id": { "type": "string", "format": "uuid" },
+          "organizationId": { "type": "string", "format": "uuid" },
+          "title": { "type": "string" },
+          "description": { "type": "string" },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "revision": { "type": "integer", "minimum": 0, "maximum": 2147483647 },
+          "configuration": {
+            "anyOf": [{ "$ref": "#/components/schemas/EventConfiguration" }, { "type": "null" }]
+          },
+          "coverId": { "type": ["string", "null"], "format": "uuid" },
+          "publication": {
+            "anyOf": [{ "$ref": "#/components/schemas/Publication" }, { "type": "null" }]
+          }
+        },
+        "required": [
+          "id",
+          "organizationId",
+          "title",
+          "description",
+          "createdAt",
+          "revision",
+          "configuration",
+          "coverId"
+        ],
+        "additionalProperties": false
+      },
+      "DraftInput": {
+        "type": "object",
+        "properties": {
+          "title": { "type": "string", "minLength": 2, "maxLength": 160 },
+          "description": { "type": "string", "maxLength": 5000 }
+        },
+        "required": ["title"],
+        "additionalProperties": false
+      },
+      "AuditEntry": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "organizationId": { "type": "string", "format": "uuid" },
+          "actorSubject": { "type": "string" },
+          "action": { "type": "string" },
+          "targetId": { "type": "string" },
+          "details": { "type": "object", "additionalProperties": true },
+          "createdAt": { "type": "string", "format": "date-time" }
+        },
+        "required": [
+          "id",
+          "organizationId",
+          "actorSubject",
+          "action",
+          "targetId",
+          "details",
+          "createdAt"
+        ],
+        "additionalProperties": false
+      },
+      "PolicyQuery": {
+        "type": "object",
+        "properties": {
+          "actorSubject": { "type": "string" },
+          "organizationId": { "type": "string", "format": "uuid" },
+          "eventId": { "type": "string", "format": "uuid" },
+          "action": {
+            "type": "string",
+            "enum": ["events:read", "events:write", "members:manage", "check-in", "orders:refund"]
+          }
+        },
+        "required": ["actorSubject", "organizationId", "action"],
+        "additionalProperties": false
+      },
+      "EventConfiguration": {
+        "type": "object",
+        "properties": {
+          "city": { "type": "string", "maxLength": 100 },
+          "address": { "type": "string", "maxLength": 250 },
+          "timeZone": { "type": "string", "maxLength": 100 },
+          "startsAt": { "type": "string", "format": "date-time" },
+          "endsAt": { "type": "string", "format": "date-time" },
+          "salesStartsAt": { "type": "string", "format": "date-time" },
+          "salesEndsAt": { "type": "string", "format": "date-time" },
+          "admissionStartsAt": { "type": "string", "format": "date-time" },
+          "admissionEndsAt": { "type": "string", "format": "date-time" },
+          "currency": { "type": "string", "enum": ["EUR"] },
+          "categories": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": { "type": "string", "maxLength": 32 },
+                "name": { "type": "string", "maxLength": 60 },
+                "priceMinor": { "type": "integer", "minimum": 1, "maximum": 100000000 }
+              },
+              "required": ["id", "name", "priceMinor"],
+              "additionalProperties": false
+            },
+            "minItems": 1,
+            "maxItems": 20
+          },
+          "layout": {
+            "type": "object",
+            "properties": {
+              "rows": { "type": "integer", "minimum": 1, "maximum": 50 },
+              "columns": { "type": "integer", "minimum": 1, "maximum": 50 },
+              "defaultCategoryId": { "type": "string", "maxLength": 32 },
+              "overrides": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "row": { "type": "integer", "minimum": 1, "maximum": 50 },
+                    "number": { "type": "integer", "minimum": 1, "maximum": 50 },
+                    "categoryId": { "type": "string", "maxLength": 32 },
+                    "disabled": { "type": "boolean" }
+                  },
+                  "required": ["row", "number", "categoryId", "disabled"],
+                  "additionalProperties": false
+                },
+                "maxItems": 1000
+              },
+              "map": { "$ref": "#/components/schemas/VenueMap" }
+            },
+            "required": ["rows", "columns", "defaultCategoryId", "overrides"],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "city",
+          "address",
+          "timeZone",
+          "startsAt",
+          "endsAt",
+          "salesStartsAt",
+          "salesEndsAt",
+          "admissionStartsAt",
+          "admissionEndsAt",
+          "currency",
+          "categories",
+          "layout"
+        ],
+        "additionalProperties": false
+      },
+      "Publication": {
+        "type": "object",
+        "required": [
+          "eventId",
+          "version",
+          "state",
+          "snapshotHash",
+          "requestedAt",
+          "publishedAt",
+          "desiredPaused",
+          "acknowledgedPaused",
+          "commandVersion",
+          "acknowledgedVersion",
+          "attempt",
+          "failureCode"
+        ],
+        "properties": {
+          "eventId": { "type": "string", "format": "uuid" },
+          "version": { "type": "integer", "const": 1 },
+          "state": { "type": "string", "enum": ["PROVISIONING", "PUBLISHED", "FAILED"] },
+          "snapshotHash": { "type": "string" },
+          "requestedAt": { "type": "string", "format": "date-time" },
+          "publishedAt": { "type": ["string", "null"], "format": "date-time" },
+          "desiredPaused": { "type": "boolean" },
+          "acknowledgedPaused": { "type": "boolean" },
+          "commandVersion": { "type": "integer", "minimum": 0 },
+          "acknowledgedVersion": { "type": "integer", "minimum": 0 },
+          "attempt": { "type": "integer", "minimum": 1 },
+          "failureCode": {
+            "type": ["string", "null"],
+            "enum": ["SNAPSHOT_CONFLICT", "INVALID_SNAPSHOT", null]
+          }
+        }
+      },
+      "PublicEvent": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "description",
+          "city",
+          "address",
+          "timeZone",
+          "localDate",
+          "currency",
+          "coverId",
+          "startsAt",
+          "endsAt",
+          "minPriceMinor",
+          "capacity"
+        ],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "title": { "type": "string" },
+          "description": { "type": "string" },
+          "city": { "type": "string" },
+          "address": { "type": "string" },
+          "timeZone": { "type": "string" },
+          "localDate": { "type": "string" },
+          "currency": { "type": "string" },
+          "coverId": { "type": ["string", "null"], "format": "uuid" },
+          "startsAt": { "type": "string", "format": "date-time" },
+          "endsAt": { "type": "string", "format": "date-time" },
+          "minPriceMinor": { "type": "integer", "minimum": 1 },
+          "capacity": { "type": "integer", "minimum": 1, "maximum": 1000 }
+        }
+      },
+      "PublicEventPage": {
+        "type": "object",
+        "required": ["events", "total", "page", "pageSize", "pages"],
+        "properties": {
+          "events": { "type": "array", "items": { "$ref": "#/components/schemas/PublicEvent" } },
+          "total": { "type": "integer", "minimum": 0 },
+          "page": { "type": "integer", "minimum": 0 },
+          "pageSize": { "type": "integer", "minimum": 0 },
+          "pages": { "type": "integer", "minimum": 0 }
+        }
+      },
+      "SalesMetrics": {
+        "type": "object",
+        "properties": {
+          "capacity": { "type": "integer", "minimum": 0 },
+          "soldSeats": { "type": "integer", "minimum": 0 },
+          "heldSeats": { "type": "integer", "minimum": 0 },
+          "availableSeats": { "type": "integer", "minimum": 0 },
+          "confirmedOrders": { "type": "integer", "minimum": 0 },
+          "revenueMinor": { "type": "integer", "minimum": 0 },
+          "paidMinor": { "type": "integer", "minimum": 0 },
+          "refundedMinor": { "type": "integer", "minimum": 0 },
+          "netMinor": { "type": "integer" }
+        },
+        "required": [
+          "capacity",
+          "soldSeats",
+          "heldSeats",
+          "availableSeats",
+          "confirmedOrders",
+          "revenueMinor",
+          "paidMinor",
+          "refundedMinor",
+          "netMinor"
+        ],
+        "additionalProperties": false
+      },
+      "SalesEventStatistics": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "title": { "type": "string" },
+          "startsAt": { "type": "string", "format": "date-time" },
+          "updatedAt": { "type": ["string", "null"], "format": "date-time" },
+          "capacity": { "type": "integer", "minimum": 0 },
+          "soldSeats": { "type": "integer", "minimum": 0 },
+          "heldSeats": { "type": "integer", "minimum": 0 },
+          "availableSeats": { "type": "integer", "minimum": 0 },
+          "confirmedOrders": { "type": "integer", "minimum": 0 },
+          "revenueMinor": { "type": "integer", "minimum": 0 },
+          "paidMinor": { "type": "integer", "minimum": 0 },
+          "refundedMinor": { "type": "integer", "minimum": 0 },
+          "netMinor": { "type": "integer" }
+        },
+        "required": [
+          "id",
+          "title",
+          "startsAt",
+          "updatedAt",
+          "capacity",
+          "soldSeats",
+          "heldSeats",
+          "availableSeats",
+          "confirmedOrders",
+          "revenueMinor",
+          "paidMinor",
+          "refundedMinor",
+          "netMinor"
+        ],
+        "additionalProperties": false
+      },
+      "SalesStatistics": {
+        "type": "object",
+        "properties": {
+          "currency": { "type": "string", "enum": ["EUR"] },
+          "from": { "type": "string", "format": "date" },
+          "to": { "type": "string", "format": "date" },
+          "asOf": { "type": "string", "format": "date-time" },
+          "lastUpdatedAt": { "type": ["string", "null"], "format": "date-time" },
+          "totals": { "$ref": "#/components/schemas/SalesMetrics" },
+          "events": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/SalesEventStatistics" }
+          },
+          "series": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "date": { "type": "string", "format": "date" },
+                "confirmedOrders": { "type": "integer", "minimum": 0 },
+                "revenueMinor": { "type": "integer", "minimum": 0 }
+              },
+              "required": ["date", "confirmedOrders", "revenueMinor"],
+              "additionalProperties": false
+            }
+          },
+          "total": { "type": "integer", "minimum": 0 },
+          "page": { "type": "integer" },
+          "pageSize": { "type": "integer" },
+          "pages": { "type": "integer", "minimum": 0 }
+        },
+        "required": [
+          "currency",
+          "from",
+          "to",
+          "asOf",
+          "lastUpdatedAt",
+          "totals",
+          "events",
+          "series",
+          "total",
+          "page",
+          "pageSize",
+          "pages"
+        ],
+        "additionalProperties": false
+      },
+      "VenueMap": {
+        "type": "object",
+        "properties": {
+          "version": { "type": "number", "const": 1 },
+          "width": { "type": "number", "minimum": 200, "maximum": 10000 },
+          "height": { "type": "number", "minimum": 200, "maximum": 10000 },
+          "seats": {
+            "minItems": 1,
+            "maxItems": 1000,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "seatId": {
+                  "type": "string",
+                  "pattern": "^r([1-9]|[1-4]\\d|50)-s([1-9]|[1-4]\\d|50)$"
+                },
+                "x": { "type": "number", "minimum": 0, "maximum": 10000 },
+                "y": { "type": "number", "minimum": 0, "maximum": 10000 },
+                "rotation": { "type": "number", "minimum": -180, "maximum": 180 }
+              },
+              "required": ["seatId", "x", "y", "rotation"],
+              "additionalProperties": false
+            }
+          },
+          "features": {
+            "maxItems": 40,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": { "type": "string", "pattern": "^[a-zA-Z0-9_-]{1,40}$" },
+                "kind": { "type": "string", "enum": ["stage", "sector", "aisle"] },
+                "label": { "type": "string", "minLength": 1, "maxLength": 60 },
+                "x": { "type": "number", "minimum": 0, "maximum": 10000 },
+                "y": { "type": "number", "minimum": 0, "maximum": 10000 },
+                "width": { "type": "number", "minimum": 20, "maximum": 10000 },
+                "height": { "type": "number", "minimum": 20, "maximum": 10000 }
+              },
+              "required": ["id", "kind", "label", "x", "y", "width", "height"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["version", "width", "height", "seats", "features"],
+        "additionalProperties": false
+      },
+      "PublicSale": {
+        "type": "object",
+        "required": [
+          "id",
+          "currency",
+          "state",
+          "paused",
+          "commandVersion",
+          "seats",
+          "serverNow",
+          "salesStartsAt",
+          "salesEndsAt"
+        ],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "currency": { "type": "string", "enum": ["EUR"] },
+          "state": { "type": "string", "enum": ["SCHEDULED", "OPEN", "PAUSED", "CLOSED"] },
+          "paused": { "type": "boolean" },
+          "commandVersion": { "type": "integer", "minimum": 0 },
+          "seats": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "seatId",
+                "row",
+                "number",
+                "categoryId",
+                "categoryName",
+                "priceMinor",
+                "state"
+              ],
+              "properties": {
+                "seatId": { "type": "string" },
+                "categoryId": { "type": "string" },
+                "categoryName": { "type": "string" },
+                "row": { "type": "integer", "minimum": 1 },
+                "number": { "type": "integer", "minimum": 1 },
+                "priceMinor": { "type": "integer", "minimum": 1 },
+                "state": { "type": "string", "enum": ["AVAILABLE", "HELD", "SOLD"] }
+              }
+            }
+          },
+          "serverNow": { "type": "string", "format": "date-time" },
+          "salesStartsAt": { "type": "string", "format": "date-time" },
+          "salesEndsAt": { "type": "string", "format": "date-time" },
+          "seatMap": { "anyOf": [{ "$ref": "#/components/schemas/VenueMap" }, { "type": "null" }] }
+        }
+      },
+      "Order": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "saleId": { "type": "string", "format": "uuid" },
+          "title": { "type": "string" },
+          "currency": { "type": "string", "enum": ["EUR"] },
+          "totalMinor": { "type": "integer", "minimum": 1 },
+          "state": {
+            "type": "string",
+            "enum": ["HELD", "CONFIRMED", "EXPIRED", "CANCELLED", "REFUNDED"]
+          },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "expiresAt": { "type": "string", "format": "date-time" },
+          "serverNow": { "type": "string", "format": "date-time" },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "seatId": { "type": "string" },
+                "categoryName": { "type": "string" },
+                "row": { "type": "integer", "minimum": 1 },
+                "number": { "type": "integer", "minimum": 1 },
+                "priceMinor": { "type": "integer", "minimum": 1 }
+              },
+              "required": ["seatId", "categoryName", "row", "number", "priceMinor"]
+            }
+          },
+          "refund": {
+            "anyOf": [{ "$ref": "#/components/schemas/OrderRefund" }, { "type": "null" }]
+          }
+        },
+        "required": [
+          "id",
+          "saleId",
+          "title",
+          "currency",
+          "totalMinor",
+          "state",
+          "createdAt",
+          "expiresAt",
+          "serverNow",
+          "items"
+        ]
+      },
+      "OrderList": {
+        "type": "object",
+        "properties": {
+          "items": { "type": "array", "items": { "$ref": "#/components/schemas/Order" } },
+          "total": { "type": "integer" },
+          "page": { "type": "integer" },
+          "pageSize": { "type": "integer" },
+          "serverNow": { "type": "string", "format": "date-time" }
+        },
+        "required": ["items", "total", "page", "pageSize", "serverNow"]
+      },
+      "ReserveOrder": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["saleId", "seatIds"],
+        "properties": {
+          "saleId": { "type": "string", "format": "uuid" },
+          "seatIds": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 6,
+            "uniqueItems": true,
+            "items": { "type": "string", "pattern": "^r\\d{1,2}-s\\d{1,2}$" }
+          }
+        }
+      },
+      "PaymentOrder": {
+        "type": "object",
+        "required": [
+          "orderId",
+          "buyerSubject",
+          "amountMinor",
+          "currency",
+          "expiresAt",
+          "serverNow",
+          "state"
+        ],
+        "properties": {
+          "orderId": { "type": "string", "format": "uuid" },
+          "buyerSubject": { "type": "string" },
+          "amountMinor": { "type": "integer" },
+          "currency": { "const": "EUR" },
+          "expiresAt": { "type": "string", "format": "date-time" },
+          "serverNow": { "type": "string", "format": "date-time" },
+          "state": { "enum": ["HELD", "CONFIRMED", "EXPIRED", "CANCELLED", "REFUNDED"] }
+        }
+      },
+      "OrderRefund": {
+        "type": "object",
+        "required": [
+          "id",
+          "orderId",
+          "reason",
+          "state",
+          "code",
+          "createdAt",
+          "updatedAt",
+          "completedAt"
+        ],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "orderId": { "type": "string", "format": "uuid" },
+          "reason": { "type": "string", "maxLength": 240 },
+          "state": { "enum": ["FENCING", "PENDING", "REQUIRES_REVIEW", "REJECTED", "SUCCEEDED"] },
+          "code": { "type": ["string", "null"] },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "updatedAt": { "type": "string", "format": "date-time" },
+          "completedAt": { "type": ["string", "null"], "format": "date-time" }
+        }
+      },
+      "OrganizerOrder": {
+        "allOf": [
+          { "$ref": "#/components/schemas/Order" },
+          {
+            "type": "object",
+            "required": ["refundDeadline", "canRequestRefund"],
+            "properties": {
+              "refundDeadline": { "type": "string", "format": "date-time" },
+              "canRequestRefund": { "type": "boolean" }
+            }
+          }
+        ]
+      },
+      "OrganizerOrderList": {
+        "type": "object",
+        "required": ["orders", "total", "page", "pageSize", "pages", "serverNow"],
+        "properties": {
+          "orders": { "type": "array", "items": { "$ref": "#/components/schemas/OrganizerOrder" } },
+          "total": { "type": "integer" },
+          "page": { "type": "integer" },
+          "pageSize": { "type": "integer" },
+          "pages": { "type": "integer" },
+          "serverNow": { "type": "string", "format": "date-time" }
+        }
+      },
+      "Identity": {
+        "type": "object",
+        "properties": {
+          "sub": { "type": "string" },
+          "email": { "type": "string" },
+          "emailVerified": { "type": "boolean" },
+          "name": { "type": "string" }
+        },
+        "required": ["sub", "email", "emailVerified", "name"],
+        "additionalProperties": false
+      },
+      "Session": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": { "user": { "type": "null" } },
+            "required": ["user"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "user": { "$ref": "#/components/schemas/Identity" },
+              "csrfToken": { "type": "string" }
+            },
+            "required": ["user", "csrfToken"],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "UpdateFrame": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["kind"],
+        "properties": { "kind": { "type": "string", "enum": ["ready", "changed", "heartbeat"] } }
+      },
+      "OpsAccess": {
+        "type": "object",
+        "required": ["canRecover"],
+        "properties": { "canRecover": { "type": "boolean" } },
+        "additionalProperties": false
+      },
+      "OpsIssue": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "kind", "state", "code", "orderId", "recordedAt", "traceId"],
+        "properties": {
+          "id": { "type": "string", "maxLength": 255 },
+          "kind": { "type": "string", "enum": ["payment", "refund", "webhook", "mail"] },
+          "state": { "type": "string", "maxLength": 60 },
+          "code": { "type": ["string", "null"] },
+          "orderId": { "type": ["string", "null"], "format": "uuid" },
+          "recordedAt": { "type": "string", "format": "date-time" },
+          "traceId": { "type": ["string", "null"] }
+        }
+      },
+      "OpsPage": {
+        "type": "object",
+        "required": ["items", "nextCursor"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "maxItems": 50,
+            "items": { "$ref": "#/components/schemas/OpsIssue" }
+          },
+          "nextCursor": { "type": ["string", "null"] }
+        }
+      },
+      "OpsOverview": {
+        "type": "object",
+        "required": ["sources"],
+        "properties": {
+          "sources": {
+            "type": "array",
+            "items": {
+              "allOf": [
+                { "$ref": "#/components/schemas/OpsPage" },
+                {
+                  "type": "object",
+                  "required": ["service", "available"],
+                  "properties": {
+                    "service": { "type": "string", "enum": ["payments", "catalog", "tickets"] },
+                    "available": { "type": "boolean" }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "OpsAction": {
+        "type": "object",
+        "required": ["key", "actor", "actorType", "reason", "createdAt", "traceId"],
+        "properties": {
+          "key": { "type": "string", "format": "uuid" },
+          "actor": { "type": "string" },
+          "actorType": { "type": "string", "enum": ["HUMAN", "SERVICE"] },
+          "reason": { "type": ["string", "null"] },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "traceId": { "type": ["string", "null"] }
+        }
+      },
+      "OpsOrder": {
+        "type": "object",
+        "required": ["id", "saleId", "state", "totalMinor", "currency", "seatCount"],
+        "properties": {
+          "id": { "type": "string" },
+          "saleId": { "type": "string" },
+          "state": { "type": "string" },
+          "totalMinor": { "type": "integer" },
+          "currency": { "type": "string" },
+          "seatCount": { "type": "integer" }
+        }
+      },
+      "OpsDetail": {
+        "type": "object",
+        "required": [
+          "issue",
+          "version",
+          "recoverable",
+          "facts",
+          "actions",
+          "order",
+          "orderStatus",
+          "traceUrl"
+        ],
+        "properties": {
+          "issue": { "$ref": "#/components/schemas/OpsIssue" },
+          "version": { "type": "string" },
+          "recoverable": { "type": "boolean" },
+          "facts": {
+            "type": "object",
+            "required": ["attempts", "nextRunAt"],
+            "properties": {
+              "amountMinor": { "type": "integer" },
+              "currency": { "type": "string" },
+              "bookingState": { "type": "string" },
+              "attempts": { "type": "integer" },
+              "nextRunAt": { "type": ["string", "null"] }
+            }
+          },
+          "actions": { "type": "array", "items": { "$ref": "#/components/schemas/OpsAction" } },
+          "order": { "anyOf": [{ "$ref": "#/components/schemas/OpsOrder" }, { "type": "null" }] },
+          "orderStatus": {
+            "type": "string",
+            "enum": ["available", "missing", "unavailable", "none"]
+          },
+          "traceUrl": { "type": ["string", "null"] }
+        }
+      },
+      "OpsRecovery": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["reason", "version"],
+        "properties": {
+          "reason": { "type": "string", "minLength": 8, "maxLength": 240 },
+          "version": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+        }
+      },
+      "OpsError": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["code", "message", "requestId", "retryable"],
+        "properties": {
+          "code": { "type": "string" },
+          "message": { "type": "string" },
+          "requestId": { "type": "string" },
+          "retryable": { "type": "boolean" },
+          "fieldErrors": {
+            "type": "object",
+            "additionalProperties": { "type": "array", "items": { "type": "string" } }
+          }
+        }
+      },
+      "SearchPage": {
+        "type": "object",
+        "properties": {
+          "events": {
+            "maxItems": 48,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "title": { "type": "string", "minLength": 2, "maxLength": 160 },
+                "description": { "type": "string", "maxLength": 5000 },
+                "city": { "type": "string", "minLength": 1, "maxLength": 100 },
+                "address": { "type": "string", "minLength": 1, "maxLength": 300 },
+                "timeZone": { "type": "string", "minLength": 1, "maxLength": 100 },
+                "startsAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                },
+                "endsAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                },
+                "localDate": {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                },
+                "minPriceMinor": { "type": "integer", "minimum": 0, "maximum": 100000000 },
+                "currency": { "type": "string", "const": "EUR" },
+                "capacity": { "type": "integer", "minimum": 1, "maximum": 1000000 },
+                "coverId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    { "type": "null" }
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "title",
+                "description",
+                "city",
+                "address",
+                "timeZone",
+                "startsAt",
+                "endsAt",
+                "localDate",
+                "minPriceMinor",
+                "currency",
+                "capacity",
+                "coverId"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "total": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+          "page": { "type": "integer", "minimum": 1, "maximum": 200 },
+          "pageSize": { "type": "integer", "minimum": 1, "maximum": 48 },
+          "pages": { "type": "integer", "minimum": 0, "maximum": 200 },
+          "facets": {
+            "type": "object",
+            "properties": {
+              "cities": {
+                "maxItems": 30,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "value": { "type": "string", "maxLength": 100 },
+                    "count": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 }
+                  },
+                  "required": ["value", "count"],
+                  "additionalProperties": false
+                }
+              },
+              "price": {
+                "type": "object",
+                "properties": {
+                  "min": {
+                    "anyOf": [
+                      { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                      { "type": "null" }
+                    ]
+                  },
+                  "max": {
+                    "anyOf": [
+                      { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                      { "type": "null" }
+                    ]
+                  }
+                },
+                "required": ["min", "max"],
+                "additionalProperties": false
+              }
+            },
+            "required": ["cities", "price"],
+            "additionalProperties": false
+          },
+          "source": { "type": "string", "enum": ["search", "catalog"] },
+          "limited": { "type": "boolean" },
+          "searchProof": { "type": "string", "maxLength": 20000 }
+        },
+        "required": ["events", "total", "page", "pageSize", "pages", "facets", "source", "limited"],
+        "additionalProperties": false
+      },
+      "SearchSuggestions": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["suggestions", "limited"],
+        "properties": {
+          "suggestions": {
+            "type": "array",
+            "maxItems": 6,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["id", "title", "city"],
+              "properties": {
+                "id": { "type": "string", "format": "uuid" },
+                "title": { "type": "string", "maxLength": 160 },
+                "city": { "type": "string", "maxLength": 100 }
+              }
+            }
+          },
+          "limited": { "type": "boolean" }
+        }
+      },
+      "AnalyticsPeriod": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "to": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "eventId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "source": { "type": "string", "enum": ["catalog", "search", "direct"] }
+        },
+        "required": ["from", "to"],
+        "additionalProperties": false
+      },
+      "ProductAnalytics": {
+        "type": "object",
+        "properties": {
+          "period": {
+            "type": "object",
+            "properties": {
+              "from": {
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              },
+              "to": {
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              },
+              "eventId": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "source": { "type": "string", "enum": ["catalog", "search", "direct"] }
+            },
+            "required": ["from", "to"],
+            "additionalProperties": false
+          },
+          "previousPeriod": {
+            "type": "object",
+            "properties": {
+              "from": {
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              },
+              "to": {
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              },
+              "eventId": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "source": { "type": "string", "enum": ["catalog", "search", "direct"] }
+            },
+            "required": ["from", "to"],
+            "additionalProperties": false
+          },
+          "current": {
+            "type": "object",
+            "properties": {
+              "impressions": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+              "views": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+              "held": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+              "confirmed": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+              "clicks": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+              "searchImpressions": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+              "conversion": {
+                "anyOf": [{ "type": "number", "minimum": 0, "maximum": 1 }, { "type": "null" }]
+              },
+              "ctr": {
+                "anyOf": [{ "type": "number", "minimum": 0, "maximum": 1 }, { "type": "null" }]
+              },
+              "groups": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "impressions": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                    "views": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                    "held": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                    "confirmed": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                    "clicks": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                    "searchImpressions": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "date": {
+                      "type": "string",
+                      "format": "date",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                    },
+                    "eventId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "source": { "type": "string" }
+                  },
+                  "required": [
+                    "impressions",
+                    "views",
+                    "held",
+                    "confirmed",
+                    "clicks",
+                    "searchImpressions",
+                    "date",
+                    "eventId",
+                    "source"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "impressions",
+              "views",
+              "held",
+              "confirmed",
+              "clicks",
+              "searchImpressions",
+              "conversion",
+              "ctr",
+              "groups"
+            ],
+            "additionalProperties": false
+          },
+          "previous": {
+            "type": "object",
+            "properties": {
+              "impressions": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+              "views": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+              "held": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+              "confirmed": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+              "clicks": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+              "searchImpressions": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+              "conversion": {
+                "anyOf": [{ "type": "number", "minimum": 0, "maximum": 1 }, { "type": "null" }]
+              },
+              "ctr": {
+                "anyOf": [{ "type": "number", "minimum": 0, "maximum": 1 }, { "type": "null" }]
+              },
+              "groups": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "impressions": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                    "views": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                    "held": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                    "confirmed": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                    "clicks": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                    "searchImpressions": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "date": {
+                      "type": "string",
+                      "format": "date",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                    },
+                    "eventId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "source": { "type": "string" }
+                  },
+                  "required": [
+                    "impressions",
+                    "views",
+                    "held",
+                    "confirmed",
+                    "clicks",
+                    "searchImpressions",
+                    "date",
+                    "eventId",
+                    "source"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "impressions",
+              "views",
+              "held",
+              "confirmed",
+              "clicks",
+              "searchImpressions",
+              "conversion",
+              "ctr",
+              "groups"
+            ],
+            "additionalProperties": false
+          },
+          "status": {
+            "type": "object",
+            "properties": {
+              "sequence": { "type": "string", "pattern": "^\\d+$" },
+              "pending": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+              "updatedAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              "stale": { "type": "boolean" }
+            },
+            "required": ["sequence", "pending", "updatedAt", "stale"],
+            "additionalProperties": false
+          },
+          "generatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "timeZone": { "type": "string", "const": "UTC" },
+          "windowHours": { "type": "number", "const": 24 }
+        },
+        "required": [
+          "period",
+          "previousPeriod",
+          "current",
+          "previous",
+          "status",
+          "generatedAt",
+          "timeZone",
+          "windowHours"
+        ],
+        "additionalProperties": false
+      },
+      "SearchAnalytics": {
+        "type": "object",
+        "properties": {
+          "searches": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+          "empty": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+          "limited": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+          "emptyRate": {
+            "anyOf": [{ "type": "number", "minimum": 0, "maximum": 1 }, { "type": "null" }]
+          },
+          "status": {
+            "type": "object",
+            "properties": {
+              "sequence": { "type": "string", "pattern": "^\\d+$" },
+              "pending": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+              "updatedAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              "stale": { "type": "boolean" }
+            },
+            "required": ["sequence", "pending", "updatedAt", "stale"],
+            "additionalProperties": false
+          },
+          "period": {
+            "type": "object",
+            "properties": {
+              "from": {
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              },
+              "to": {
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              },
+              "eventId": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "source": { "type": "string", "enum": ["catalog", "search", "direct"] }
+            },
+            "required": ["from", "to"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["searches", "empty", "limited", "emptyRate", "status", "period"],
+        "additionalProperties": false
+      },
+      "AnalyticsBatch": {
+        "type": "object",
+        "properties": {
+          "events": {
+            "minItems": 1,
+            "maxItems": 30,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "kind": { "type": "string", "enum": ["impression", "event_view", "search_click"] },
+                "eventId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "occurredAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                },
+                "source": { "type": "string", "enum": ["catalog", "search", "direct"] },
+                "searchProof": { "type": "string", "maxLength": 20000 }
+              },
+              "required": ["id", "kind", "eventId", "occurredAt", "source"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["events"],
+        "additionalProperties": false
+      },
+      "AnalyticsContext": {
+        "type": "object",
+        "required": ["enabled", "serverTime"],
+        "properties": { "enabled": { "type": "boolean" }, "serverTime": { "type": "number" } }
+      },
+      "AnalyticsAccepted": {
+        "type": "object",
+        "required": ["accepted"],
+        "properties": { "accepted": { "type": "integer", "minimum": 0 } }
+      },
+      "WaitlistAnalytics": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "joined",
+          "offered",
+          "purchased",
+          "expired",
+          "cancelled",
+          "closed",
+          "skipped",
+          "conversion",
+          "offerConversion",
+          "period",
+          "status",
+          "generatedAt",
+          "timeZone"
+        ],
+        "properties": {
+          "joined": { "type": "integer", "minimum": 0 },
+          "offered": { "type": "integer", "minimum": 0 },
+          "purchased": { "type": "integer", "minimum": 0 },
+          "expired": { "type": "integer", "minimum": 0 },
+          "cancelled": { "type": "integer", "minimum": 0 },
+          "closed": { "type": "integer", "minimum": 0 },
+          "skipped": { "type": "integer", "minimum": 0 },
+          "conversion": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
+          "offerConversion": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
+          "period": { "$ref": "#/components/schemas/AnalyticsPeriod" },
+          "status": {
+            "type": "object",
+            "properties": {
+              "sequence": { "type": "string", "pattern": "^\\d+$" },
+              "pending": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+              "updatedAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              "stale": { "type": "boolean" }
+            },
+            "required": ["sequence", "pending", "updatedAt", "stale"],
+            "additionalProperties": false
+          },
+          "generatedAt": { "type": "string", "format": "date-time" },
+          "timeZone": { "type": "string", "const": "UTC" }
+        }
+      },
+      "WaitlistEntry": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "saleId",
+          "title",
+          "categoryId",
+          "state",
+          "orderId",
+          "expiresAt",
+          "serverNow",
+          "position",
+          "createdAt"
+        ],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "saleId": { "type": "string", "format": "uuid" },
+          "title": { "type": "string" },
+          "categoryId": { "type": "string" },
+          "state": {
+            "type": "string",
+            "enum": [
+              "WAITING",
+              "RESERVING",
+              "OFFERED",
+              "CANCELLING",
+              "PURCHASED",
+              "EXPIRED",
+              "CANCELLED",
+              "SKIPPED",
+              "CLOSED"
+            ]
+          },
+          "orderId": { "type": ["string", "null"], "format": "uuid" },
+          "expiresAt": { "type": ["string", "null"], "format": "date-time" },
+          "serverNow": { "type": "string", "format": "date-time" },
+          "position": { "type": ["integer", "null"], "minimum": 0 },
+          "createdAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "WaitlistInfo": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["enabled", "state", "categories"],
+        "properties": {
+          "enabled": { "type": "boolean" },
+          "state": { "type": "string", "enum": ["OPEN", "PAUSED", "SCHEDULED", "CLOSED"] },
+          "categories": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["id", "name"],
+              "properties": { "id": { "type": "string" }, "name": { "type": "string" } }
+            }
+          }
+        }
+      },
+      "WaitlistEntries": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["entries"],
+        "properties": {
+          "entries": { "type": "array", "items": { "$ref": "#/components/schemas/WaitlistEntry" } }
+        }
+      },
+      "WaitlistSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["enabled", "counts", "entries"],
+        "properties": {
+          "enabled": { "type": "boolean" },
+          "counts": {
+            "type": "object",
+            "additionalProperties": { "type": "integer", "minimum": 0 }
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["id", "categoryId", "state", "createdAt"],
+              "properties": {
+                "id": { "type": "string", "format": "uuid" },
+                "categoryId": { "type": "string" },
+                "state": { "type": "string" },
+                "createdAt": { "type": "string", "format": "date-time" }
+              }
+            }
+          }
+        }
+      },
+      "WaitlistJoin": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["saleId", "categoryId"],
+        "properties": {
+          "saleId": { "type": "string", "format": "uuid" },
+          "categoryId": { "type": "string", "pattern": "^[a-zA-Z0-9_-]{1,32}$" }
+        }
+      },
+      "Favorite": {
+        "properties": {
+          "eventId": { "type": "string", "format": "uuid", "title": "Eventid" },
+          "event": {
+            "anyOf": [{ "$ref": "#/components/schemas/SourceDocument" }, { "type": "null" }]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["eventId", "event"],
+        "title": "Favorite"
+      },
+      "InterestOption": {
+        "properties": {
+          "id": { "type": "string", "title": "Id" },
+          "title": { "type": "string", "title": "Title" }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["id", "title"],
+        "title": "InterestOption"
+      },
+      "InterestOptions": {
+        "properties": {
+          "interests": {
+            "items": { "$ref": "#/components/schemas/InterestOption" },
+            "type": "array",
+            "maxItems": 12,
+            "title": "Interests"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["interests"],
+        "title": "InterestOptions"
+      },
+      "PreferenceInput": {
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "maximum": 2147483647,
+            "minimum": 0,
+            "title": "Revision"
+          },
+          "interests": {
+            "items": { "type": "string" },
+            "type": "array",
+            "maxItems": 8,
+            "title": "Interests"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["revision", "interests"],
+        "title": "PreferenceInput"
+      },
+      "ProfileState": {
+        "properties": {
+          "revision": { "type": "integer", "minimum": 0, "title": "Revision" },
+          "interests": {
+            "items": { "type": "string" },
+            "type": "array",
+            "maxItems": 8,
+            "title": "Interests"
+          },
+          "favorites": {
+            "items": { "$ref": "#/components/schemas/Favorite" },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Favorites"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["revision", "interests", "favorites"],
+        "title": "ProfileState"
+      },
+      "RecommendationError": {
+        "properties": {
+          "code": { "type": "string", "title": "Code" },
+          "message": { "type": "string", "title": "Message" },
+          "requestId": { "type": "string", "title": "Requestid" },
+          "retryable": { "type": "boolean", "title": "Retryable" }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["code", "message", "requestId", "retryable"],
+        "title": "RecommendationError"
+      },
+      "RecommendationItem": {
+        "properties": {
+          "event": { "$ref": "#/components/schemas/SourceDocument" },
+          "reason": {
+            "type": "string",
+            "enum": ["SIMILAR", "INTERESTS", "FAVORITES", "UPCOMING"],
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["event", "reason"],
+        "title": "RecommendationItem"
+      },
+      "RecommendationPage": {
+        "properties": {
+          "items": {
+            "items": { "$ref": "#/components/schemas/RecommendationItem" },
+            "type": "array",
+            "maxItems": 12,
+            "title": "Items"
+          },
+          "mode": {
+            "type": "string",
+            "enum": ["similar", "personal", "upcoming"],
+            "title": "Mode"
+          },
+          "degraded": { "type": "boolean", "title": "Degraded" }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["items", "mode", "degraded"],
+        "title": "RecommendationPage"
+      },
+      "SourceDocument": {
+        "properties": {
+          "id": { "type": "string", "format": "uuid", "title": "Id" },
+          "title": { "type": "string", "maxLength": 160, "minLength": 2, "title": "Title" },
+          "description": { "type": "string", "maxLength": 5000, "title": "Description" },
+          "city": { "type": "string", "maxLength": 100, "minLength": 1, "title": "City" },
+          "address": { "type": "string", "maxLength": 300, "minLength": 1, "title": "Address" },
+          "timeZone": { "type": "string", "maxLength": 100, "minLength": 1, "title": "Timezone" },
+          "startsAt": { "type": "string", "format": "date-time", "title": "Startsat" },
+          "endsAt": { "type": "string", "format": "date-time", "title": "Endsat" },
+          "localDate": { "type": "string", "format": "date", "title": "Localdate" },
+          "minPriceMinor": {
+            "type": "integer",
+            "maximum": 100000000,
+            "minimum": 0,
+            "title": "Minpriceminor"
+          },
+          "currency": { "type": "string", "const": "EUR", "title": "Currency" },
+          "capacity": { "type": "integer", "maximum": 1000000, "minimum": 1, "title": "Capacity" },
+          "coverId": {
+            "anyOf": [{ "type": "string", "format": "uuid" }, { "type": "null" }],
+            "title": "Coverid"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "description",
+          "city",
+          "address",
+          "timeZone",
+          "startsAt",
+          "endsAt",
+          "localDate",
+          "minPriceMinor",
+          "currency",
+          "capacity",
+          "coverId"
+        ],
+        "title": "SourceDocument"
+      },
+      "PaymentAttemptReference": {
+        "type": "object",
+        "required": ["attemptId", "orderId"],
+        "properties": {
+          "attemptId": { "type": "string", "format": "uuid" },
+          "orderId": { "type": "string", "format": "uuid" }
+        }
+      },
+      "PaymentStatus": {
+        "type": "object",
+        "required": [
+          "attemptId",
+          "orderId",
+          "provider",
+          "state",
+          "bookingState",
+          "amountMinor",
+          "currency",
+          "refundState",
+          "reviewCode",
+          "canPay",
+          "clientSecret",
+          "publishableKey"
+        ],
+        "properties": {
+          "attemptId": { "type": "string", "format": "uuid" },
+          "orderId": { "type": "string", "format": "uuid" },
+          "provider": { "enum": ["fake", "stripe"] },
+          "state": {
+            "enum": [
+              "CREATED",
+              "REQUIRES_ACTION",
+              "PROCESSING",
+              "SUCCEEDED",
+              "CANCELLED",
+              "NEEDS_RECONCILIATION",
+              "REQUIRES_REVIEW"
+            ]
+          },
+          "bookingState": {
+            "enum": ["PENDING", "CONFIRMED", "REFUND_PENDING", "REFUNDED", "REQUIRES_REVIEW"]
+          },
+          "amountMinor": { "type": "integer" },
+          "currency": { "const": "EUR" },
+          "refundState": { "enum": ["PENDING", "UNKNOWN", "SUCCEEDED", "REQUIRES_REVIEW", null] },
+          "reviewCode": { "type": ["string", "null"] },
+          "canPay": { "type": "boolean" },
+          "clientSecret": { "type": ["string", "null"] },
+          "publishableKey": { "type": ["string", "null"] }
+        }
+      },
+      "PaymentAccepted": {
+        "type": "object",
+        "required": ["accepted"],
+        "properties": { "accepted": { "const": true } }
+      },
+      "CheckInInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["requestId", "organizationId", "eventId", "credential"],
+        "properties": {
+          "requestId": { "type": "string", "format": "uuid" },
+          "organizationId": { "type": "string", "format": "uuid" },
+          "eventId": { "type": "string", "format": "uuid" },
+          "credential": { "type": "string", "pattern": "^[A-Za-z0-9_-]{32}$" }
+        }
+      },
+      "CheckInResponse": {
+        "type": "object",
+        "required": ["result", "admittedAt"],
+        "properties": {
+          "result": {
+            "type": "string",
+            "enum": [
+              "ADMITTED",
+              "ALREADY_USED",
+              "WRONG_EVENT",
+              "INVALID_TICKET",
+              "WINDOW_CLOSED",
+              "REFUND_PENDING",
+              "REFUNDED"
+            ]
+          },
+          "admittedAt": { "type": ["string", "null"], "format": "date-time" }
+        }
+      },
+      "OrderTicket": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "row", "number", "categoryName"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "row": { "type": "integer" },
+          "number": { "type": "integer" },
+          "categoryName": { "type": "string" }
+        }
+      },
+      "OfflinePrepare": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "deviceId": { "type": "string", "format": "uuid" },
+          "organizationId": { "type": "string", "format": "uuid" },
+          "eventId": { "type": "string", "format": "uuid" }
+        },
+        "required": ["deviceId", "organizationId", "eventId"]
+      },
+      "OfflinePublicKey": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+          "jwk": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "kty": { "const": "OKP" },
+              "crv": { "const": "Ed25519" },
+              "x": { "type": "string", "pattern": "^[A-Za-z0-9_-]{43}$" }
+            },
+            "required": ["kty", "crv", "x"]
+          }
+        },
+        "required": ["id", "jwk"]
+      },
+      "OfflineKeys": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "keys": { "type": "array", "items": { "$ref": "#/components/schemas/OfflinePublicKey" } }
+        },
+        "required": ["keys"]
+      },
+      "OfflineBundle": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "payload": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000000,
+            "description": "Original UTF-8 JSON OfflineManifest signed by Ed25519. Verify signature before parsing."
+          },
+          "signature": { "type": "string", "pattern": "^[A-Za-z0-9_-]{86}$" },
+          "keyId": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+        },
+        "required": ["payload", "signature", "keyId"]
+      },
+      "OfflineManifest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "version": { "const": 1 },
+          "sessionId": { "type": "string", "format": "uuid" },
+          "deviceId": { "type": "string", "format": "uuid" },
+          "actorSubject": { "type": "string", "minLength": 1, "maxLength": 255 },
+          "organizationId": { "type": "string", "format": "uuid" },
+          "eventId": { "type": "string", "format": "uuid" },
+          "issuedAt": { "type": "string", "format": "date-time" },
+          "expiresAt": { "type": "string", "format": "date-time" },
+          "admissionStartsAt": { "type": "string", "format": "date-time" },
+          "admissionEndsAt": { "type": "string", "format": "date-time" },
+          "hashes": {
+            "type": "array",
+            "maxItems": 10000,
+            "items": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+          }
+        },
+        "required": [
+          "version",
+          "sessionId",
+          "deviceId",
+          "actorSubject",
+          "organizationId",
+          "eventId",
+          "issuedAt",
+          "expiresAt",
+          "admissionStartsAt",
+          "admissionEndsAt",
+          "hashes"
+        ]
+      },
+      "OfflineScan": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "requestId": { "type": "string", "format": "uuid" },
+          "credential": { "type": "string", "pattern": "^[A-Za-z0-9_-]{32}$" },
+          "capturedAt": { "type": "string", "format": "date-time" }
+        },
+        "required": ["requestId", "credential", "capturedAt"]
+      },
+      "OfflineSync": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "sessionId": { "type": "string", "format": "uuid" },
+          "deviceId": { "type": "string", "format": "uuid" },
+          "operations": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 50,
+            "items": { "$ref": "#/components/schemas/OfflineScan" },
+            "description": "requestId values must be unique in the batch."
+          }
+        },
+        "required": ["sessionId", "deviceId", "operations"]
+      },
+      "OfflineResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "requestId": { "type": "string", "format": "uuid" },
+          "result": {
+            "type": "string",
+            "enum": [
+              "ADMITTED",
+              "ALREADY_USED",
+              "INVALID_TICKET",
+              "WRONG_EVENT",
+              "REFUNDED",
+              "REFUND_PENDING",
+              "WINDOW_CLOSED"
+            ]
+          },
+          "admittedAt": { "type": ["string", "null"], "format": "date-time" },
+          "reason": {
+            "type": ["string", "null"],
+            "enum": ["SNAPSHOT_EXPIRED", "NOT_IN_SNAPSHOT", null]
+          }
+        },
+        "required": ["requestId", "result", "admittedAt", "reason"]
+      },
+      "OfflineSyncResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "results": {
+            "type": "array",
+            "maxItems": 50,
+            "items": { "$ref": "#/components/schemas/OfflineResult" }
+          }
+        },
+        "required": ["results"]
+      }
+    },
+    "parameters": {
+      "TicketId": {
+        "name": "ticketId",
+        "in": "path",
+        "required": true,
+        "schema": { "type": "string", "format": "uuid" }
+      },
+      "TicketOrderId": {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "schema": { "type": "string", "format": "uuid" }
+      }
+    },
+    "securitySchemes": {
+      "session": { "type": "apiKey", "in": "cookie", "name": "eventflow_session" }
+    }
+  },
+  "security": [{ "session": [] }]
+}

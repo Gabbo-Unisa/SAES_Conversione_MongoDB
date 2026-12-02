@@ -1,0 +1,252 @@
+generator client {
+  provider = "prisma-client"
+  output = "../src/generated"
+  moduleFormat = "cjs"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model DeliveryJob {
+  recoveryKey String? @db.Uuid
+  traceparent String? @db.VarChar(55)
+  id String @id @db.Uuid
+  state String @default("PENDING") @db.VarChar(10)
+  attempts Int @default(0)
+  nextRunAt DateTime @default(now()) @db.Timestamptz(3)
+  lease String? @db.Uuid
+
+  @@index([state, nextRunAt])
+  @@index([state, nextRunAt, id])
+}
+
+model DeliveryRetry {
+  traceparent String? @db.VarChar(55)
+  actorType String? @db.VarChar(12)
+  expectedVersion String? @db.VarChar(64)
+  reason String? @db.VarChar(240)
+  requestId String @id @db.Uuid
+  jobId String @db.Uuid
+  actorSubject String @db.VarChar(255)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+}
+
+enum OrganizationRole {
+  OWNER
+  MANAGER
+  STAFF
+}
+
+model Organization {
+  id          String @id @default(uuid()) @db.Uuid
+  name        String @db.VarChar(100)
+  createdBy   String @db.VarChar(128)
+  createdAt   DateTime @default(now()) @db.Timestamptz
+  memberships Membership[]
+  audit       AuditEntry[]
+  invitations Invitation[]
+  events      EventDraft[]
+
+  @@index([createdBy])
+}
+
+model Membership {
+  organizationId String @db.Uuid
+  userSubject    String @db.VarChar(128)
+  email          String @db.VarChar(254)
+  role           OrganizationRole
+  createdAt      DateTime @default(now()) @db.Timestamptz
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  assignments    StaffAssignment[]
+
+  @@id([organizationId, userSubject])
+  @@index([userSubject])
+}
+
+model AuditEntry {
+  id             String @id @default(uuid()) @db.Uuid
+  organizationId String @db.Uuid
+  actorSubject   String @db.VarChar(128)
+  action         String @db.VarChar(64)
+  targetId       String @db.VarChar(128)
+  details        Json
+  createdAt      DateTime @default(now()) @db.Timestamptz
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, createdAt])
+}
+
+model Invitation {
+  deliveryToken Bytes?
+  id             String @id @default(uuid()) @db.Uuid
+  organizationId String @db.Uuid
+  email          String @db.VarChar(254)
+  role           OrganizationRole
+  tokenHash      String @unique @db.Char(64)
+  createdBy      String @db.VarChar(128)
+  createdAt      DateTime @default(now()) @db.Timestamptz
+  expiresAt      DateTime @db.Timestamptz
+  acceptedAt     DateTime? @db.Timestamptz
+  revokedAt      DateTime? @db.Timestamptz
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, email])
+}
+
+model EventDraft {
+  document       DraftDocument?
+  id             String @id @default(uuid()) @db.Uuid
+  organizationId String @db.Uuid
+  title          String @db.VarChar(160)
+  description    String @default("") @db.VarChar(5000)
+  configuration  Json?
+  coverId        String? @db.Uuid
+  cover          CoverAsset? @relation("CurrentCover", fields: [coverId], references: [id], onDelete: SetNull)
+  publication    Publication?
+  publicEntry    PublicEvent?
+  assets         CoverAsset[] @relation("EventAssets")
+  revision       Int @default(0)
+  createdAt      DateTime @default(now()) @db.Timestamptz
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  assignments    StaffAssignment[]
+
+  @@unique([organizationId, id])
+}
+
+model DraftDocument {
+  eventId   String @id @db.Uuid
+  epoch     String @db.Uuid
+  state     Bytes
+  version   Int @default(1)
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  event     EventDraft @relation(fields: [eventId], references: [id], onDelete: Cascade)
+}
+
+model StaffAssignment {
+  organizationId String @db.Uuid
+  userSubject    String @db.VarChar(128)
+  eventId        String @db.Uuid
+  membership     Membership @relation(fields: [organizationId, userSubject], references: [organizationId, userSubject], onDelete: Cascade)
+  event          EventDraft @relation(fields: [organizationId, eventId], references: [organizationId, id], onDelete: Cascade)
+
+  @@id([organizationId, userSubject, eventId])
+}
+
+model CoverAsset {
+  id        String @id @default(uuid()) @db.Uuid
+  eventId   String @db.Uuid
+  objectKey String @unique @db.VarChar(250)
+  width     Int
+  height    Int
+  bytes     Int
+  isPublic  Boolean @default(false)
+  createdAt DateTime @default(now()) @db.Timestamptz
+  event     EventDraft @relation("EventAssets", fields: [eventId], references: [id], onDelete: Cascade)
+  currentFor EventDraft[] @relation("CurrentCover")
+
+  @@index([eventId])
+}
+
+model Publication {
+  attempt Int @default(1)
+  requestId String? @db.Uuid
+  failureCode String? @db.VarChar(32)
+  retries PublicationRetry[]
+  desiredPaused Boolean @default(false)
+  acknowledgedPaused Boolean @default(false)
+  commandVersion Int @default(0)
+  acknowledgedVersion Int @default(0)
+  eventId String @id @db.Uuid
+  version Int @default(1)
+  state String @default("PROVISIONING") @db.VarChar(20)
+  snapshot Json
+  snapshotHash String @db.Char(64)
+  requestedAt DateTime @default(now()) @db.Timestamptz
+  publishedAt DateTime? @db.Timestamptz
+  event EventDraft @relation(fields: [eventId], references: [id], onDelete: Restrict)
+}
+
+model PublicationRetry {
+  idempotencyKey String @id @db.Uuid
+  eventId String @db.Uuid
+  attempt Int
+  publication Publication @relation(fields: [eventId], references: [eventId], onDelete: Restrict)
+  @@unique([eventId, attempt])
+}
+
+model PublicEvent {
+  eventId String @id @db.Uuid
+  city String @db.VarChar(100)
+  address String @db.VarChar(250)
+  timeZone String @db.VarChar(100)
+  startsAt DateTime @db.Timestamptz
+  endsAt DateTime @db.Timestamptz
+  localDate String @db.Char(10)
+  minPriceMinor Int
+  currency String @db.Char(3)
+  capacity Int
+  event EventDraft @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  @@index([startsAt, eventId])
+  @@index([city, localDate])
+}
+
+model Outbox {
+  id String @id @db.Uuid
+  envelope Json
+  availableAt DateTime @default(now()) @db.Timestamptz
+  sentAt DateTime? @db.Timestamptz
+  lease String? @db.Uuid
+  attempts Int @default(0)
+  @@index([sentAt, availableAt])
+}
+model SalesOrder {
+  orderId String @id @db.Uuid
+  eventId String @db.Uuid
+  organizationId String @db.Uuid
+  version Int
+  payloadHash String @db.Char(64)
+  state String @db.VarChar(10)
+  seatCount Int
+  totalMinor Int
+  currency String @db.Char(3)
+  createdAt DateTime @db.Timestamptz(3)
+  expiresAt DateTime @db.Timestamptz(3)
+  confirmedAt DateTime? @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @db.Timestamptz(3)
+  @@index([organizationId, eventId])
+}
+model SalesPayment {
+  attemptId String @id @db.Uuid
+  orderId String @db.Uuid
+  providerPaymentId String @unique @db.VarChar(255)
+  amountMinor Int
+  currency String @db.Char(3)
+  verifiedAt DateTime @db.Timestamptz(3)
+  payloadHash String @db.Char(64)
+  updatedAt DateTime @default(now()) @db.Timestamptz(3)
+  @@index([orderId])
+}
+model SalesRefund {
+  operationId String @id @db.Uuid
+  attemptId String @unique @db.Uuid
+  orderId String @db.Uuid
+  providerPaymentId String @db.VarChar(255)
+  completedAt DateTime @db.Timestamptz(3)
+  payloadHash String @db.Char(64)
+  updatedAt DateTime @default(now()) @db.Timestamptz(3)
+  @@index([orderId])
+}
+model Inbox {
+  eventId String @id @db.Uuid
+  processedAt DateTime @default(now()) @db.Timestamptz
+}
+
+model SearchChange {
+  position BigInt @id @default(autoincrement())
+  eventId String @db.Uuid
+  document Json?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  @@index([eventId, position])
+}
