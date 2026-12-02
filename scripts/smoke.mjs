@@ -6,7 +6,6 @@ import { resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { cleanBroker } from '../tests/helpers/broker.mjs';
 import { searchEngineFixture } from '../tests/helpers/opensearch.mjs';
-import { waitlistDatabase } from '../tests/helpers/waitlist-database.mjs';
 import { IndexStore } from '../services/search/dist/index-store.js';
 import { pythonPaths } from './recommendations.mjs';
 
@@ -118,21 +117,6 @@ try {
   await cleanBroker(smokeNamespace);
 }
 
-const waitlist = await waitlistDatabase();
-try {
-  await checkProcess(
-    'waitlist',
-    'services/waitlist',
-    () => ['dist/main.js'],
-    '/health/ready',
-    async (response) => {
-      assert.deepEqual(await response.json(), { status: 'ok', service: 'waitlist' });
-    },
-    { EVENTFLOW_WORKLOAD: 'http', WAITLIST_DATABASE_URL: waitlist.databaseUrl },
-  );
-} finally {
-  await waitlist.close();
-}
 const searchFixture = searchEngineFixture();
 try {
   const index = await searchFixture.engine.ensure(),

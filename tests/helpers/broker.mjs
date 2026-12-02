@@ -19,7 +19,6 @@ export async function cleanBroker(namespace) {
       'payment-refunds',
       'catalog-refunds',
       'search',
-      'waitlist',
       'recommendations',
     ]) {
       const queue = `${namespace}.${consumer}`;

@@ -1,12 +1,10 @@
 import { execFileSync } from 'node:child_process';
-import { migrateWaitlist } from './waitlist-database.mjs';
 if (process.env.RECOMMENDATIONS_ENABLED === 'true')
   execFileSync(process.execPath, ['scripts/recommendations.mjs', 'migrate'], {
     stdio: 'inherit',
     windowsHide: true,
     env: process.env,
   });
-await migrateWaitlist();
 for (const service of ['catalog', 'booking', 'payments', 'tickets']) {
   execFileSync(
     process.execPath,

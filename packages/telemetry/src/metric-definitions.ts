@@ -1,6 +1,4 @@
 export const snapshotNames = [
-  'eventflow_waitlist_entries',
-  'eventflow_waitlist_dispatch_pending',
   'eventflow_dependency_up',
   'eventflow_outbox_pending',
   'eventflow_outbox_oldest_seconds',

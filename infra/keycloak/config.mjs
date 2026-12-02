@@ -94,11 +94,6 @@ export function clientConfigurations(env) {
           name: 'recommendations-audience',
           config: { ...audience.config, 'included.custom.audience': 'eventflow-recommendations' },
         },
-        {
-          ...audience,
-          name: 'waitlist-audience',
-          config: { ...audience.config, 'included.custom.audience': 'eventflow-waitlist' },
-        },
         audience,
         {
           ...audience,
@@ -128,25 +123,6 @@ export function clientConfigurations(env) {
       serviceAccountsEnabled: true,
       defaultClientScopes: ['basic', 'roles'],
       protocolMappers: [audience],
-    },
-    {
-      clientId: 'eventflow-waitlist',
-      protocol: 'openid-connect',
-      publicClient: false,
-      secret: env.WAITLIST_CLIENT_SECRET,
-      standardFlowEnabled: false,
-      implicitFlowEnabled: false,
-      directAccessGrantsEnabled: false,
-      serviceAccountsEnabled: true,
-      defaultClientScopes: ['basic', 'roles'],
-      protocolMappers: [
-        audience,
-        {
-          ...audience,
-          name: 'booking-audience',
-          config: { ...audience.config, 'included.custom.audience': 'eventflow-booking' },
-        },
-      ],
     },
     {
       clientId: 'eventflow-operator',

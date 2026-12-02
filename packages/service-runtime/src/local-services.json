@@ -10,7 +10,6 @@
     "payments": 4003,
     "tickets": 4004,
     "search": 4005,
-    "waitlist": 4007,
     "recommendations": 4008
   }
 }

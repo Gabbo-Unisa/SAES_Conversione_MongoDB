@@ -48,7 +48,6 @@
     "test:collaboration": "node --env-file=.env --test --test-concurrency=1 --test-timeout=120000 tests/collaboration/*.integration.mjs",
     "test:search": "node --env-file=.env --test --test-concurrency=1 --test-timeout=120000 tests/search/*.integration.mjs",
     "search:reindex": "node --env-file=.env scripts/reindex-search.mjs",
-    "test:waitlist": "node --env-file=.env --test --test-concurrency=1 --test-timeout=180000 tests/waitlist/*.integration.mjs",
     "test:recommendations": "pnpm recommendations integration && node --env-file=.env --test --test-timeout=60000 tests/recommendations/*.integration.mjs",
     "recommendations": "node --env-file-if-exists=.env scripts/recommendations.mjs"
   },

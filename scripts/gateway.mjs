@@ -3,7 +3,7 @@ import { createProxyMiddleware } from 'http-proxy-middleware';
 import { createAdmission } from './gateway-limits.mjs';
 import { localServiceOrigin } from './local-services.mjs';
 const updatesPath =
-  /^\/api\/v1\/(?:(?:sales|orders|waitlist)\/[a-f0-9-]{36}\/updates|organizations\/[a-f0-9-]{36}\/events\/[a-f0-9-]{36}\/orders\/updates)$/i;
+  /^\/api\/v1\/(?:(?:sales|orders)\/[a-f0-9-]{36}\/updates|organizations\/[a-f0-9-]{36}\/events\/[a-f0-9-]{36}\/orders\/updates)$/i;
 
 const uuidSegment = '[a-f0-9-]{36}';
 const eventScope = `organizations/${uuidSegment}/events/${uuidSegment}`;
@@ -14,13 +14,6 @@ const extendedApiRoutes = [
     path: new RegExp(`^/api/v1/(?:covers/${uuidSegment}|${eventScope}/cover)/?$`, 'i'),
   },
   { methods: ['GET', 'POST'], path: /^\/api\/v1\/offline-check-in\/(?:keys|sessions|sync)\/?$/ },
-  {
-    methods: ['GET', 'POST', 'PUT'],
-    path: new RegExp(
-      `^/api/v1/(?:waitlist(?:/${uuidSegment}(?:/cancel)?)?|events/${uuidSegment}/waitlist|${eventScope}/waitlist)/?$`,
-      'i',
-    ),
-  },
 ];
 
 function needsExtendedApiTimeout(method, path) {

@@ -24,7 +24,6 @@ const consumers = new Set([
   'statistics',
   'realtime',
   'search',
-  'waitlist',
   'booking-refunds',
   'payment-refunds',
   'ticket-refunds',

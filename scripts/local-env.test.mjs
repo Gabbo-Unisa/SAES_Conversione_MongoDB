@@ -14,7 +14,6 @@ const serviceNames = [
   'payments',
   'tickets',
   'search',
-  'waitlist',
   'recommendations',
 ];
 
@@ -34,8 +33,6 @@ test('initialization generates distinct secrets and preserves them on repeated r
     assert.equal(example.PUBLIC_ORIGIN, env.PUBLIC_ORIGIN);
     assert.notEqual(env.CATALOG_DB_PASSWORD, env.BOOKING_DB_PASSWORD);
     assert.equal(new URL(env.BOOKING_DATABASE_URL).password, env.BOOKING_DB_PASSWORD);
-    assert.equal(new URL(env.WAITLIST_DATABASE_URL).password, env.WAITLIST_DB_PASSWORD);
-    assert.equal(new URL(env.WAITLIST_DATABASE_URL).username, 'waitlist');
     assert.equal(
       new URL(env.RECOMMENDATIONS_DATABASE_URL).password,
       env.RECOMMENDATIONS_DB_PASSWORD,
@@ -47,7 +44,6 @@ test('initialization generates distinct secrets and preserves them on repeated r
       recommendationsModelPath(directory).replaceAll('\\', '/'),
     );
     assert.notEqual(env.RECOMMENDATIONS_DB_PASSWORD, env.RECOMMENDATIONS_ADMIN_PASSWORD);
-    assert.notEqual(env.WAITLIST_CONTACT_KEY, env.BOOKING_CONTACT_KEY);
     assert.match(env.TICKET_QR_KEYS, /^v1:[0-9a-f]{64}$/);
     assert.match(env.OFFLINE_CHECK_IN_KEY, /^[0-9a-f]{64}$/);
     assert.notEqual(env.OFFLINE_CHECK_IN_KEY, env.TICKET_QR_KEYS.slice(3));

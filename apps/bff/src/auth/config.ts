@@ -19,8 +19,6 @@ const schema = z.object({
   BOOKING_URL: httpUrl.default(localServiceOrigin('booking')),
   PAYMENTS_URL: httpUrl.default(localServiceOrigin('payments')),
   TICKETS_URL: httpUrl.default(localServiceOrigin('tickets')),
-  WAITLIST_URL: httpUrl.default(localServiceOrigin('waitlist')),
-  WAITLIST_ENABLED: z.enum(['true', 'false']).default('false'),
   RECOMMENDATIONS_URL: httpUrl.default(localServiceOrigin('recommendations')),
   RECOMMENDATIONS_ENABLED: z.enum(['true', 'false']).default('false'),
   OBSERVABILITY_PUBLIC_ORIGIN: httpUrl

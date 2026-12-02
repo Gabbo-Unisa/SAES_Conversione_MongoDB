@@ -5,7 +5,6 @@ import { unwrap } from '@eventflow/api-client';
 import { Alert, Button } from '@eventflow/ui';
 import { BookingProvider, orderLabels, SignIn, useBuyer } from './client';
 import { formatPrice } from '../format';
-import { BuyerWaitlist } from './waitlist';
 
 const HELD_ORDERS_POLL_INTERVAL_MS = 5_000;
 
@@ -87,7 +86,6 @@ export function OrderList() {
   return (
     <BookingProvider>
       <List />
-      <BuyerWaitlist />
     </BookingProvider>
   );
 }

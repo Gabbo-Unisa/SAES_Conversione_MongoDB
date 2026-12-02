@@ -1,6 +1,5 @@
 import { Module, type DynamicModule } from '@nestjs/common';
 import { HealthModule, Readiness, probeIdentity, TokenVerifier } from '@eventflow/service-runtime';
-import { WaitlistProxy } from './waitlist.controller';
 import { OfflineCheckInProxy } from './offline-check-in.controller';
 import { RecommendationsProxy } from './recommendations.controller';
 import { OpsController } from './ops.controller';
@@ -35,7 +34,6 @@ export class AppModule {
       imports: [AuthModule.configure(config)],
       controllers: [
         SwaggerController,
-        WaitlistProxy,
         OfflineCheckInProxy,
         RecommendationsProxy,
         UpdatesController,

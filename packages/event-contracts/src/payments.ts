@@ -61,7 +61,6 @@ export const orderConfirmedSchema = z.strictObject({
     .max(MAX_SEATS_PER_ORDER),
 });
 export const commerceRoutes = {
-  waitlist: ['OrderStatisticsChanged.v1', 'SaleAvailabilityChanged.v1'],
   search: ['SearchDocumentChanged.v1'],
   realtime: realtimeEventTypes,
   ...refundRoutes,

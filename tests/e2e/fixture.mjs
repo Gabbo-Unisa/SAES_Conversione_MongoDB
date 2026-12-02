@@ -10,7 +10,6 @@ import { bookingFixture } from '../helpers/booking.mjs';
 import { paymentService } from '../helpers/payment-service.mjs';
 import { ticketsService } from '../helpers/tickets-service.mjs';
 import { createGateway } from '../../scripts/gateway.mjs';
-import { waitlistDatabase } from '../helpers/waitlist-database.mjs';
 import { searchEngineFixture } from '../helpers/opensearch.mjs';
 import { recommendationsFixture } from '../helpers/recommendations.mjs';
 import {
@@ -33,7 +32,6 @@ export async function fullStack({
   payments = false,
   tickets = false,
   search = false,
-  waitlist = false,
   recommendations = false,
   gatewayLimits,
   httpConcurrency,
@@ -58,7 +56,6 @@ export async function fullStack({
   let catalogOrigin;
   let recommendationsApp;
   const bookingPort = await availablePort();
-  const waitlistData = waitlist ? await waitlistDatabase(namespace) : undefined;
   const searchIndex = search ? searchEngineFixture() : undefined;
   async function startBooking() {
     bookingService ??= await bookingFixture(namespace, bookingPort, {
@@ -106,7 +103,6 @@ export async function fullStack({
     await ticketsApp?.close();
     await recommendationsApp?.close();
     await searchIndex?.close();
-    await waitlistData?.close();
     await paymentsService?.close();
     await bookingService?.close();
     await admin.query(`DROP DATABASE IF EXISTS "${database}" WITH (FORCE)`);
@@ -144,8 +140,6 @@ export async function fullStack({
       SESSION_PREFIX: prefix,
       EVENTFLOW_LOG_REQUESTS: '0',
       NEXT_TELEMETRY_DISABLED: '1',
-      WAITLIST_ENABLED: waitlist ? 'true' : 'false',
-      ...(waitlistData ? { WAITLIST_DATABASE_URL: waitlistData.databaseUrl } : {}),
       SEARCH_ENABLED: search ? 'true' : 'false',
       RECOMMENDATIONS_ENABLED: recommendations ? 'true' : 'false',
       SEARCH_INDEX_NAMESPACE: searchIndex?.namespace ?? process.env.SEARCH_INDEX_NAMESPACE,
@@ -209,12 +203,6 @@ export async function fullStack({
         ...(typeof tickets === 'object' ? tickets : {}),
       });
     const bff = await start('apps/bff', () => ['dist/main.js'], '/health/ready', {
-      WAITLIST_URL: waitlistData
-        ? await start('services/waitlist', () => ['dist/main.js'], '/health/ready', {
-            CATALOG_URL: catalog,
-            BOOKING_URL: (await startBooking()).origin,
-          })
-        : 'http://127.0.0.1:1',
       CATALOG_URL: catalog,
       RECOMMENDATIONS_URL: recommendationsApp?.origin ?? 'http://127.0.0.1:1',
       SEARCH_URL: searchOrigin,
@@ -261,7 +249,6 @@ export async function fullStack({
       bff,
       search: searchIndex && { origin: searchOrigin, engine: searchIndex.engine },
       catalogDatabase: database,
-      waitlist: waitlistData,
       close,
       startBooking,
       startPayments,
