@@ -22,13 +22,3 @@ test('web client restricts redirects and requires PKCE without password or impli
   assert.equal(realmConfiguration().verifyEmail, true);
   assert.equal(realmConfiguration().revokeRefreshToken, true);
 });
-test('search service has no browser grants and receives only its Catalog/Search audiences', () => {
-  const client = clientConfigurations({}).find((client) => client.clientId === 'eventflow-search');
-  assert.equal(client.standardFlowEnabled, false);
-  assert.equal(client.directAccessGrantsEnabled, false);
-  assert.equal(client.serviceAccountsEnabled, true);
-  assert.deepEqual(
-    client.protocolMappers.map((mapper) => mapper.config['included.custom.audience']).sort(),
-    ['eventflow-catalog', 'eventflow-search'],
-  );
-});

@@ -7,9 +7,6 @@ export const MAX_SEARCH_PAGE_SIZE = 48;
 export const MAX_SEARCH_CITY_FACETS = 30;
 export const MAX_SEARCH_SUGGESTIONS = 6;
 
-export const MAX_SEARCH_FEED_BATCH_SIZE = 100;
-export const MAX_SEARCH_RECONCILE_BATCH_SIZE = 100;
-
 export const searchDocumentSchema = z.strictObject({
   id: z.uuid(),
   title: z.string().min(2).max(MAX_EVENT_TITLE_LENGTH),
@@ -26,14 +23,6 @@ export const searchDocumentSchema = z.strictObject({
   coverId: z.uuid().nullable(),
 });
 export type SearchDocument = z.infer<typeof searchDocumentSchema>;
-export const searchChangeSchema = z
-  .strictObject({
-    position: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
-    eventId: z.uuid(),
-    document: searchDocumentSchema.nullable(),
-  })
-  .refine((value) => !value.document || value.document.id === value.eventId);
-export type SearchChange = z.infer<typeof searchChangeSchema>;
 export const searchQuerySchema = z
   .strictObject({
     q: z.string().trim().max(160).default(''),
@@ -88,24 +77,4 @@ export const searchSuggestionsSchema = z.strictObject({
     )
     .max(MAX_SEARCH_SUGGESTIONS),
   limited: z.boolean(),
-});
-
-export const searchFeedQuerySchema = z
-  .strictObject({
-    after: z.coerce.number().int().min(0).max(Number.MAX_SAFE_INTEGER).default(0),
-    through: z.coerce.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional(),
-    limit: z.coerce
-      .number()
-      .int()
-      .min(1)
-      .max(MAX_SEARCH_FEED_BATCH_SIZE)
-      .default(MAX_SEARCH_FEED_BATCH_SIZE),
-  })
-  .refine((value) => value.through === undefined || value.after <= value.through, {
-    path: ['through'],
-  });
-export const searchFeedSchema = z.strictObject({
-  changes: z.array(searchChangeSchema).max(MAX_SEARCH_FEED_BATCH_SIZE),
-  through: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
-  next: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
 });

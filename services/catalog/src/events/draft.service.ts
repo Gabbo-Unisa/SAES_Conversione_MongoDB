@@ -3,7 +3,6 @@ import { configurationSchema } from './configuration';
 import { publicationSelect } from '../publication/view';
 import { Database } from '../database';
 import { lockOrganization, requireMembership } from '../organizations/access';
-import { captureSearchChange } from '../search/snapshot';
 import { DEFAULT_CATALOG_MAXIMUM_PRICE_MINOR } from '../config';
 
 const DRAFT_LIST_LIMIT = 100;
@@ -153,7 +152,6 @@ export class DraftService {
           details: {},
         },
       });
-      await captureSearchChange(tx, event.id);
       return event;
     });
   }

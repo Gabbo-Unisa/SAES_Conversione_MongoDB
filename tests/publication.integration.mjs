@@ -159,12 +159,6 @@ test('lost publisher confirmations and replayed commands do not duplicate invent
     () => booking.db.outbox.findUnique({ where: { id: receipt.id } }),
     (row) => row?.sentAt && row.attempts > receipt.attempts,
   );
-  assert.equal(
-    await catalog.db.outbox.count({
-      where: { envelope: { path: ['eventType'], equals: 'SearchDocumentChanged.v1' } },
-    }),
-    1,
-  );
   const handler = new ProvisionSale(booking.db);
   await handler.handle({ ...envelope, eventId: randomUUID() });
   const rejectedId = randomUUID();

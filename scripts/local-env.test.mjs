@@ -7,7 +7,7 @@ import test from 'node:test';
 import { initializeEnvironment } from './local-env.mjs';
 import { localServiceOrigin } from './local-services.mjs';
 
-const serviceNames = ['catalog', 'booking', 'payments', 'tickets', 'search'];
+const serviceNames = ['catalog', 'booking', 'payments', 'tickets'];
 
 test('initialization generates distinct secrets and preserves them on repeated runs', () => {
   const directory = mkdtempSync(join(tmpdir(), 'eventflow-env-'));

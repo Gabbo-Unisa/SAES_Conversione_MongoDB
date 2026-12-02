@@ -11,7 +11,7 @@ const tickets = JSON.parse(readFileSync('services/tickets/openapi.json', 'utf8')
 const auth = JSON.parse(readFileSync('apps/bff/auth.openapi.json', 'utf8'));
 const realtime = JSON.parse(readFileSync('apps/bff/realtime.openapi.json', 'utf8'));
 const ops = JSON.parse(readFileSync('apps/bff/ops.openapi.json', 'utf8'));
-const search = JSON.parse(readFileSync('services/search/openapi.json', 'utf8'));
+const search = JSON.parse(readFileSync('apps/bff/search.openapi.json', 'utf8'));
 assert.deepEqual(
   catalog.components.schemas.VenueMap,
   booking.components.schemas.VenueMap,

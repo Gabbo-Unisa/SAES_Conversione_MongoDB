@@ -139,12 +139,6 @@ a:focus-visible {
   margin-top: 4px;
   color: #4b665a;
 }
-.search-notice {
-  padding: 12px 16px;
-  border-radius: 8px;
-  background: #fff4d9;
-  color: #594315;
-}
 .sr-only {
   position: absolute;
   width: 1px;

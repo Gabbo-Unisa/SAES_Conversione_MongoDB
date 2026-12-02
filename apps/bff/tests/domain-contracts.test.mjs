@@ -79,7 +79,7 @@ test('BFF OpenAPI uses the same snapshot and batch limits as the offline gate', 
 
 test('Search and BFF OpenAPI agree with runtime result, facet and suggestion limits', () => {
   const searchSpec = JSON.parse(
-    readFileSync(new URL('../../../services/search/openapi.json', import.meta.url), 'utf8'),
+    readFileSync(new URL('../search.openapi.json', import.meta.url), 'utf8'),
   );
   for (const spec of [bffSpec, searchSpec]) {
     const { SearchPage, SearchSuggestions } = spec.components.schemas;

@@ -14,8 +14,6 @@ const schema = z.object({
     .regex(/^[a-zA-Z0-9:_-]+$/)
     .default('eventflow:bff:'),
   CATALOG_URL: httpUrl,
-  SEARCH_URL: httpUrl.default(localServiceOrigin('search')),
-  SEARCH_ENABLED: z.enum(['true', 'false']).default('false'),
   BOOKING_URL: httpUrl.default(localServiceOrigin('booking')),
   PAYMENTS_URL: httpUrl.default(localServiceOrigin('payments')),
   TICKETS_URL: httpUrl.default(localServiceOrigin('tickets')),

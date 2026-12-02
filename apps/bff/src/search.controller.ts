@@ -5,7 +5,6 @@ import {
   MAX_SEARCH_SUGGESTIONS,
   searchPageSchema,
   searchQuerySchema,
-  searchSuggestionsSchema,
 } from '@eventflow/event-contracts';
 import { AuthService } from './auth/auth.service';
 
@@ -30,19 +29,6 @@ export class SearchProxy {
     const params = new URLSearchParams();
     for (const [key, value] of Object.entries(query))
       if (value !== undefined) params.set(key, String(value));
-    if (this.auth.config.SEARCH_ENABLED === 'true') {
-      try {
-        const url = new URL(
-          '/api/v1/search/' + (suggest ? 'suggest' : 'events'),
-          this.auth.config.SEARCH_URL,
-        );
-        url.search = params.toString();
-        const result = await this.fetch(url, response);
-        return suggest ? searchSuggestionsSchema.parse(result) : searchPageSchema.parse(result);
-      } catch {
-        // Discovery can use the authoritative catalog while its projection recovers.
-      }
-    }
     try {
       const url = new URL('/api/v1/search/fallback', this.auth.config.CATALOG_URL);
       if (suggest) {

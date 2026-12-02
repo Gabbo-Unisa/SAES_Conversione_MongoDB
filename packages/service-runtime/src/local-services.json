@@ -8,7 +8,6 @@
     "catalog": 4001,
     "booking": 4002,
     "payments": 4003,
-    "tickets": 4004,
-    "search": 4005
+    "tickets": 4004
   }
 }

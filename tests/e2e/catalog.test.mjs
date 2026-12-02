@@ -177,7 +177,7 @@ test(
         )
         .toBe(true);
       await visitor.screenshot({ path: 'work/e2/catalog-desktop.png', fullPage: true });
-      await visitor.getByLabel('Название', { exact: true }).fill('концерт');
+      await visitor.getByLabel('Название или описание', { exact: true }).fill('концерт');
       await visitor.getByLabel('Город', { exact: true }).fill('Кишинёв');
       await visitor.getByLabel('С даты').fill('2035-06-01');
       await visitor.getByLabel('По дату').fill('2035-06-01');
