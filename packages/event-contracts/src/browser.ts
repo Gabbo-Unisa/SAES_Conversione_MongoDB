@@ -1,5 +1,4 @@
 // Keep browser contracts free of server-only message creation and tracing.
 export * from './event-content.js';
-export * from './offline.js';
 export { EVENT_CURRENCY } from './purchase.js';
 export * from './seat-map.js';

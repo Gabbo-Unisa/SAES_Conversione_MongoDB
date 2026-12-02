@@ -26,8 +26,6 @@ test('initialization generates distinct secrets and preserves them on repeated r
     assert.notEqual(env.CATALOG_DB_PASSWORD, env.BOOKING_DB_PASSWORD);
     assert.equal(new URL(env.BOOKING_DATABASE_URL).password, env.BOOKING_DB_PASSWORD);
     assert.match(env.TICKET_QR_KEYS, /^v1:[0-9a-f]{64}$/);
-    assert.match(env.OFFLINE_CHECK_IN_KEY, /^[0-9a-f]{64}$/);
-    assert.notEqual(env.OFFLINE_CHECK_IN_KEY, env.TICKET_QR_KEYS.slice(3));
     initializeEnvironment(directory);
     assert.equal(readFileSync(join(directory, '.env'), 'utf8'), original);
     const s3 = JSON.parse(readFileSync(join(directory, 'work/local/s3.json'), 'utf8'));

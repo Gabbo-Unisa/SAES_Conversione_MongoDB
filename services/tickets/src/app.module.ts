@@ -14,9 +14,6 @@ import { QrCredentials } from './qr-credentials';
 import { AdmissionPolicy } from './admission-policy';
 import { CheckInController } from './check-in.controller';
 import { CheckInTicket } from './check-in';
-import { OfflineMetrics } from './offline-metrics';
-import { OfflineCheckIn } from './offline-check-in';
-import { OfflineCheckInController } from './offline-check-in.controller';
 import { TicketOps } from './ops.controller';
 
 import { ticketsBrokerReadiness, ticketsWorkerProviders } from './worker-providers';
@@ -30,13 +27,7 @@ export class AppModule {
       controllers:
         config.EVENTFLOW_WORKLOAD === 'worker'
           ? []
-          : [
-              TicketController,
-              MailOperator,
-              CheckInController,
-              TicketOps,
-              OfflineCheckInController,
-            ],
+          : [TicketController, MailOperator, CheckInController, TicketOps],
       providers: [
         ...(runWorkers ? ticketsWorkerProviders(config) : []),
         {
@@ -48,16 +39,6 @@ export class AppModule {
           useFactory: () => new TokenVerifier(config.OIDC_ISSUER, 'eventflow-tickets'),
         },
         { provide: QrCredentials, useFactory: () => new QrCredentials(config.TICKET_QR_KEYS) },
-        {
-          provide: OfflineCheckIn,
-          inject: [Database],
-          useFactory: (db: Database) => new OfflineCheckIn(db, config.OFFLINE_CHECK_IN_KEY),
-        },
-        {
-          provide: OfflineMetrics,
-          inject: [Database],
-          useFactory: (db: Database) => new OfflineMetrics(db),
-        },
         IssueTickets,
         { provide: AdmissionPolicy, useFactory: () => new AdmissionPolicy(config) },
         {

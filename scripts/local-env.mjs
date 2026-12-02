@@ -48,7 +48,6 @@ export function initializeEnvironment(directory) {
     }
   }
   const additions = {
-    OFFLINE_CHECK_IN_KEY: randomBytes(32).toString('hex'),
     PUBLIC_ORIGIN: localServiceOrigin('gateway'),
     OIDC_ISSUER: `${values.KEYCLOAK_URL}/realms/eventflow`,
     OIDC_CLIENT_ID: 'eventflow-bff',

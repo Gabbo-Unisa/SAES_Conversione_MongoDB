@@ -5,10 +5,9 @@ import {
   type AdmissionWindow,
   type CheckInInput,
   type CheckInResult,
-  type OfflineResult,
 } from '@eventflow/event-contracts';
 import type { Database } from './database';
-import type { OfflineSession, Prisma } from './generated/client';
+import type { Prisma } from './generated/client';
 
 const sha256 = (value: string) => createHash('sha256').update(value).digest('hex');
 
@@ -20,8 +19,6 @@ type LockedTicket = {
   usedAt: Date | null;
 };
 
-export type OfflineContext = { sessionId: string; deviceId: string; capturedAt: string };
-
 type AdmissionState = {
   ticket: LockedTicket | undefined;
   checkedAt: Date;
@@ -29,31 +26,8 @@ type AdmissionState = {
 };
 
 type AdmissionDecision =
-  | { result: 'ADMITTED'; admittedAt: Date; reason: null; ticketId: string }
-  | {
-      result: Exclude<CheckInResult, 'ADMITTED'>;
-      admittedAt: Date | null;
-      reason: OfflineResult['reason'];
-    };
-
-async function loadOfflineSession(
-  tx: Prisma.TransactionClient,
-  actorSubject: string,
-  { organizationId, eventId }: CheckInInput,
-  offline: OfflineContext | undefined,
-) {
-  if (!offline) return null;
-  const session = await tx.offlineSession.findUnique({ where: { id: offline.sessionId } });
-  if (
-    !session ||
-    session.actorSubject !== actorSubject ||
-    session.deviceId !== offline.deviceId ||
-    session.organizationId !== organizationId ||
-    session.eventId !== eventId
-  )
-    throw new ApiError(403, 'FORBIDDEN', 'Сессия недоступна.');
-  return session;
-}
+  | { result: 'ADMITTED'; admittedAt: Date; ticketId: string }
+  | { result: Exclude<CheckInResult, 'ADMITTED'>; admittedAt: Date | null };
 
 async function lockAdmissionState(
   tx: Prisma.TransactionClient,
@@ -81,52 +55,29 @@ function decideAdmission(
   { ticket, checkedAt, refundState }: AdmissionState,
   { organizationId, eventId }: CheckInInput,
   window: AdmissionWindow,
-  session: Pick<OfflineSession, 'expiresAt' | 'hashes'> | null,
-  credentialHash: string,
 ): AdmissionDecision {
-  if (session && checkedAt >= session.expiresAt)
-    return { result: 'WINDOW_CLOSED', admittedAt: null, reason: 'SNAPSHOT_EXPIRED' };
-  if (session && !session.hashes.includes(credentialHash))
-    return { result: 'INVALID_TICKET', admittedAt: null, reason: 'NOT_IN_SNAPSHOT' };
   if (
     checkedAt < new Date(window.admissionStartsAt) ||
     checkedAt >= new Date(window.admissionEndsAt)
   )
-    return { result: 'WINDOW_CLOSED', admittedAt: null, reason: null };
-  if (!ticket) return { result: 'INVALID_TICKET', admittedAt: null, reason: null };
+    return { result: 'WINDOW_CLOSED', admittedAt: null };
+  if (!ticket) return { result: 'INVALID_TICKET', admittedAt: null };
   if (ticket.saleId !== eventId || ticket.organizationId !== organizationId)
-    return { result: 'WRONG_EVENT', admittedAt: null, reason: null };
-  if (refundState === 'REVOKED') return { result: 'REFUNDED', admittedAt: null, reason: null };
-  if (refundState === 'LOCKED') return { result: 'REFUND_PENDING', admittedAt: null, reason: null };
-  if (ticket.usedAt) return { result: 'ALREADY_USED', admittedAt: ticket.usedAt, reason: null };
-  return { result: 'ADMITTED', admittedAt: checkedAt, reason: null, ticketId: ticket.id };
+    return { result: 'WRONG_EVENT', admittedAt: null };
+  if (refundState === 'REVOKED') return { result: 'REFUNDED', admittedAt: null };
+  if (refundState === 'LOCKED') return { result: 'REFUND_PENDING', admittedAt: null };
+  if (ticket.usedAt) return { result: 'ALREADY_USED', admittedAt: ticket.usedAt };
+  return { result: 'ADMITTED', admittedAt: checkedAt, ticketId: ticket.id };
 }
 
 export class CheckInTicket {
   constructor(private readonly db: Database) {}
 
-  async run(
-    actorSubject: string,
-    input: CheckInInput,
-    window: AdmissionWindow,
-    offline?: OfflineContext,
-  ) {
+  async run(actorSubject: string, input: CheckInInput, window: AdmissionWindow) {
     const { requestId, organizationId, eventId } = input;
     const credentialHash = sha256(input.credential);
     const requestHash = sha256(
-      JSON.stringify(
-        offline
-          ? [
-              actorSubject,
-              organizationId,
-              eventId,
-              credentialHash,
-              offline.sessionId,
-              offline.deviceId,
-              offline.capturedAt,
-            ]
-          : [actorSubject, organizationId, eventId, credentialHash],
-      ),
+      JSON.stringify([actorSubject, organizationId, eventId, credentialHash]),
     );
     return this.db.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${requestId}, 2))`;
@@ -138,23 +89,18 @@ export class CheckInTicket {
             'IDEMPOTENCY_CONFLICT',
             'Запрос уже использован для другой проверки.',
           );
-        return {
-          result: checkInResult.parse(previous.result),
-          admittedAt: previous.admittedAt,
-          ...(offline ? { reason: previous.offlineReason as OfflineResult['reason'] } : {}),
-        };
+        return { result: checkInResult.parse(previous.result), admittedAt: previous.admittedAt };
       }
 
-      const session = await loadOfflineSession(tx, actorSubject, input, offline);
       const state = await lockAdmissionState(tx, credentialHash);
-      const decision = decideAdmission(state, input, window, session, credentialHash);
+      const decision = decideAdmission(state, input, window);
       if (decision.result === 'ADMITTED') {
         await tx.ticket.update({
           where: { id: decision.ticketId, usedAt: null },
           data: { usedAt: decision.admittedAt },
         });
       }
-      const { result, admittedAt, reason } = decision;
+      const { result, admittedAt } = decision;
       await tx.checkIn.create({
         data: {
           requestId,
@@ -166,16 +112,9 @@ export class CheckInTicket {
           result,
           admittedAt,
           checkedAt: state.checkedAt,
-          ...(offline
-            ? {
-                offlineSessionId: offline.sessionId,
-                capturedAt: new Date(offline.capturedAt),
-                offlineReason: reason,
-              }
-            : {}),
         },
       });
-      return { result, admittedAt, ...(offline ? { reason } : {}) };
+      return { result, admittedAt };
     });
   }
 }

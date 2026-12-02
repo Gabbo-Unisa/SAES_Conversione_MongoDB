@@ -13,7 +13,6 @@ const extendedApiRoutes = [
     methods: ['GET', 'POST'],
     path: new RegExp(`^/api/v1/(?:covers/${uuidSegment}|${eventScope}/cover)/?$`, 'i'),
   },
-  { methods: ['GET', 'POST'], path: /^\/api\/v1\/offline-check-in\/(?:keys|sessions|sync)\/?$/ },
 ];
 
 function needsExtendedApiTimeout(method, path) {

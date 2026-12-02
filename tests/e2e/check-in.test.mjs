@@ -4,7 +4,7 @@ import test from 'node:test';
 import { chromium, expect } from '@playwright/test';
 import { loginBuyer, publishForBooking } from './booking-setup.mjs';
 import { fullStack } from './fixture.mjs';
-import { virtualCamera } from './gate-setup.mjs';
+import { virtualCamera } from './camera.mjs';
 
 function schedule(open) {
   const now = Date.now();

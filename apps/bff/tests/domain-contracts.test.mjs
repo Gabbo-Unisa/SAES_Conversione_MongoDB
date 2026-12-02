@@ -5,9 +5,6 @@ import {
   EVENT_CURRENCY,
   MAX_EVENT_DESCRIPTION_LENGTH,
   MAX_EVENT_TITLE_LENGTH,
-  MAX_OFFLINE_PAYLOAD_LENGTH,
-  MAX_OFFLINE_SNAPSHOT_HASHES,
-  MAX_OFFLINE_SYNC_OPERATIONS,
   MAX_SEARCH_CITY_FACETS,
   MAX_SEARCH_PAGE,
   MAX_SEARCH_PAGE_SIZE,
@@ -68,13 +65,6 @@ test('BFF OpenAPI advertises the runtime limits for halls, drafts, and orders', 
   ]) {
     assert.equal(seatId.test(id), venueSeatIdSchema.safeParse(id).success, id);
   }
-});
-
-test('BFF OpenAPI uses the same snapshot and batch limits as the offline gate', () => {
-  assert.equal(schemas.OfflineManifest.properties.hashes.maxItems, MAX_OFFLINE_SNAPSHOT_HASHES);
-  assert.equal(schemas.OfflineBundle.properties.payload.maxLength, MAX_OFFLINE_PAYLOAD_LENGTH);
-  assert.equal(schemas.OfflineSync.properties.operations.maxItems, MAX_OFFLINE_SYNC_OPERATIONS);
-  assert.equal(schemas.OfflineSyncResult.properties.results.maxItems, MAX_OFFLINE_SYNC_OPERATIONS);
 });
 
 test('Search and BFF OpenAPI agree with runtime result, facet and suggestion limits', () => {

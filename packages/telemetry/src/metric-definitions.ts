@@ -17,8 +17,6 @@ export const snapshotNames = [
   'eventflow_sse_opening',
   'eventflow_sse_ready',
   'eventflow_sse_events',
-  'eventflow_offline_sessions',
-  'eventflow_offline_scans',
 ] as const;
 
 export type SnapshotName = (typeof snapshotNames)[number];

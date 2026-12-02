@@ -100,11 +100,9 @@ test('gateway lets bounded slow API operations finish and still times out regula
     const event = `/api/v1/organizations/${id}/events/${id}`;
     const calls = [
       ['GET', `${event}/cover`, 200],
-      ['POST', '/api/v1/offline-check-in/sync', 200],
       ['POST', '/api/v1/orders', 200],
       ['GET', '/api/v1/events', 503],
       ['GET', '/api/v1/orders', 503],
-      ['GET', '/api/v1/offline-check-in/unknown', 503],
     ];
     await Promise.all(
       calls.map(async ([method, path, status]) => {

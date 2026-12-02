@@ -15,10 +15,6 @@ export function readTicketsConfig(env: NodeJS.ProcessEnv) {
       AMQP_URL: z.url().startsWith('amqp'),
       MESSAGE_NAMESPACE: messageNamespaceSchema,
       TICKET_QR_KEYS: z.string(),
-      OFFLINE_CHECK_IN_KEY: z
-        .string()
-        .regex(/^[a-fA-F0-9]{64}$/)
-        .optional(),
     })
     .parse(env);
 }
