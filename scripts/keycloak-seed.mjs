@@ -82,7 +82,6 @@ export async function seedKeycloak(env, directory = process.cwd()) {
     }
   }
   for (const [clientId, roleName] of [
-    ['eventflow-recommendations', 'recommendations-index'],
     ['eventflow-search', 'search-index'],
     ['eventflow-policy', 'policy-check'],
     ['eventflow-payments', 'booking-payments'],

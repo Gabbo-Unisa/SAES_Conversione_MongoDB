@@ -1,5 +1,4 @@
 import { Module, type DynamicModule } from '@nestjs/common';
-import { RecommendationCatalog } from './recommendations.controller';
 import {
   HealthModule,
   MailOperator,
@@ -62,7 +61,6 @@ export class AppModule {
               SearchFeedController,
               SearchFallbackController,
               PolicyController,
-              RecommendationCatalog,
               CoverController,
               PublicCoverController,
               PublicationController,

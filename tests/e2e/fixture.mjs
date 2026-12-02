@@ -11,7 +11,6 @@ import { paymentService } from '../helpers/payment-service.mjs';
 import { ticketsService } from '../helpers/tickets-service.mjs';
 import { createGateway } from '../../scripts/gateway.mjs';
 import { searchEngineFixture } from '../helpers/opensearch.mjs';
-import { recommendationsFixture } from '../helpers/recommendations.mjs';
 import {
   S3Client,
   ListObjectsV2Command,
@@ -32,7 +31,6 @@ export async function fullStack({
   payments = false,
   tickets = false,
   search = false,
-  recommendations = false,
   gatewayLimits,
   httpConcurrency,
 } = {}) {
@@ -54,7 +52,6 @@ export async function fullStack({
   let paymentsService;
   let ticketsApp;
   let catalogOrigin;
-  let recommendationsApp;
   const bookingPort = await availablePort();
   const searchIndex = search ? searchEngineFixture() : undefined;
   async function startBooking() {
@@ -101,7 +98,6 @@ export async function fullStack({
       if (redis.isOpen) await redis.quit();
     }
     await ticketsApp?.close();
-    await recommendationsApp?.close();
     await searchIndex?.close();
     await paymentsService?.close();
     await bookingService?.close();
@@ -141,7 +137,6 @@ export async function fullStack({
       EVENTFLOW_LOG_REQUESTS: '0',
       NEXT_TELEMETRY_DISABLED: '1',
       SEARCH_ENABLED: search ? 'true' : 'false',
-      RECOMMENDATIONS_ENABLED: recommendations ? 'true' : 'false',
       SEARCH_INDEX_NAMESPACE: searchIndex?.namespace ?? process.env.SEARCH_INDEX_NAMESPACE,
       ...(httpConcurrency === undefined
         ? {}
@@ -188,7 +183,6 @@ export async function fullStack({
     }
     const catalog = await start('services/catalog', () => ['dist/main.js'], '/health/ready');
     catalogOrigin = catalog;
-    if (recommendations) recommendationsApp = await recommendationsFixture(catalog, namespace);
     const searchOrigin = search
       ? await start('services/search', () => ['dist/main.js'], '/health/ready', {
           CATALOG_URL: catalog,
@@ -204,7 +198,6 @@ export async function fullStack({
       });
     const bff = await start('apps/bff', () => ['dist/main.js'], '/health/ready', {
       CATALOG_URL: catalog,
-      RECOMMENDATIONS_URL: recommendationsApp?.origin ?? 'http://127.0.0.1:1',
       SEARCH_URL: searchOrigin,
       BOOKING_URL: `http://127.0.0.1:${bookingPort}`,
       PAYMENTS_URL: paymentsService?.origin ?? 'http://127.0.0.1:1',
@@ -245,7 +238,6 @@ export async function fullStack({
     return {
       origin: origin.origin,
       catalog,
-      recommendations: recommendationsApp,
       bff,
       search: searchIndex && { origin: searchOrigin, engine: searchIndex.engine },
       catalogDatabase: database,

@@ -2,13 +2,7 @@ import Link from 'next/link';
 import type { Schemas } from '@eventflow/api-client';
 import { formatEventDateTime, formatPrice } from './format';
 
-export function EventCard({
-  event,
-  reason,
-}: {
-  event: Schemas['PublicEvent'];
-  reason?: string;
-}) {
+export function EventCard({ event }: { event: Schemas['PublicEvent'] }) {
   return (
     <article className="public-event-card" aria-label={event.title}>
       <Link href={'/events/' + event.id} className="event-link">
@@ -24,7 +18,6 @@ export function EventCard({
           )}
         </div>
         <div className="card-content">
-          {reason && <p className="recommendation-reason">{reason}</p>}
           <p className="event-city">{event.city}</p>
           <h3>{event.title}</h3>
           <time dateTime={event.startsAt}>

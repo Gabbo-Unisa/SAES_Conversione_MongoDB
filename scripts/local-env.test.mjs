@@ -6,16 +6,8 @@ import { parseEnv } from 'node:util';
 import test from 'node:test';
 import { initializeEnvironment } from './local-env.mjs';
 import { localServiceOrigin } from './local-services.mjs';
-import { recommendationsModelPath } from './recommendations.mjs';
 
-const serviceNames = [
-  'catalog',
-  'booking',
-  'payments',
-  'tickets',
-  'search',
-  'recommendations',
-];
+const serviceNames = ['catalog', 'booking', 'payments', 'tickets', 'search'];
 
 test('initialization generates distinct secrets and preserves them on repeated runs', () => {
   const directory = mkdtempSync(join(tmpdir(), 'eventflow-env-'));
@@ -33,17 +25,6 @@ test('initialization generates distinct secrets and preserves them on repeated r
     assert.equal(example.PUBLIC_ORIGIN, env.PUBLIC_ORIGIN);
     assert.notEqual(env.CATALOG_DB_PASSWORD, env.BOOKING_DB_PASSWORD);
     assert.equal(new URL(env.BOOKING_DATABASE_URL).password, env.BOOKING_DB_PASSWORD);
-    assert.equal(
-      new URL(env.RECOMMENDATIONS_DATABASE_URL).password,
-      env.RECOMMENDATIONS_DB_PASSWORD,
-    );
-    assert.equal(new URL(env.RECOMMENDATIONS_DATABASE_URL).port, '26432');
-    assert.equal(new URL(env.RECOMMENDATIONS_ADMIN_DATABASE_URL).username, 'recommendations_admin');
-    assert.equal(
-      env.RECOMMENDATIONS_MODEL_PATH,
-      recommendationsModelPath(directory).replaceAll('\\', '/'),
-    );
-    assert.notEqual(env.RECOMMENDATIONS_DB_PASSWORD, env.RECOMMENDATIONS_ADMIN_PASSWORD);
     assert.match(env.TICKET_QR_KEYS, /^v1:[0-9a-f]{64}$/);
     assert.match(env.OFFLINE_CHECK_IN_KEY, /^[0-9a-f]{64}$/);
     assert.notEqual(env.OFFLINE_CHECK_IN_KEY, env.TICKET_QR_KEYS.slice(3));

@@ -4,7 +4,6 @@ import { resolve } from 'node:path';
 import { parseEnv } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { localServiceOrigin } from './local-services.mjs';
-import { recommendationsModelPath } from './recommendations.mjs';
 
 const secretKeys = [
   'POSTGRES_ADMIN_PASSWORD',
@@ -48,26 +47,7 @@ export function initializeEnvironment(directory) {
       throw new Error(`Set ${key} in the existing .env; it has been preserved.`);
     }
   }
-  const recommendationsPassword =
-    values.RECOMMENDATIONS_DB_PASSWORD || randomBytes(24).toString('hex');
-  const recommendationsAdmin =
-    values.RECOMMENDATIONS_ADMIN_PASSWORD || randomBytes(24).toString('hex');
-  const recommendationsUrl = new URL(
-    'postgresql://recommendations@127.0.0.1:26432/recommendations',
-  );
-  recommendationsUrl.password = recommendationsPassword;
-  const recommendationsAdminUrl = new URL(recommendationsUrl);
-  recommendationsAdminUrl.username = 'recommendations_admin';
-  recommendationsAdminUrl.password = recommendationsAdmin;
   const additions = {
-    RECOMMENDATIONS_DB_PASSWORD: recommendationsPassword,
-    RECOMMENDATIONS_ADMIN_PASSWORD: recommendationsAdmin,
-    RECOMMENDATIONS_DATABASE_URL: recommendationsUrl.href,
-    RECOMMENDATIONS_ADMIN_DATABASE_URL: recommendationsAdminUrl.href,
-    RECOMMENDATIONS_CLIENT_SECRET: randomBytes(32).toString('hex'),
-    RECOMMENDATIONS_URL: localServiceOrigin('recommendations'),
-    RECOMMENDATIONS_ENABLED: 'true',
-    RECOMMENDATIONS_MODEL_PATH: recommendationsModelPath(directory).replaceAll('\\', '/'),
     OFFLINE_CHECK_IN_KEY: randomBytes(32).toString('hex'),
     PUBLIC_ORIGIN: localServiceOrigin('gateway'),
     OIDC_ISSUER: `${values.KEYCLOAK_URL}/realms/eventflow`,

@@ -4,9 +4,6 @@ import { SiteHeader } from '../../site-header';
 import { getEvent } from '../../catalog-api';
 import { formatEventDateTime, formatPrice } from '../../format';
 import { SalePanel } from '../../sale-panel';
-import { Suspense } from 'react';
-import { SimilarEvents } from '../../recommendations/similar';
-import { FavoriteButton } from '../../recommendations/favorite';
 import './event-page.css';
 
 export const dynamic = 'force-dynamic';
@@ -108,18 +105,8 @@ export default async function EventPage({ params }: Props) {
           <h2 id="about-event">О мероприятии</h2>
           <p className="event-description">{event.description}</p>
           <p className="muted">Часовой пояс: {event.timeZone}</p>
-          <FavoriteButton id={event.id} />
         </section>
       </div>
-      <Suspense
-        fallback={
-          <section className="recommendations-section" aria-busy="true">
-            <h2>Подбираем мероприятия…</h2>
-          </section>
-        }
-      >
-        <SimilarEvents id={event.id} />
-      </Suspense>
       <footer className="site-footer">EventFlow</footer>
       <script
         type="application/ld+json"

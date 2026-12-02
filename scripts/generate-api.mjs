@@ -12,18 +12,11 @@ const auth = JSON.parse(readFileSync('apps/bff/auth.openapi.json', 'utf8'));
 const realtime = JSON.parse(readFileSync('apps/bff/realtime.openapi.json', 'utf8'));
 const ops = JSON.parse(readFileSync('apps/bff/ops.openapi.json', 'utf8'));
 const search = JSON.parse(readFileSync('services/search/openapi.json', 'utf8'));
-const recommendations = JSON.parse(readFileSync('services/recommendations/openapi.json', 'utf8'));
 assert.deepEqual(
   catalog.components.schemas.VenueMap,
   booking.components.schemas.VenueMap,
   'Catalog and Booking must describe the same published venue map',
 );
-// The browser authenticates with the BFF cookie; upstream bearer tokens stay server-side.
-for (const path of Object.values(recommendations.paths)) {
-  for (const operation of Object.values(path)) {
-    if (operation.security?.length) operation.security = [{ session: [] }];
-  }
-}
 const schema = {
   openapi: '3.1.0',
   info: { title: 'EventFlow public API', version: '1.0.0' },
@@ -38,7 +31,6 @@ const schema = {
     ...realtime.paths,
     ...ops.paths,
     ...search.paths,
-    ...recommendations.paths,
     ...Object.fromEntries(
       Object.entries(payments.paths).filter(([path]) => path.startsWith('/api/v1/')),
     ),
@@ -52,7 +44,6 @@ const schema = {
       ...realtime.components.schemas,
       ...ops.components.schemas,
       ...search.components.schemas,
-      ...recommendations.components.schemas,
       ...payments.components.schemas,
       ...tickets.components.schemas,
     },

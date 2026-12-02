@@ -1,7 +1,7 @@
 import { Body, Controller, Get, HttpCode, Inject, Post, Query, Req } from '@nestjs/common';
 import type { Request } from 'express';
 import { z } from 'zod';
-import { ApiError, parseInput, TokenVerifier } from '@eventflow/service-runtime';
+import { parseInput, TokenVerifier } from '@eventflow/service-runtime';
 import { MAX_SEARCH_RECONCILE_BATCH_SIZE, searchFeedQuerySchema } from '@eventflow/event-contracts';
 import { SearchFeed } from './feed.service';
 @Controller('internal/search')
@@ -11,20 +11,7 @@ export class SearchFeedController {
     @Inject(SearchFeed) private readonly feed: SearchFeed,
   ) {}
   private async authorize(request: Request) {
-    try {
-      await this.tokens.service(
-        request.header('authorization'),
-        'eventflow-search',
-        'search-index',
-      );
-    } catch (error) {
-      if (!(error instanceof ApiError) || error.getStatus() !== 403) throw error;
-      await this.tokens.service(
-        request.header('authorization'),
-        'eventflow-recommendations',
-        'recommendations-index',
-      );
-    }
+    await this.tokens.service(request.header('authorization'), 'eventflow-search', 'search-index');
   }
   @Get('changes') async changes(@Req() request: Request, @Query() query: unknown) {
     await this.authorize(request);

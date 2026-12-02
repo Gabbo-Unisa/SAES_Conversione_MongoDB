@@ -34,7 +34,7 @@
     "db:migrate": "node --env-file=.env scripts/migrate.mjs",
     "test:catalog": "node --env-file=.env --test --test-timeout=60000 services/catalog/tests/*.integration.mjs",
     "api:generate": "node scripts/generate-api.mjs",
-    "check:api": "pnpm recommendations schema:check && node scripts/generate-api.mjs --check",
+    "check:api": "node scripts/generate-api.mjs --check",
     "test:e2e": "node --env-file=.env --test --test-concurrency=1 tests/e2e/*.test.mjs",
     "browser:install": "playwright install chromium",
     "test:publication": "node --env-file=.env --test --test-timeout=120000 tests/*.integration.mjs",
@@ -47,9 +47,7 @@
     "test:operators": "node --env-file=.env --test --test-concurrency=1 --test-timeout=120000 tests/operators/*.integration.mjs",
     "test:collaboration": "node --env-file=.env --test --test-concurrency=1 --test-timeout=120000 tests/collaboration/*.integration.mjs",
     "test:search": "node --env-file=.env --test --test-concurrency=1 --test-timeout=120000 tests/search/*.integration.mjs",
-    "search:reindex": "node --env-file=.env scripts/reindex-search.mjs",
-    "test:recommendations": "pnpm recommendations integration && node --env-file=.env --test --test-timeout=60000 tests/recommendations/*.integration.mjs",
-    "recommendations": "node --env-file-if-exists=.env scripts/recommendations.mjs"
+    "search:reindex": "node --env-file=.env scripts/reindex-search.mjs"
   },
   "devDependencies": {
     "@aws-sdk/client-s3": "3.1158.0",

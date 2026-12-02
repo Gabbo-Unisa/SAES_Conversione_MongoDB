@@ -143,62 +143,6 @@
   overflow-wrap: anywhere;
 }
 
-.preference-panel {
-  padding: clamp(16px, 3vw, 28px);
-  border-radius: var(--site-radius);
-  box-shadow: var(--site-shadow);
-}
-
-.preference-panel h2 {
-  margin-top: 0;
-}
-
-.preference-panel fieldset {
-  min-width: 0;
-  margin: 0 0 16px;
-  padding: 0;
-  border: 0;
-}
-
-.preference-panel legend {
-  font-weight: 650;
-}
-
-.interest-options {
-  gap: 8px;
-  margin-bottom: 0;
-}
-
-.interest-options label {
-  min-height: 44px;
-  padding: 8px 12px;
-  border: 1px solid var(--site-line);
-  border-radius: 999px;
-  cursor: pointer;
-  transition: background-color var(--site-motion);
-}
-
-.interest-options label:has(:checked) {
-  border-color: #caa4d8;
-  background: #f1eaf8;
-}
-
-.interest-options input {
-  accent-color: var(--site-link);
-}
-
-.interest-options label:has(:disabled) {
-  cursor: default;
-}
-
-.account-page .recommendations-section .catalog-filters {
-  margin: 0 0 18px;
-  padding: clamp(12px, 3vw, 20px);
-  border: 1px solid var(--site-line);
-  border-radius: 16px;
-  background: var(--site-panel);
-}
-
 @media (max-width: 430px) {
   .order-summary-arrow {
     display: none;

@@ -7,7 +7,6 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { cleanBroker } from '../tests/helpers/broker.mjs';
 import { searchEngineFixture } from '../tests/helpers/opensearch.mjs';
 import { IndexStore } from '../services/search/dist/index-store.js';
-import { pythonPaths } from './recommendations.mjs';
 
 const probeOptions = { headers: { connection: 'close' } };
 
@@ -22,17 +21,9 @@ async function availablePort() {
   return port;
 }
 
-async function checkProcess(
-  name,
-  directory,
-  args,
-  route,
-  verify,
-  overrides = {},
-  executable = process.execPath,
-) {
+async function checkProcess(name, directory, args, route, verify, overrides = {}) {
   const port = await availablePort();
-  const child = spawn(executable, args(port), {
+  const child = spawn(process.execPath, args(port), {
     cwd: resolve(directory),
     env: {
       ...process.env,
@@ -82,19 +73,6 @@ async function checkProcess(
     }
   }
 }
-
-const python = pythonPaths(process.cwd());
-await checkProcess(
-  'recommendations',
-  'services/recommendations',
-  () => ['-m', 'eventflow_recommendations.main'],
-  '/health/live',
-  async (response) => {
-    assert.deepEqual(await response.json(), { status: 'ok', service: 'recommendations' });
-  },
-  { PYTHONPATH: python.variables.PYTHONPATH, PYTHONUTF8: '1', PYTHONDONTWRITEBYTECODE: '1' },
-  python.python,
-);
 
 const smokeNamespace = `eventflow-test-${randomUUID()}`;
 try {

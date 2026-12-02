@@ -30,6 +30,5 @@ export * from './realtime.js';
 export * from './operations.js';
 export * from './search.js';
 export * from './offline.js';
-export * from './recommendations.js';
 export * from './seat-map.js';
 export * from './cover.js';

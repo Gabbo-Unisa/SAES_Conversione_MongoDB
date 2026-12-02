@@ -9,7 +9,6 @@
     "booking": 4002,
     "payments": 4003,
     "tickets": 4004,
-    "search": 4005,
-    "recommendations": 4008
+    "search": 4005
   }
 }
