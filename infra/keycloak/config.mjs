@@ -4,20 +4,27 @@ export function realmConfiguration() {
   return {
     realm: realmName,
     enabled: true,
-    displayName: 'EventFlow',
+    displayName: 'SAES-OPS',
     registrationAllowed: true,
     registrationEmailAsUsername: true,
     loginWithEmailAllowed: true,
     duplicateEmailsAllowed: false,
-    verifyEmail: true,
-    resetPasswordAllowed: true,
+    // UC-ACC-01: dopo la registrazione la sessione parte subito, senza conferma dell'email.
+    verifyEmail: false,
+    // Il reset delle credenziali è escluso dalla prima versione.
+    resetPasswordAllowed: false,
     bruteForceProtected: true,
     accessTokenLifespan: 300,
     ssoSessionIdleTimeout: 1800,
     ssoSessionMaxLifespan: 28800,
     revokeRefreshToken: true,
     refreshTokenMaxReuse: 0,
-    passwordPolicy: 'length(12)',
+    // UC-ACC-01: la password deve avere almeno otto caratteri.
+    passwordPolicy: 'length(8)',
+    // Pagine di accesso e registrazione in italiano.
+    internationalizationEnabled: true,
+    supportedLocales: ['it'],
+    defaultLocale: 'it',
     smtpServer: {
       host: 'mailpit',
       port: '1025',

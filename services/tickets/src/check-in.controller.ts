@@ -1,6 +1,6 @@
 import { Body, Controller, Headers, HttpCode, Inject, Post } from '@nestjs/common';
 import { checkInInput } from '@eventflow/event-contracts';
-import { ApiError, parseInput, TokenVerifier } from '@eventflow/service-runtime';
+import { parseInput, TokenVerifier } from '@eventflow/service-runtime';
 import { AdmissionPolicy } from './admission-policy';
 import { CheckInTicket } from './check-in';
 
@@ -16,7 +16,6 @@ export class CheckInController {
   @HttpCode(200)
   async scan(@Headers('authorization') authorization: string | undefined, @Body() body: unknown) {
     const actor = await this.verifier.user(authorization);
-    if (!actor.emailVerified) throw new ApiError(403, 'EMAIL_UNVERIFIED', 'Подтвердите email.');
     const input = parseInput(checkInInput, body);
     const window = await this.policy.window(actor.subject, input);
     return this.checkIn.run(actor.subject, input, window);

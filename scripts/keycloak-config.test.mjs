@@ -19,6 +19,7 @@ test('web client restricts redirects and requires PKCE without password or impli
   assert.equal(machine.serviceAccountsEnabled, true);
   assert.ok(web.defaultClientScopes.includes('basic'));
   assert.ok(machine.defaultClientScopes.includes('basic'));
-  assert.equal(realmConfiguration().verifyEmail, true);
+  assert.equal(realmConfiguration().verifyEmail, false);
+  assert.equal(realmConfiguration().defaultLocale, 'it');
   assert.equal(realmConfiguration().revokeRefreshToken, true);
 });

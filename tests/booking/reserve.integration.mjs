@@ -91,11 +91,6 @@ test('identity, invalid selection, forged price and wrong event never mutate inv
     await identity.token('x', { azp: 'eventflow-policy' }),
   ])
     assert.equal((await reserve(token, sale.id, ['r1-s1'])).status, 401);
-  assert.equal(
-    (await reserve(await identity.token('x', { email_verified: false }), sale.id, ['r1-s1']))
-      .status,
-    403,
-  );
   for (const seats of [[], ['r1-s1', 'r1-s1'], ['r2-s1']])
     assert.equal((await reserve(buyer, sale.id, seats)).status, 422);
   assert.equal(

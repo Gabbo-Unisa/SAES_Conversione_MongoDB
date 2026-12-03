@@ -9,7 +9,7 @@ import {
   Post,
   Query,
 } from '@nestjs/common';
-import { ApiError, parseInput, TokenVerifier } from '@eventflow/service-runtime';
+import { parseInput, TokenVerifier } from '@eventflow/service-runtime';
 import { z } from 'zod';
 import { OrganizerRefunds } from './organizer';
 import { orderPageSchema } from '../orders/pagination';
@@ -23,7 +23,6 @@ export class OrganizerOrdersController {
 
   private async actor(authorization: string | undefined) {
     const actor = await this.verifier.user(authorization);
-    if (!actor.emailVerified) throw new ApiError(403, 'EMAIL_UNVERIFIED', 'Подтвердите email.');
     return actor.subject;
   }
   @Get() async list(
@@ -75,7 +74,6 @@ export class OrderUpdatesAccessController {
     @Param('eventId') event: string,
   ) {
     const actor = await this.verifier.user(auth);
-    if (!actor.emailVerified) throw new ApiError(403, 'EMAIL_UNVERIFIED', 'Подтвердите email.');
     return this.refunds.canSubscribe(
       actor.subject,
       parseInput(z.uuid(), org).toLowerCase(),

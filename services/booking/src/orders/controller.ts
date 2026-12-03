@@ -17,7 +17,6 @@ export class OrderController {
   ) {}
   private async buyer(authorization: string | undefined) {
     const user = await this.verifier.user(authorization);
-    if (!user.emailVerified) throw new ApiError(403, 'EMAIL_UNVERIFIED', 'Подтвердите email.');
     return user;
   }
   @Post()

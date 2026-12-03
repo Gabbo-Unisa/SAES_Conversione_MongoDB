@@ -1,5 +1,5 @@
 import { Body, Controller, Get, Headers, Inject, Param, Post, Res } from '@nestjs/common';
-import { ApiError, parseInput, TokenVerifier } from '@eventflow/service-runtime';
+import { parseInput, TokenVerifier } from '@eventflow/service-runtime';
 import type { Response } from 'express';
 import { z } from 'zod';
 import { PaymentAuthorization } from './authorization';
@@ -17,7 +17,6 @@ export class BookingPaymentsController {
     @Res({ passthrough: true }) response: Response,
   ) {
     const buyer = await this.verifier.user(auth);
-    if (!buyer.emailVerified) throw new ApiError(403, 'EMAIL_UNVERIFIED', 'Подтвердите email.');
     response.setHeader('cache-control', 'no-store');
     return this.payments.read(parseInput(z.uuid(), id), buyer.subject);
   }

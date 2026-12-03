@@ -21,8 +21,6 @@ export class UpdatesAccess {
       };
     }
     const first = await this.auth.requireSession(request);
-    if (!first.session.user.emailVerified)
-      throw new ApiError(403, 'EMAIL_UNVERIFIED', 'Подтвердите email.');
     const path =
       target.scope === 'order'
         ? `/api/v1/orders/${target.id}`
@@ -32,12 +30,8 @@ export class UpdatesAccess {
       principal: `user:${first.session.user.sub}`,
       check: async () => {
         const current = await this.auth.requireSession(request);
-        if (
-          current.id !== first.id ||
-          current.session.user.sub !== first.session.user.sub ||
-          !current.session.user.emailVerified
-        )
-          throw new ApiError(401, 'UNAUTHENTICATED', 'Войдите в аккаунт.');
+        if (current.id !== first.id || current.session.user.sub !== first.session.user.sub)
+          throw new ApiError(401, 'UNAUTHENTICATED', 'Accedi al tuo account.');
         if (target.scope === 'organizer-orders')
           await this.probe(path, current.session.accessToken);
       },

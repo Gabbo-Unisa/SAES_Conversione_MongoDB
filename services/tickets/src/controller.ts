@@ -73,7 +73,6 @@ export class TicketController {
 
   private async ownedOrder(authorization: string | undefined, id: string) {
     const user = await this.verifier.user(authorization);
-    if (!user.emailVerified) throw new ApiError(403, 'EMAIL_UNVERIFIED', 'Подтвердите email.');
     return { orderId: parseInput(z.uuid(), id), buyerSubject: user.subject };
   }
 }

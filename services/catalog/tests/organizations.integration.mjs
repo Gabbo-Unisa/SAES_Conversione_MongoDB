@@ -77,13 +77,6 @@ test('input validation and email verification fail before changing the database'
   });
   assert.equal(invalid.status, 422);
   assert.ok(invalid.body.fieldErrors);
-  const unverified = await fixture.request(
-    '/api/v1/organizations',
-    await fixture.token({ email_verified: false }),
-    'POST',
-    { name: 'Unverified' },
-  );
-  assert.equal(unverified.status, 403);
 });
 
 test('concurrent creation respects the per-account sandbox limit', async () => {

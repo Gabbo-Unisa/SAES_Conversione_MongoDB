@@ -88,8 +88,6 @@ export class InvitationService {
     });
   }
   async accept(actor: UserIdentity, token: string) {
-    if (!actor.emailVerified)
-      throw new ApiError(403, 'EMAIL_NOT_VERIFIED', 'Для принятия приглашения подтвердите email.');
     const original = await this.db.invitation.findUnique({ where: { tokenHash: digest(token) } });
     if (!original) throw new ApiError(404, 'INVITATION_INVALID', 'Приглашение не найдено.');
     return this.db.$transaction(async (tx) => {

@@ -45,7 +45,7 @@ test('the maximum order amount covers every seat at the maximum seat price', () 
   expect(
     paymentOrderSchema.safeParse({ ...order, amountMinor: MAX_ORDER_TOTAL_MINOR + 1 }).success,
   ).toBe(false);
-  const items = Array.from({ length: 6 }, (_, index) => ({
+  const items = Array.from({ length: MAX_SEATS_PER_ORDER }, (_, index) => ({
     ...item,
     seatId: `r1-s${index + 1}`,
     row: 1,

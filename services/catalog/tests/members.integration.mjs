@@ -57,19 +57,6 @@ test('invitation is verified-email-bound and single-use under concurrency', asyn
     token: invitation.token,
   });
   assert.equal(wrongEmail.status, 403);
-  const unverified = await fixture.token({
-    sub: 'manager',
-    email: 'manager@eventflow.test',
-    email_verified: false,
-  });
-  assert.equal(
-    (
-      await fixture.request('/api/v1/invitations/accept', unverified, 'POST', {
-        token: invitation.token,
-      })
-    ).status,
-    403,
-  );
   const manager = await fixture.token({ sub: 'manager', email: 'manager@eventflow.test' });
   const results = await Promise.all(
     [1, 2].map(() =>

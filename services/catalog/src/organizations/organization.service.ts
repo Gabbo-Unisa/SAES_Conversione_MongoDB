@@ -9,12 +9,6 @@ export class OrganizationService {
   constructor(private readonly db: Database) {}
 
   async create(actor: UserIdentity, name: string) {
-    if (!actor.emailVerified)
-      throw new ApiError(
-        403,
-        'EMAIL_NOT_VERIFIED',
-        'Подтвердите email перед созданием организации.',
-      );
     return this.db.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${actor.subject}, 0))`;
       if (

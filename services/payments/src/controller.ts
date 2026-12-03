@@ -21,7 +21,6 @@ export class PaymentController {
   ) {}
   private async buyer(auth: string | undefined) {
     const buyer = await this.verifier.user(auth);
-    if (!buyer.emailVerified) throw new ApiError(403, 'EMAIL_UNVERIFIED', 'Подтвердите email.');
     return buyer.subject;
   }
   @Post(':id/payment-attempt')

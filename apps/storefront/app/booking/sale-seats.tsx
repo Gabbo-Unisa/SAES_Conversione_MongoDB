@@ -1,5 +1,6 @@
 'use client';
 import type { Schemas } from '@eventflow/api-client';
+import { MAX_SEATS_PER_ORDER } from '@eventflow/event-contracts';
 import { VenueMapView } from '@eventflow/seat-map';
 import { formatPrice } from '../format';
 
@@ -15,7 +16,7 @@ export function SaleSeats({
   onSelect: (id: string) => void;
 }) {
   const unavailable =
-    selectedIds.length >= 6
+    selectedIds.length >= MAX_SEATS_PER_ORDER
       ? sale.seats.filter((s) => !selectedIds.includes(s.seatId)).map((s) => s.seatId)
       : [];
   if (sale.seatMap)

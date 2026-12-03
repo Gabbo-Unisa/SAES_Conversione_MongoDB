@@ -7,6 +7,7 @@ import {
   unwrap,
   type Schemas,
 } from '@eventflow/api-client';
+import { MAX_SEATS_PER_ORDER } from '@eventflow/event-contracts';
 import { Alert, Button } from '@eventflow/ui';
 import { SignIn, useBuyer } from './client';
 import { formatPrice } from '../format';
@@ -25,7 +26,7 @@ function restore(key: string): Pending | null {
       /^[a-f0-9-]{36}$/.test(data.key) &&
       Array.isArray(data.seatIds) &&
       data.seatIds.length >= 1 &&
-      data.seatIds.length <= 6 &&
+      data.seatIds.length <= MAX_SEATS_PER_ORDER &&
       data.seatIds.every((id: unknown) => typeof id === 'string')
     )
       return { key: data.key, seatIds: data.seatIds };
@@ -51,8 +52,6 @@ export function SeatPicker({ sale, live }: { sale: Schemas['PublicSale']; live: 
         {sale.seatMap && <SaleSeats sale={sale} selectedIds={[]} disabled onSelect={() => {}} />}
       </>
     );
-  if (!session.data.user.emailVerified)
-    return <Alert>Подтвердите email, чтобы бронировать места.</Alert>;
   return (
     <Selection
       key={session.data.user.sub}
@@ -135,7 +134,7 @@ function Selection({
     if (disabled || !sale.seats.some((seat) => seat.seatId === id && seat.state === 'AVAILABLE'))
       return;
     if (chosenIds.includes(id)) setSelected(chosenIds.filter((value) => value !== id));
-    else if (chosenIds.length < 6) setSelected([...chosenIds, id]);
+    else if (chosenIds.length < MAX_SEATS_PER_ORDER) setSelected([...chosenIds, id]);
   }
   return (
     <section className="seat-selection" aria-label="Выбор мест">
@@ -150,7 +149,9 @@ function Selection({
           <Button onClick={() => void orders.refetch()}>Повторить</Button>
         </Alert>
       )}
-      <p className="muted">Выберите от 1 до 6 мест. Бронь действует до 10 минут.</p>
+      <p className="muted">
+        Scegli da 1 a {MAX_SEATS_PER_ORDER} posti. La prenotazione dura al massimo 10 minuti.
+      </p>
       <SaleSeats sale={sale} selectedIds={chosenIds} disabled={disabled} onSelect={select} />
       {pending && (
         <Alert>

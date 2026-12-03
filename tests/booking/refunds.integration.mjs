@@ -129,14 +129,10 @@ test('concurrent organizer retries persist one fence command and recheck access 
   }
 });
 
-test('refunds reject unverified users, staff, foreign events, missing keys and forged amounts', async () => {
+test('refunds reject staff, foreign events, missing keys and forged amounts', async () => {
   const { order, path } = await confirmed();
   const owner = await identity.token('owner');
-  for (const token of [
-    buyer,
-    await identity.token('staff'),
-    await identity.token('owner', { email_verified: false }),
-  ])
+  for (const token of [buyer, await identity.token('staff')])
     assert.equal(
       (
         await request(
