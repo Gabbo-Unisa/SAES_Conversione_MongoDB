@@ -25,7 +25,10 @@ export function parseVenueSeatId(seatId: string) {
 
 export const venueSeatIdSchema = z
   .string()
-  .refine((seatId) => parseVenueSeatId(seatId) !== undefined, 'Неверный идентификатор места.');
+  .refine(
+    (seatId) => parseVenueSeatId(seatId) !== undefined,
+    'Identificativo del posto non valido.',
+  );
 
 const coordinate = z.number().finite().min(MIN_VENUE_MAP_COORDINATE).max(MAX_VENUE_MAP_COORDINATE);
 const mapDimension = z.number().finite().min(MIN_VENUE_MAP_DIMENSION).max(MAX_VENUE_MAP_DIMENSION);
@@ -69,7 +72,7 @@ export const venueMapSchema = z
       ctx.addIssue({ code: 'custom', path, message });
     const ids = new Set<string>();
     map.seats.forEach((seat, i) => {
-      if (ids.has(seat.seatId)) issue(['seats', i, 'seatId'], 'Место указано повторно.');
+      if (ids.has(seat.seatId)) issue(['seats', i, 'seatId'], 'Posto indicato due volte.');
       ids.add(seat.seatId);
       if (
         seat.x < seatRadius ||
@@ -77,21 +80,21 @@ export const venueMapSchema = z
         seat.x > map.width - seatRadius ||
         seat.y > map.height - seatRadius
       )
-        issue(['seats', i], 'Место выходит за границы зала.');
+        issue(['seats', i], 'Il posto è fuori dalla sala.');
       for (let j = 0; j < i; j++) {
         const other = map.seats[j]!;
         if (Math.hypot(seat.x - other.x, seat.y - other.y) < seatRadius * 2 - 0.01) {
-          issue(['seats', i], 'Места пересекаются.');
+          issue(['seats', i], 'I posti si sovrappongono.');
           break;
         }
       }
     });
     const features = new Set<string>();
     map.features.forEach((feature, i) => {
-      if (features.has(feature.id)) issue(['features', i, 'id'], 'Объект указан повторно.');
+      if (features.has(feature.id)) issue(['features', i, 'id'], 'Oggetto indicato due volte.');
       features.add(feature.id);
       if (feature.x + feature.width > map.width || feature.y + feature.height > map.height)
-        issue(['features', i], 'Объект выходит за границы зала.');
+        issue(['features', i], 'L’oggetto è fuori dalla sala.');
       if (
         feature.kind !== 'sector' &&
         map.seats.some(
@@ -102,7 +105,7 @@ export const venueMapSchema = z
             seat.y - seatRadius < feature.y + feature.height,
         )
       )
-        issue(['features', i], 'Сцена или проход пересекает место.');
+        issue(['features', i], 'Il palco o un corridoio si sovrappone a un posto.');
     });
   });
 export type VenueMap = z.infer<typeof venueMapSchema>;

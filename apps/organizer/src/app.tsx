@@ -48,18 +48,18 @@ export function App() {
   return (
     <main>
       <header className="topbar">
-        <Brand caption={isOperatorPage ? 'Кабинет оператора' : 'Кабинет организатора'} />
-        <nav aria-label="Аккаунт">
+        <Brand caption={isOperatorPage ? 'Area operatore' : 'Area organizzatori'} />
+        <nav aria-label="Account">
           {user && (
             <>
               <span className="account-email">{user.email}</span>
-              {operator.data && <a href="/organizer/ops">Кабинет оператора</a>}
+              {operator.data && <a href="/organizer/ops">Area operatore</a>}
               <Button
                 variant="secondary"
                 disabled={logout.isPending}
                 onClick={() => logout.mutate()}
               >
-                Выйти
+                Esci
               </Button>
             </>
           )}
@@ -71,17 +71,17 @@ export function App() {
         <Loading />
       ) : !user ? (
         <section className="welcome">
-          {isOperatorPage ? <h1>Кабинет оператора</h1> : <h1>Кабинет организатора</h1>}
+          {isOperatorPage ? <h1>Area operatore</h1> : <h1>Area organizzatori</h1>}
           <p>
             {isOperatorPage
-              ? 'Войдите с учётной записью поддержки.'
-              : 'Организации, участники и мероприятия — в одном кабинете.'}
+              ? 'Accedi con l’account di assistenza.'
+              : 'Organizzazioni, membri ed eventi in un’unica area.'}
           </p>
           <a
             className="ef-button login-link"
             href={`/api/v1/auth/login?returnTo=${encodeURIComponent(location.pathname + location.search)}`}
           >
-            Войти
+            Accedi
           </a>
         </section>
       ) : isOperatorPage ? (
@@ -90,7 +90,7 @@ export function App() {
         ) : operator.isError ? (
           <>
             <ErrorMessage error={operator.error} />
-            <Button onClick={() => void operator.refetch()}>Повторить проверку доступа</Button>
+            <Button onClick={() => void operator.refetch()}>Ripeti la verifica dell’accesso</Button>
           </>
         ) : operator.data ? (
           <Suspense fallback={<Loading />}>
@@ -98,30 +98,30 @@ export function App() {
           </Suspense>
         ) : (
           <section className="panel">
-            <h1>Кабинет оператора</h1>
-            <p role="alert">Нет доступа к кабинету оператора.</p>
-            <a href="/organizer/">К организациям</a>
+            <h1>Area operatore</h1>
+            <p role="alert">Non hai accesso all’area operatore.</p>
+            <a href="/organizer/">Alle organizzazioni</a>
           </section>
         )
       ) : (
         <>
           {invite && (
             <section className="panel invitation">
-              <h2>Вас пригласили в команду</h2>
+              <h2>Hai ricevuto un invito a unirti a un’organizzazione</h2>
               <p>
-                Примите приглашение под аккаунтом с email, на который оно выдано. Вы вошли как{' '}
-                {user.email}.
+                Accetta l’invito con l’account dell’email a cui è stato inviato. Hai fatto l’accesso
+                come {user.email}.
               </p>
               <ErrorMessage error={accept.error} />
               <Button disabled={accept.isPending} onClick={() => accept.mutate()}>
-                Принять приглашение
+                Accetta l’invito
               </Button>
             </section>
           )}
           <Organizations selected={selected} onSelect={select} />
         </>
       )}
-      <footer>EventFlow</footer>
+      <footer>SAES-OPS</footer>
     </main>
   );
 }

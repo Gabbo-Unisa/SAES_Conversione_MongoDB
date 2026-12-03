@@ -9,35 +9,35 @@ import { paymentPolling } from './payment-polling';
 
 const StripePayment = dynamic(() => import('./stripe-payment'), {
   ssr: false,
-  loading: () => <p role="status">Загружаем защищённую форму…</p>,
+  loading: () => <p role="status">Carico il modulo sicuro…</p>,
 });
 
 type Payment = Schemas['PaymentStatus'];
 export type BuyerApi = ReturnType<typeof createApiClient>;
 
 function message(payment: Payment) {
-  if (payment.refundState === 'SUCCEEDED') return 'Возврат выполнен. Заказ не подтверждён.';
+  if (payment.refundState === 'SUCCEEDED') return 'Rimborso eseguito. L’ordine non è confermato.';
   if (
     payment.refundState === 'REQUIRES_REVIEW' ||
     payment.bookingState === 'REQUIRES_REVIEW' ||
     payment.state === 'REQUIRES_REVIEW'
   )
-    return 'Платёж требует проверки. Сохраните номер заказа и обратитесь в поддержку. Повторно не оплачивайте.';
+    return 'Il pagamento richiede una verifica. Conserva il numero d’ordine e contatta l’assistenza. Non pagare di nuovo.';
   if (payment.refundState === 'UNKNOWN')
-    return 'Уточняем результат возврата. Подтверждения пока нет; повторно оплачивать не нужно.';
+    return 'Verifico l’esito del rimborso. Non c’è ancora una conferma; non serve pagare di nuovo.';
   if (payment.bookingState === 'REFUND_PENDING')
-    return 'Оплата поступила после закрытия брони. Возвращаем полную сумму; места больше не удерживаются.';
-  if (payment.bookingState === 'CONFIRMED') return 'Оплата принята, заказ подтверждён.';
+    return 'Il pagamento è arrivato dopo la chiusura della prenotazione. L’importo viene restituito; i posti non sono più riservati.';
+  if (payment.bookingState === 'CONFIRMED') return 'Pagamento accettato, ordine confermato.';
   if (payment.state === 'SUCCEEDED')
-    return 'Оплата получена. Проверяем бронь; подтверждение заказа ещё не получено.';
-  if (payment.state === 'CANCELLED') return 'Платёж отменён.';
+    return 'Pagamento ricevuto. Verifico la prenotazione; la conferma dell’ordine non è ancora arrivata.';
+  if (payment.state === 'CANCELLED') return 'Pagamento annullato.';
   if (payment.state === 'NEEDS_RECONCILIATION')
-    return 'Уточняем результат платежа. Повторно не оплачивайте.';
+    return 'Verifico l’esito del pagamento. Non pagare di nuovo.';
   if (payment.state === 'PROCESSING')
-    return 'Платёж обрабатывается. Можно закрыть страницу — результат появится в этом заказе.';
+    return 'Pagamento in elaborazione. Puoi chiudere la pagina: l’esito comparirà in questo ordine.';
   return payment.canPay
-    ? 'Проверьте данные и подтвердите оплату.'
-    : 'Подготавливаем оплату и проверяем бронь…';
+    ? 'Controlla i dati e conferma il pagamento.'
+    : 'Preparo il pagamento e verifico la prenotazione…';
 }
 
 export function PaymentPanel({
@@ -91,32 +91,32 @@ export function PaymentPanel({
     void payment.refetch();
     void cache.invalidateQueries({ queryKey: ['order', id, buyer] });
   };
-  if (payment.isPending) return <p role="status">Проверяем оплату…</p>;
+  if (payment.isPending) return <p role="status">Verifico il pagamento…</p>;
   if (!data && orderState !== 'HELD' && !payment.isError) return null;
   return (
-    <section className="payment-panel" aria-label="Оплата заказа">
-      <h2>Оплата</h2>
+    <section className="payment-panel" aria-label="Pagamento dell’ordine">
+      <h2>Pagamento</h2>
       {payment.isError ? (
-        <Alert>Не удалось проверить платёж. Не оплачивайте повторно; обновите статус.</Alert>
+        <Alert>Impossibile verificare il pagamento. Non pagare di nuovo; aggiorna lo stato.</Alert>
       ) : data ? (
         <p role="status">{message(data)}</p>
       ) : (
-        <p>Сумма и места зафиксированы в заказе. Откройте форму, чтобы завершить покупку.</p>
+        <p>Importo e posti sono fissati nell’ordine. Apri il modulo per completare l’acquisto.</p>
       )}
       {!data && !payment.isError && orderState === 'HELD' && (
         <>
           <Button disabled={start.isPending} onClick={() => start.mutate()}>
             {start.isPending
-              ? 'Подготавливаем…'
+              ? 'Preparazione…'
               : start.isError
-                ? 'Повторить запрос оплаты'
-                : 'Перейти к оплате'}
+                ? 'Ripeti la richiesta di pagamento'
+                : 'Vai al pagamento'}
           </Button>
           {start.error && (
             <Alert>
               {start.error instanceof ApiRequestError
                 ? start.error.message
-                : 'Ответ не получен. Обновите статус или повторите тот же запрос оплаты.'}
+                : 'Nessuna risposta. Aggiorna lo stato o ripeti la stessa richiesta di pagamento.'}
             </Alert>
           )}
         </>
@@ -141,13 +141,13 @@ export function PaymentPanel({
         ))}
       {(data || payment.isError) && (
         <Button variant="secondary" disabled={payment.isFetching} onClick={refresh}>
-          {payment.isFetching ? 'Проверяем…' : 'Обновить статус оплаты'}
+          {payment.isFetching ? 'Verifica…' : 'Aggiorna lo stato del pagamento'}
         </Button>
       )}
       {orderState === 'HELD' && (
         <p className="payment-note">
-          Оплата должна быть подтверждена до окончания брони. Если подтверждение придёт позже,
-          вернём полную сумму.
+          Il pagamento va confermato prima della scadenza della prenotazione. Se la conferma arriva
+          dopo, l’importo viene restituito.
         </p>
       )}
     </section>

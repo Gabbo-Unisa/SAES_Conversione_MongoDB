@@ -25,7 +25,7 @@ export const reserveInput = z.strictObject({
     .array(z.string().regex(/^r\d{1,2}-s\d{1,2}$/))
     .min(1)
     .max(MAX_SEATS_PER_ORDER)
-    .refine((ids) => new Set(ids).size === ids.length, 'Выберите разные места.'),
+    .refine((ids) => new Set(ids).size === ids.length, 'Scegli posti diversi.'),
 });
 type Input = z.infer<typeof reserveInput>;
 type Result = { status: number; body: Prisma.InputJsonObject };
@@ -60,7 +60,11 @@ export class Reserve {
       });
       if (previous) {
         if (previous.payloadHash !== hash)
-          return failure(409, 'IDEMPOTENCY_CONFLICT', 'Ключ уже использован для другого запроса.');
+          return failure(
+            409,
+            'IDEMPOTENCY_CONFLICT',
+            'La chiave è già stata usata per un’altra richiesta.',
+          );
         return {
           status: previous.status,
           body: z.record(z.string(), z.json()).parse(previous.response),
@@ -90,7 +94,7 @@ export class Reserve {
     const [sale] = await tx.$queryRaw<
       Sale[]
     >`SELECT * FROM "Sale" WHERE id = ${data.saleId}::uuid FOR SHARE`;
-    if (!sale) return failure(404, 'NOT_FOUND', 'Продажа не найдена.');
+    if (!sale) return failure(404, 'NOT_FOUND', 'Vendita non trovata.');
     const slot = await lockSlot(tx, buyer, sale.id);
     const old = slot.currentOrderId ? await lockOrder(tx, slot.currentOrderId) : undefined;
     const oldItems = old ? await tx.orderItem.findMany({ where: { orderId: old.id } }) : [];
@@ -101,12 +105,12 @@ export class Reserve {
     const now = await decisionTime(tx);
     if (old?.state === 'HELD' && old.expiresAt <= now) await release(tx, old, 'EXPIRED');
     else if (old?.state === 'HELD')
-      return failure(409, 'ACTIVE_ORDER', 'У вас уже есть бронь на это мероприятие.');
+      return failure(409, 'ACTIVE_ORDER', 'Hai già una prenotazione attiva per questo evento.');
     if (salesState(sale, now) !== 'OPEN')
-      return failure(409, 'SALES_NOT_OPEN', 'Новые брони сейчас недоступны.');
+      return failure(409, 'SALES_NOT_OPEN', 'Al momento non si possono fare nuove prenotazioni.');
     const selected = seats.filter((seat) => data.seatIds.includes(seat.seatId));
     if (selected.length !== data.seatIds.length)
-      return failure(422, 'INVALID_SEATS', 'Места не принадлежат этому мероприятию.');
+      return failure(422, 'INVALID_SEATS', 'I posti non appartengono a questo evento.');
     if (
       selected.some(
         (seat) =>
@@ -114,7 +118,7 @@ export class Reserve {
           (seat.state === 'HELD' && seat.expiresAt && seat.expiresAt > now),
       )
     )
-      return failure(409, 'SEATS_UNAVAILABLE', 'Одно из мест уже занято. Обновите выбор.');
+      return failure(409, 'SEATS_UNAVAILABLE', 'Uno dei posti è già occupato. Aggiorna la scelta.');
     const expiresAt = new Date(Math.min(+now + ORDER_HOLD_DURATION_MS, +sale.salesEndsAt));
     const id = randomUUID();
     const order = await tx.order.create({

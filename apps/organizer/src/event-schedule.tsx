@@ -2,12 +2,12 @@ import { Field, Select } from '@eventflow/ui';
 import { localTimeChoices } from './event-time';
 
 export const dateLabels = {
-  startsAt: 'Начало мероприятия',
-  endsAt: 'Окончание мероприятия',
-  salesStartsAt: 'Начало продаж',
-  salesEndsAt: 'Окончание продаж',
-  admissionStartsAt: 'Открытие входа',
-  admissionEndsAt: 'Закрытие входа',
+  startsAt: 'Inizio dell’evento',
+  endsAt: 'Fine dell’evento',
+  salesStartsAt: 'Inizio della vendita',
+  salesEndsAt: 'Fine della vendita',
+  admissionStartsAt: 'Apertura dei varchi',
+  admissionEndsAt: 'Chiusura dei varchi',
 } as const;
 export type DateField = keyof typeof dateLabels;
 export type LocalDate = { value: string; offset: string };
@@ -53,9 +53,9 @@ function LocalDateField({
   if (date.value)
     try {
       choices = localTimeChoices(date.value, zone);
-      if (choices.length === 0) error = 'Этого времени нет из-за перевода часов.';
+      if (choices.length === 0) error = 'Quest’ora non esiste per il cambio dell’ora legale.';
     } catch {
-      error = 'Проверьте дату и часовой пояс.';
+      error = 'Controlla la data e il fuso orario.';
     }
   return (
     <div>
@@ -69,12 +69,12 @@ function LocalDateField({
       />
       {choices.length > 1 && (
         <Select
-          label={`${label}: смещение UTC`}
+          label={`${label}: scarto da UTC`}
           required
           value={date.offset}
           onChange={(event) => onChange({ ...date, offset: event.target.value })}
         >
-          <option value="">Время встречается дважды — выберите</option>
+          <option value="">Quest’ora compare due volte: scegli</option>
           {choices.map((choice) => (
             <option key={choice.offset} value={choice.offset}>
               UTC{choice.offset}

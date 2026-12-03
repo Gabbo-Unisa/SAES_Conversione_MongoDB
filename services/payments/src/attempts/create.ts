@@ -20,21 +20,25 @@ export class CreateAttempt {
     });
     if (previous) {
       if (previous.orderId !== orderId)
-        throw new ApiError(409, 'IDEMPOTENCY_CONFLICT', 'Ключ использован для другого заказа.');
+        throw new ApiError(
+          409,
+          'IDEMPOTENCY_CONFLICT',
+          'La chiave è già stata usata per un altro ordine.',
+        );
       return { attemptId: previous.attemptId, orderId };
     }
     const existing = await this.db.paymentAttempt.findUnique({ where: { orderId } });
     if (existing && existing.buyerSubject !== buyer)
-      throw new ApiError(404, 'NOT_FOUND', 'Заказ не найден.');
+      throw new ApiError(404, 'NOT_FOUND', 'Ordine non trovato.');
     const order = existing ? null : await this.booking.buyerOrder(orderId, token);
     if (order && this.provider.name === 'stripe' && order.amountMinor < 50)
       throw new ApiError(
         422,
         'PAYMENT_AMOUNT_UNSUPPORTED',
-        'Минимальная сумма тестовой оплаты — 0,50 €.',
+        'L’importo minimo di un pagamento di prova è 0,50 €.',
       );
     if (order && (order.buyerSubject !== buyer || order.state !== 'HELD'))
-      throw new ApiError(409, 'HOLD_EXPIRED', 'Бронь больше не доступна для оплаты.');
+      throw new ApiError(409, 'HOLD_EXPIRED', 'La prenotazione non si può più pagare.');
     return this.db.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`${buyer}:${key}`}, 0))`;
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${orderId}, 1))`;
@@ -43,7 +47,11 @@ export class CreateAttempt {
       });
       if (replay) {
         if (replay.orderId !== orderId)
-          throw new ApiError(409, 'IDEMPOTENCY_CONFLICT', 'Ключ использован для другого заказа.');
+          throw new ApiError(
+            409,
+            'IDEMPOTENCY_CONFLICT',
+            'La chiave è già stata usata per un altro ordine.',
+          );
         return { attemptId: replay.attemptId, orderId };
       }
       let attempt = await tx.paymentAttempt.findUnique({ where: { orderId } });

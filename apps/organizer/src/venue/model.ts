@@ -56,7 +56,7 @@ export function editorSeats(layout: Layout, categories: Category[]): MapSeat[] {
       row: row!,
       number: number!,
       categoryId,
-      categoryName: category?.name ?? 'Без категории',
+      categoryName: category?.name ?? 'Senza categoria',
       priceMinor: Number.isFinite(price) ? Math.round(price * 100) : 0,
       state: change?.disabled ? 'DISABLED' : 'AVAILABLE',
     };

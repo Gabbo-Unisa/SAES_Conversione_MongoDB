@@ -75,13 +75,13 @@ export function VenueMapView(props: VenueMapViewProps) {
   const listVisible = fallback || showList;
   return (
     <section
-      aria-label={props.edit ? 'Редактор плана зала' : 'Выбор мест в зале'}
+      aria-label={props.edit ? 'Editor della piantina della sala' : 'Scelta dei posti nella sala'}
       style={{ minWidth: 0, width: '100%' }}
     >
       <div className="venue-map-controls" style={toolbarStyle}>
         <button
           type="button"
-          aria-label="Увеличить план"
+          aria-label="Ingrandisci la piantina"
           disabled={fallback || !ready || showList}
           onClick={() => renderer.current?.zoom(1.25)}
         >
@@ -89,7 +89,7 @@ export function VenueMapView(props: VenueMapViewProps) {
         </button>
         <button
           type="button"
-          aria-label="Уменьшить план"
+          aria-label="Riduci la piantina"
           disabled={fallback || !ready || showList}
           onClick={() => renderer.current?.zoom(0.8)}
         >
@@ -100,7 +100,7 @@ export function VenueMapView(props: VenueMapViewProps) {
           disabled={fallback || !ready || showList}
           onClick={() => renderer.current?.fit()}
         >
-          Показать весь зал
+          Mostra tutta la sala
         </button>
         <button
           type="button"
@@ -108,15 +108,17 @@ export function VenueMapView(props: VenueMapViewProps) {
           disabled={fallback}
           onClick={() => setShowList((value) => !value)}
         >
-          {listVisible ? 'План зала' : 'Список мест'}
+          {listVisible ? 'Piantina della sala' : 'Elenco dei posti'}
         </button>
       </div>
-      {fallback && <p role="status">Графический план недоступен. Выберите места в списке.</p>}
-      {!fallback && !ready && <p role="status">Загрузка плана…</p>}
+      {fallback && (
+        <p role="status">Piantina grafica non disponibile. Scegli i posti dall’elenco.</p>
+      )}
+      {!fallback && !ready && <p role="status">Caricamento della piantina…</p>}
       <div
         ref={host}
         className="venue-map-canvas"
-        aria-label="План зала. Для выбора с клавиатуры откройте список мест."
+        aria-label="Piantina della sala. Per scegliere da tastiera apri l’elenco dei posti."
         style={{
           height: 'var(--venue-map-height, clamp(280px, 55vh, 580px))',
           width: '100%',
@@ -131,11 +133,11 @@ export function VenueMapView(props: VenueMapViewProps) {
       {!listVisible && (
         <p style={{ minHeight: '1.5em', fontSize: 14, margin: '6px 0' }}>
           {tooltip ||
-            'Нажмите на место для выбора. Колесо или два пальца — масштаб; перетаскивание — перемещение.'}
+            'Clicca su un posto per sceglierlo. Rotellina o due dita: zoom; trascina per spostarti.'}
         </p>
       )}
       {listVisible && (
-        <div aria-label="Доступные места" style={{ marginTop: 12 }}>
+        <div aria-label="Posti disponibili" style={{ marginTop: 12 }}>
           <div
             style={{
               display: 'grid',
@@ -168,29 +170,29 @@ export function VenueMapView(props: VenueMapViewProps) {
               </button>
             ))}
           </div>
-          <nav aria-label="Страницы мест" style={{ ...toolbarStyle, marginTop: 12 }}>
+          <nav aria-label="Pagine dei posti" style={{ ...toolbarStyle, marginTop: 12 }}>
             <button
               type="button"
               disabled={currentPage === 0}
               onClick={() => setPage(currentPage - 1)}
             >
-              Предыдущие места
+              Posti precedenti
             </button>
             <span>
-              Страница {currentPage + 1} из {pageCount}
+              Pagina {currentPage + 1} di {pageCount}
             </span>
             <button
               type="button"
               disabled={currentPage + 1 >= pageCount}
               onClick={() => setPage(currentPage + 1)}
             >
-              Следующие места
+              Posti successivi
             </button>
           </nav>
         </div>
       )}
       <ul
-        aria-label="Легенда плана"
+        aria-label="Legenda della piantina"
         style={{
           display: 'flex',
           gap: 16,
@@ -216,9 +218,9 @@ export function VenueMapView(props: VenueMapViewProps) {
             {category.name}
           </li>
         ))}
-        <li>◌ Выбрано (обводка)</li>
-        <li>● Забронировано (жёлтое)</li>
-        <li>× Продано / недоступно</li>
+        <li>◌ Selezionato (bordo)</li>
+        <li>● Riservato (giallo)</li>
+        <li>× Venduto / non disponibile</li>
       </ul>
     </section>
   );

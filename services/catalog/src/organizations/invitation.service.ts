@@ -42,9 +42,9 @@ export class InvitationService {
       await lockOrganization(tx, organizationId);
       await requireMembership(tx, actor, organizationId, ['OWNER']);
       if ((await tx.membership.count({ where: { organizationId } })) >= 200)
-        throw new ApiError(409, 'MEMBER_LIMIT', 'Достигнут лимит участников демо.');
+        throw new ApiError(409, 'MEMBER_LIMIT', 'Raggiunto il limite di membri della demo.');
       if (await tx.membership.findFirst({ where: { organizationId, email } }))
-        throw new ApiError(409, 'ALREADY_MEMBER', 'Пользователь уже состоит в организации.');
+        throw new ApiError(409, 'ALREADY_MEMBER', 'L’utente fa già parte dell’organizzazione.');
       const [clock] = await tx.$queryRaw<{ now: Date }[]>`SELECT clock_timestamp() AS now`;
       const now = clock?.now;
       if (!now) throw new Error('Database clock unavailable');
@@ -59,7 +59,7 @@ export class InvitationService {
           },
         })
       )
-        throw new ApiError(409, 'INVITATION_EXISTS', 'Активное приглашение уже существует.');
+        throw new ApiError(409, 'INVITATION_EXISTS', 'Esiste già un invito attivo.');
       const token = randomBytes(32).toString('base64url');
       const id = randomUUID();
       const invitation = await tx.invitation.create({
@@ -89,7 +89,7 @@ export class InvitationService {
   }
   async accept(actor: UserIdentity, token: string) {
     const original = await this.db.invitation.findUnique({ where: { tokenHash: digest(token) } });
-    if (!original) throw new ApiError(404, 'INVITATION_INVALID', 'Приглашение не найдено.');
+    if (!original) throw new ApiError(404, 'INVITATION_INVALID', 'Invito non trovato.');
     return this.db.$transaction(async (tx) => {
       await lockOrganization(tx, original.organizationId);
       const invitation = await tx.invitation.findUniqueOrThrow({ where: { id: original.id } });
@@ -100,13 +100,13 @@ export class InvitationService {
         throw new ApiError(
           409,
           'INVITATION_EXPIRED',
-          'Приглашение уже использовано, отозвано или истекло.',
+          'L’invito è già stato usato, revocato o è scaduto.',
         );
       if (invitation.email !== actor.email)
         throw new ApiError(
           403,
           'INVITATION_EMAIL_MISMATCH',
-          'Войдите с email, на который выдано приглашение.',
+          'Accedi con l’email a cui è stato inviato l’invito.',
         );
       const organizationId = invitation.organizationId;
       if (
@@ -114,9 +114,9 @@ export class InvitationService {
           where: { organizationId_userSubject: { organizationId, userSubject: actor.subject } },
         })
       )
-        throw new ApiError(409, 'ALREADY_MEMBER', 'Вы уже состоите в организации.');
+        throw new ApiError(409, 'ALREADY_MEMBER', 'Fai già parte dell’organizzazione.');
       if ((await tx.membership.count({ where: { organizationId } })) >= 200)
-        throw new ApiError(409, 'MEMBER_LIMIT', 'Достигнут лимит участников демо.');
+        throw new ApiError(409, 'MEMBER_LIMIT', 'Raggiunto il limite di membri della demo.');
       await tx.membership.create({
         data: {
           organizationId,
@@ -146,12 +146,12 @@ export class InvitationService {
       await lockOrganization(tx, organizationId);
       await requireMembership(tx, actor, organizationId, ['OWNER']);
       const invitation = await tx.invitation.findFirst({ where: { id, organizationId } });
-      if (!invitation) throw new ApiError(404, 'NOT_FOUND', 'Приглашение не найдено.');
+      if (!invitation) throw new ApiError(404, 'NOT_FOUND', 'Invito non trovato.');
       if (invitation.acceptedAt)
         throw new ApiError(
           409,
           'INVITATION_ACCEPTED',
-          'Участник уже принял приглашение. Управляйте его ролью.',
+          'Il membro ha già accettato l’invito. Gestisci il suo ruolo.',
         );
       await tx.invitation.update({
         where: { id },

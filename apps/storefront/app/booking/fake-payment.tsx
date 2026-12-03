@@ -35,9 +35,9 @@ export function FakePayment({
     confirm.isPending || (confirm.isSuccess && confirm.data !== 'decline') || confirm.isError;
   return (
     <div className="payment-form">
-      <p className="payment-badge">Демо-режим · без списания денег</p>
+      <p className="payment-badge">Modalità demo · nessun addebito reale</p>
       <label>
-        Результат демо-платежа
+        Esito del pagamento simulato
         <select
           value={outcome}
           disabled={awaiting}
@@ -46,19 +46,19 @@ export function FakePayment({
             confirm.reset();
           }}
         >
-          <option value="success">Успешная оплата</option>
-          <option value="decline">Отклонение платежа</option>
-          <option value="processing">Длительная обработка</option>
+          <option value="success">Pagamento riuscito</option>
+          <option value="decline">Pagamento rifiutato</option>
+          <option value="processing">Elaborazione lunga</option>
         </select>
       </label>
       <Button disabled={awaiting} onClick={() => confirm.mutate(outcome)}>
-        {awaiting ? 'Ожидаем результат…' : `Оплатить ${formatPrice(amountMinor)} в демо`}
+        {awaiting ? 'In attesa dell’esito…' : `Paga ${formatPrice(amountMinor)} (simulato)`}
       </Button>
       {confirm.isSuccess && confirm.data === 'decline' && (
-        <Alert>Демо-платёж отклонён. Деньги не списаны; можно повторить оплату.</Alert>
+        <Alert>Pagamento simulato rifiutato. Nessun addebito: puoi riprovare.</Alert>
       )}
       {confirm.isError && (
-        <Alert>Результат неизвестен. Обновите страницу, чтобы уточнить статус оплаты.</Alert>
+        <Alert>Esito sconosciuto. Ricarica la pagina per vedere lo stato del pagamento.</Alert>
       )}
     </div>
   );

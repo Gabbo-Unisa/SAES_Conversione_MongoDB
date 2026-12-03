@@ -21,8 +21,8 @@ export class DraftService {
   ) {
     const configuration = parseInput(configurationSchema, input);
     if (configuration.categories.some((category) => category.priceMinor > this.maximumPriceMinor))
-      throw new ApiError(422, 'PRICE_LIMIT', 'Цена превышает допустимый лимит.', {
-        categories: [`Максимум ${this.maximumPriceMinor} евроцентов.`],
+      throw new ApiError(422, 'PRICE_LIMIT', 'Il prezzo supera il limite ammesso.', {
+        categories: [`Al massimo ${this.maximumPriceMinor} centesimi di euro.`],
       });
     return this.db.$transaction(async (tx) => {
       await lockOrganization(tx, organizationId);
@@ -31,18 +31,18 @@ export class DraftService {
         where: { id, organizationId },
         include: { publication: { select: publicationSelect } },
       });
-      if (!event) throw new ApiError(404, 'NOT_FOUND', 'Мероприятие не найдено.');
+      if (!event) throw new ApiError(404, 'NOT_FOUND', 'Evento non trovato.');
       if (event.publication)
         throw new ApiError(
           409,
           'SALE_FROZEN',
-          'Расписание, места и цены зафиксированы при публикации.',
+          'Date, posti e prezzi sono fissati alla pubblicazione.',
         );
       if (event.revision !== revision)
         throw new ApiError(
           409,
           'DRAFT_CHANGED',
-          'Черновик уже изменён. Обновите страницу и повторите правки.',
+          'La bozza è già stata modificata. Ricarica la pagina e ripeti le modifiche.',
         );
       const updated = await tx.eventDraft.update({
         where: { id },
@@ -88,7 +88,7 @@ export class DraftService {
           : {}),
       },
     });
-    if (!event) throw new ApiError(404, 'NOT_FOUND', 'Мероприятие не найдено.');
+    if (!event) throw new ApiError(404, 'NOT_FOUND', 'Evento non trovato.');
     return event;
   }
   async save(
@@ -105,12 +105,12 @@ export class DraftService {
           where: { id, organizationId },
           include: { publication: { select: publicationSelect } },
         });
-        if (!current) throw new ApiError(404, 'NOT_FOUND', 'Мероприятие не найдено.');
+        if (!current) throw new ApiError(404, 'NOT_FOUND', 'Evento non trovato.');
         if (current.publication && current.title !== data.title)
           throw new ApiError(
             409,
             'SALE_FROZEN',
-            'Название зафиксировано при публикации. Можно изменить описание и афишу.',
+            'Il nome è fissato alla pubblicazione. Puoi cambiare descrizione e locandina.',
           );
       }
       const event = id

@@ -9,18 +9,18 @@ import { useLiveUpdates } from './use-live-updates';
 import { liveQueryPollInterval } from '@eventflow/api-client';
 
 const states = {
-  FENCING: 'Проверяем билеты',
-  PENDING: 'Возврат обрабатывается',
-  REQUIRES_REVIEW: 'Требуется проверка поддержки',
-  REJECTED: 'Возврат отклонён',
-  SUCCEEDED: 'Оплата возвращена',
+  FENCING: 'Verifica dei biglietti',
+  PENDING: 'Rimborso in corso',
+  REQUIRES_REVIEW: 'Serve una verifica dell’assistenza',
+  REJECTED: 'Rimborso rifiutato',
+  SUCCEEDED: 'Pagamento rimborsato',
 } satisfies Record<Schemas['OrderRefund']['state'], string>;
 const rejection = (code: string | null) =>
   code === 'TICKETS_USED'
-    ? 'Один из билетов уже использован.'
+    ? 'Uno dei biglietti è già stato usato.'
     : code === 'REFUND_WINDOW_CLOSED'
-      ? 'Срок возврата закончился.'
-      : 'Состав билетов требует проверки поддержки.';
+      ? 'Il termine per il rimborso è scaduto.'
+      : 'I biglietti richiedono una verifica dell’assistenza.';
 
 function RefundDialog({
   organizationId,
@@ -61,14 +61,14 @@ function RefundDialog({
       onOpenChange={(open) => {
         if (!open && !refund.isPending) close();
       }}
-      title="Вернуть оплату заказа"
-      description="Полный возврат доступен до начала мероприятия, если ни один билет не использован."
+      title="Rimborsa l’ordine"
+      description="Il rimborso totale è possibile fino all’inizio dell’evento, se nessun biglietto è stato usato."
     >
       <p>
-        К возврату <strong>{formatMoney(order.totalMinor, order.currency)}</strong>. Все билеты
-        заказа будут аннулированы.
+        Da rimborsare: <strong>{formatMoney(order.totalMinor, order.currency)}</strong>. Tutti i
+        biglietti dell’ordine verranno annullati.
       </p>
-      <p className="muted">Заказ {order.id}</p>
+      <p className="muted">Ordine {order.id}</p>
       <form
         onSubmit={(event) => {
           event.preventDefault();
@@ -76,7 +76,7 @@ function RefundDialog({
         }}
       >
         <Field
-          label="Причина возврата"
+          label="Motivo del rimborso"
           value={reason}
           required
           minLength={2}
@@ -86,7 +86,10 @@ function RefundDialog({
         />
         <ErrorMessage error={refund.error} />
         {refund.error && (
-          <p>Ответ мог потеряться. Обновите список или повторите запрос с той же причиной.</p>
+          <p>
+            La risposta potrebbe essersi persa. Aggiorna l’elenco o ripeti la richiesta con lo
+            stesso motivo.
+          </p>
         )}
         <Button
           type="submit"
@@ -94,8 +97,8 @@ function RefundDialog({
           disabled={refund.isPending || reason.trim().length < 2}
         >
           {refund.isPending
-            ? 'Отправляем…'
-            : `Вернуть ${formatMoney(order.totalMinor, order.currency)}`}
+            ? 'Invio…'
+            : `Rimborsa ${formatMoney(order.totalMinor, order.currency)}`}
         </Button>
       </form>
     </Dialog>
@@ -109,17 +112,18 @@ export function OrderRefunds({ id }: { id: string }) {
     events.data?.events.filter((event) => event.publication?.state === 'PUBLISHED') ?? [];
   const selected = eventId || published[0]?.id;
   return (
-    <section aria-label="Заказы и возвраты">
-      <h2>Заказы и возвраты</h2>
+    <section aria-label="Ordini e rimborsi">
+      <h2>Ordini e rimborsi</h2>
       <p>
-        Полный возврат до начала мероприятия. При возврате билеты блокируются, затем аннулируются.
+        Rimborso totale fino all’inizio dell’evento. Con il rimborso i biglietti vengono bloccati e
+        poi annullati.
       </p>
       <ErrorMessage error={events.error} />
       {events.isPending && <Loading />}
       {published.length > 0 ? (
         <>
           <Select
-            label="Мероприятие для заказов"
+            label="Evento"
             value={selected}
             onChange={(event) => setEventId(event.target.value)}
           >
@@ -134,8 +138,8 @@ export function OrderRefunds({ id }: { id: string }) {
       ) : (
         !events.isPending &&
         !events.isError && (
-          <EmptyState title="Нет опубликованных мероприятий">
-            Заказы появятся после публикации мероприятия и оплаты билетов.
+          <EmptyState title="Nessun evento pubblicato">
+            Gli ordini compariranno dopo la pubblicazione dell’evento e il pagamento dei biglietti.
           </EmptyState>
         )
       )}
@@ -173,48 +177,53 @@ function OrderList({ organizationId, eventId }: { organizationId: string; eventI
   return (
     <div data-live={live ? 'true' : 'false'}>
       <Button variant="secondary" disabled={list.isFetching} onClick={() => void list.refetch()}>
-        Обновить заказы
+        Aggiorna gli ordini
       </Button>
       <ErrorMessage error={list.error} />
       {list.isPending && <Loading />}
       {!list.isError && list.data && (
         <>
-          <p>Оплаченных заказов {list.data.total}</p>
+          <p>Ordini pagati: {list.data.total}</p>
           {list.data.orders.length === 0 && (
-            <EmptyState title="Заказов пока нет">
-              Здесь появятся оплаченные заказы этого мероприятия.
+            <EmptyState title="Ancora nessun ordine">
+              Qui compariranno gli ordini pagati di questo evento.
             </EmptyState>
           )}
           <div className="refund-orders">
             {list.data.orders.map((order) => (
-              <article className="refund-order" key={order.id} aria-label={`Заказ ${order.id}`}>
-                <h3>Заказ {order.id}</h3>
+              <article className="refund-order" key={order.id} aria-label={`Ordine ${order.id}`}>
+                <h3>Ordine {order.id}</h3>
                 <p>
-                  {formatMoney(order.totalMinor, order.currency)} · мест {order.items.length}
+                  {formatMoney(order.totalMinor, order.currency)} · posti: {order.items.length}
                 </p>
                 <p className="muted">
-                  Создан {formatLocalDateTime(order.createdAt)} · возврат до{' '}
+                  Creato il {formatLocalDateTime(order.createdAt)} · rimborsabile fino al{' '}
                   {formatLocalDateTime(order.refundDeadline)}
                 </p>
-                <Badge>{order.refund ? states[order.refund.state] : 'Заказ подтверждён'}</Badge>
+                <Badge>{order.refund ? states[order.refund.state] : 'Ordine confermato'}</Badge>
                 {order.refund && (
                   <>
-                    <p>Причина {order.refund.reason}</p>
+                    <p>Motivo: {order.refund.reason}</p>
                     {order.refund.state === 'REJECTED' && <p>{rejection(order.refund.code)}</p>}
                     {order.refund.state === 'REQUIRES_REVIEW' && (
-                      <p>Билеты остаются заблокированными. Передайте номер операции поддержке.</p>
+                      <p>
+                        I biglietti restano bloccati. Comunica il numero dell’operazione
+                        all’assistenza.
+                      </p>
                     )}
-                    <small className="muted">Операция {order.refund.id}</small>
+                    <small className="muted">Operazione {order.refund.id}</small>
                   </>
                 )}
                 {order.canRequestRefund && (
                   <p>
                     <Button variant="danger" onClick={() => setSelected(order)}>
-                      Оформить возврат
+                      Rimborsa
                     </Button>
                   </p>
                 )}
-                {!order.refund && !order.canRequestRefund && <p>Срок возврата закончился.</p>}
+                {!order.refund && !order.canRequestRefund && (
+                  <p>Il termine per il rimborso è scaduto.</p>
+                )}
               </article>
             ))}
           </div>
@@ -224,17 +233,17 @@ function OrderList({ organizationId, eventId }: { organizationId: string; eventI
               disabled={page <= 1 || list.isFetching}
               onClick={() => setPage(page - 1)}
             >
-              Предыдущие заказы
+              Ordini precedenti
             </Button>
             <span>
-              Страница {page} из {Math.max(1, list.data.pages)}
+              Pagina {page} di {Math.max(1, list.data.pages)}
             </span>
             <Button
               variant="secondary"
               disabled={page >= list.data.pages || list.isFetching}
               onClick={() => setPage(page + 1)}
             >
-              Следующие заказы
+              Ordini successivi
             </Button>
           </div>
         </>

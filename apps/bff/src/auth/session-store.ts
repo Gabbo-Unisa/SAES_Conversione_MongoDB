@@ -63,11 +63,11 @@ export class SessionStore {
   }
   async execute<T>(operation: () => Promise<T>): Promise<T> {
     if (!this.client.isReady)
-      throw new ApiError(503, 'SESSION_UNAVAILABLE', 'Сессия временно недоступна.');
+      throw new ApiError(503, 'SESSION_UNAVAILABLE', 'Sessione non disponibile al momento.');
     try {
       return await operation();
     } catch {
-      throw new ApiError(503, 'SESSION_UNAVAILABLE', 'Сессия временно недоступна.');
+      throw new ApiError(503, 'SESSION_UNAVAILABLE', 'Sessione non disponibile al momento.');
     }
   }
   async startFlow(flow: LoginFlow) {
@@ -146,6 +146,6 @@ export class SessionStore {
       ),
     );
     if (Number(count) > limit)
-      throw new ApiError(429, 'RATE_LIMITED', 'Слишком много запросов. Повторите через минуту.');
+      throw new ApiError(429, 'RATE_LIMITED', 'Troppe richieste. Riprova tra un minuto.');
   }
 }

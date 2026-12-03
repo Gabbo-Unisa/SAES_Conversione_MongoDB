@@ -16,7 +16,7 @@ export class CatalogController {
   async forward(@Req() request: Request, @Res() response: Response) {
     const organizerOrder = isOrganizerOrderRoute(request.method, request.path);
     if (!organizerOrder && !isCatalogRoute(request.method, request.path))
-      throw new ApiError(404, 'NOT_FOUND', 'Маршрут не найден.');
+      throw new ApiError(404, 'NOT_FOUND', 'Percorso non trovato.');
     const session = await requireProxySession(this.auth, request, CATALOG_API_RATE);
     let upstream: globalThis.Response;
     const idempotencyKey = request.header('idempotency-key');
@@ -47,14 +47,14 @@ export class CatalogController {
       throw new ApiError(
         503,
         'CATALOG_UNAVAILABLE',
-        'Организации временно недоступны. Повторите позже.',
+        'Le organizzazioni non sono disponibili al momento. Riprova più tardi.',
       );
     }
     if (upstream.status >= 500)
       throw new ApiError(
         503,
         'CATALOG_UNAVAILABLE',
-        'Организации временно недоступны. Повторите позже.',
+        'Le organizzazioni non sono disponibili al momento. Riprova più tardi.',
       );
     response.setHeader('cache-control', 'no-store');
     response.status(upstream.status).json(await upstream.json());

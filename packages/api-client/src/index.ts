@@ -48,6 +48,6 @@ export class ApiRequestError extends Error {
 }
 export function unwrap<T>(result: { data?: T; error?: Schemas['ApiError'] }): T {
   if (result.error) throw new ApiRequestError(result.error);
-  if (result.data === undefined) throw new Error('Сервер вернул пустой ответ.');
+  if (result.data === undefined) throw new Error('Il server ha restituito una risposta vuota.');
   return result.data;
 }

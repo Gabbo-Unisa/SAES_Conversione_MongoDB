@@ -16,16 +16,20 @@ export class PublicationService {
         where: { id: eventId, organizationId },
         include: { publication: { select: publicationSelect } },
       });
-      if (!event) throw new ApiError(404, 'NOT_FOUND', 'Мероприятие не найдено.');
+      if (!event) throw new ApiError(404, 'NOT_FOUND', 'Evento non trovato.');
       if (event.publication) return event.publication;
       if (event.revision !== revision)
-        throw new ApiError(409, 'DRAFT_CHANGED', 'Черновик изменён. Обновите страницу.');
+        throw new ApiError(409, 'DRAFT_CHANGED', 'La bozza è cambiata. Ricarica la pagina.');
       if (!event.coverId || !event.description.trim())
-        throw new ApiError(422, 'EVENT_INCOMPLETE', 'Добавьте афишу и описание перед публикацией.');
+        throw new ApiError(
+          422,
+          'EVENT_INCOMPLETE',
+          'Aggiungi locandina e descrizione prima di pubblicare.',
+        );
       const config = parseInput(configurationSchema, event.configuration);
       const [clock] = await tx.$queryRaw<{ now: Date }[]>`SELECT clock_timestamp() AS now`;
       if (!clock || new Date(config.salesEndsAt) <= clock.now)
-        throw new ApiError(422, 'SALES_ENDED', 'Окончание продаж должно быть в будущем.');
+        throw new ApiError(422, 'SALES_ENDED', 'La fine della vendita deve essere nel futuro.');
       const seats = materializeSeats(config);
       const seatIds = new Set(seats.map((seat) => seat.seatId));
       const snapshot = provisionSchema.parse({
@@ -89,7 +93,7 @@ export class PublicationService {
         where: { id: eventId, organizationId },
         include: { publication: true },
       });
-      if (!event) throw new ApiError(404, 'NOT_FOUND', 'Мероприятие не найдено.');
+      if (!event) throw new ApiError(404, 'NOT_FOUND', 'Evento non trovato.');
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`publication-retry:${idempotencyKey}`}, 0))`;
       const retry = await tx.publicationRetry.findUnique({ where: { idempotencyKey } });
       if (retry) {
@@ -97,7 +101,7 @@ export class PublicationService {
           throw new ApiError(
             409,
             'IDEMPOTENCY_CONFLICT',
-            'Ключ повтора уже использован с другим запросом.',
+            'La chiave di ripetizione è già stata usata per un’altra richiesta.',
           );
         return tx.publication.findUniqueOrThrow({ where: { eventId }, select: publicationSelect });
       }
@@ -106,7 +110,7 @@ export class PublicationService {
         throw new ApiError(
           409,
           'PUBLICATION_CHANGED',
-          'Состояние публикации изменилось. Обновите страницу.',
+          'Lo stato della pubblicazione è cambiato. Ricarica la pagina.',
         );
       const snapshot = provisionSchema.parse(publication.snapshot);
       const { seatMap, ...fields } = snapshot;

@@ -39,24 +39,24 @@ export function SaleSeats({
   return (
     <>
       <p className="seat-legend">
-        <span>Свободно</span>
-        <span>Выбрано</span>
-        <span>Занято</span>
+        <span>Libero</span>
+        <span>Selezionato</span>
+        <span>Occupato</span>
       </p>
       <div
         className="seat-map"
         role="region"
-        aria-label="Схема мест, прокрутка по горизонтали"
+        aria-label="Mappa dei posti, scorrimento orizzontale"
         tabIndex={0}
       >
-        <div className="stage">СЦЕНА</div>
+        <div className="stage">PALCO</div>
         {rows.map((row) => (
           <div
             className="seat-row"
             key={row}
             style={{ gridTemplateColumns: `44px repeat(${columns}, 44px)` }}
           >
-            <span className="row-label">Ряд {row}</span>
+            <span className="row-label">Fila {row}</span>
             {Array.from({ length: columns }, (_, i) => {
               const seat = positions.get(`${row}:${i + 1}`);
               if (!seat) return <span key={i} aria-hidden="true" />;
@@ -67,7 +67,7 @@ export function SaleSeats({
                   type="button"
                   className="seat"
                   aria-pressed={pressed}
-                  aria-label={`Ряд ${row}, место ${seat.number}, ${seat.categoryName}, ${formatPrice(seat.priceMinor)}${seat.state !== 'AVAILABLE' ? ', занято' : ''}`}
+                  aria-label={`Fila ${row}, posto ${seat.number}, ${seat.categoryName}, ${formatPrice(seat.priceMinor)}${seat.state !== 'AVAILABLE' ? ', occupato' : ''}`}
                   disabled={
                     disabled || seat.state !== 'AVAILABLE' || unavailable.includes(seat.seatId)
                   }

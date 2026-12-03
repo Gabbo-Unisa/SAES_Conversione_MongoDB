@@ -12,7 +12,7 @@ window.SwaggerUIBundle({
   async requestInterceptor(request) {
     const url = new URL(request.url, window.location.origin);
     if (url.origin !== window.location.origin || !url.pathname.startsWith('/api/v1/')) {
-      throw new Error('Swagger UI может отправлять запросы только в API EventFlow.');
+      throw new Error('Swagger UI può inviare richieste solo alle API di SAES-OPS.');
     }
 
     request.credentials = 'same-origin';

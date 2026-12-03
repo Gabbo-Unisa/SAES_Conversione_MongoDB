@@ -11,7 +11,7 @@ export class UpdatesAccess {
       (request.header('sec-fetch-site') &&
         !['same-origin', 'none'].includes(request.header('sec-fetch-site')!))
     )
-      throw new ApiError(403, 'FORBIDDEN', 'Подключение недоступно.');
+      throw new ApiError(403, 'FORBIDDEN', 'Connessione non disponibile.');
     if (target.scope === 'sale') {
       await this.probe(`/api/v1/events/${target.id}`, undefined, this.auth.config.CATALOG_URL);
       await this.probe(`/api/v1/sales/${target.id}`);
@@ -46,7 +46,11 @@ export class UpdatesAccess {
         signal: AbortSignal.timeout(2000),
       });
     } catch {
-      throw new ApiError(503, 'UPDATES_UNAVAILABLE', 'Автообновление временно недоступно.');
+      throw new ApiError(
+        503,
+        'UPDATES_UNAVAILABLE',
+        'L’aggiornamento automatico non è disponibile al momento.',
+      );
     }
     await response.body?.cancel();
     if (response.status === 200) return;
@@ -54,7 +58,7 @@ export class UpdatesAccess {
     throw new ApiError(
       status,
       status === 503 ? 'UPDATES_UNAVAILABLE' : 'NOT_FOUND',
-      'Подключение недоступно.',
+      'Connessione non disponibile.',
     );
   }
 }

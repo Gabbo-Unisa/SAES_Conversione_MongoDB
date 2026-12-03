@@ -30,7 +30,7 @@ export default function StripePayment(props: Props) {
       stripe={stripe}
       options={{
         clientSecret: props.clientSecret,
-        locale: 'ru',
+        locale: 'it',
         appearance: {
           theme: 'stripe',
           variables: { colorPrimary: '#285a45', borderRadius: '8px' },
@@ -67,19 +67,19 @@ function Form({ id, amountMinor, refresh }: Pick<Props, 'id' | 'amountMinor' | '
         redirect: 'if_required',
       });
       if (result.error?.type === 'card_error' || result.error?.type === 'validation_error') {
-        setNotice(result.error.message ?? 'Проверьте данные карты.');
+        setNotice(result.error.message ?? 'Controlla i dati della carta.');
         active.current = false;
         setBusy(false);
-      } else setNotice('Уточняем результат на сервере. Повторно не оплачивайте.');
+      } else setNotice('Verifico l’esito sul server. Non pagare di nuovo.');
     } catch {
-      setNotice('Ответ не получен. Уточняем результат на сервере; повторно не оплачивайте.');
+      setNotice('Nessuna risposta. Verifico l’esito sul server; non pagare di nuovo.');
     } finally {
       refresh();
     }
   }
   return (
     <form className="payment-form" onSubmit={(event) => void submit(event)}>
-      <p className="payment-badge">Stripe sandbox · только тестовые карты</p>
+      <p className="payment-badge">Stripe in modalità test · solo carte di prova</p>
       <PaymentElement
         onReady={() => {
           setReady(true);
@@ -88,14 +88,14 @@ function Form({ id, amountMinor, refresh }: Pick<Props, 'id' | 'amountMinor' | '
         onLoadError={() => setLoadFailed(true)}
       />
       <Button type="submit" disabled={!stripe || !elements || !ready || busy}>
-        {busy ? 'Проверяем оплату…' : `Оплатить ${formatPrice(amountMinor)}`}
+        {busy ? 'Verifico il pagamento…' : `Paga ${formatPrice(amountMinor)}`}
       </Button>
       {notice && <Alert>{notice}</Alert>}
       {loadFailed && (
         <Alert>
-          Форма Stripe не загрузилась. Обновите страницу или попробуйте другой браузер.{' '}
+          Il modulo Stripe non si è caricato. Ricarica la pagina o prova un altro browser.{' '}
           <Button variant="secondary" onClick={() => location.reload()}>
-            Обновить страницу
+            Ricarica la pagina
           </Button>
         </Alert>
       )}

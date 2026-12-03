@@ -33,7 +33,11 @@ export class CheckInProxy {
       body = await result.json();
       if (status >= 500) throw new Error('Check-in unavailable');
     } catch {
-      throw new ApiError(503, 'CHECK_IN_UNAVAILABLE', 'Допуск не подтверждён. Повторите проверку.');
+      throw new ApiError(
+        503,
+        'CHECK_IN_UNAVAILABLE',
+        'Ingresso non confermato. Ripeti la verifica.',
+      );
     }
     response.status(status).json(body);
   }

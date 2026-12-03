@@ -24,19 +24,19 @@ function AccountControls({ returnTo }: { returnTo: string }) {
     },
   });
   return (
-    <nav className="account" aria-label="Аккаунт">
-      <a href="/organizer/">Организаторам ↗</a>
+    <nav className="account" aria-label="Account">
+      <a href="/organizer/">Area organizzatori ↗</a>
       <div className="account-controls">
         {session.isPending ? (
-          <span role="status">Загрузка…</span>
+          <span role="status">Caricamento…</span>
         ) : session.data?.user ? (
           <>
             <span className="account-email" title={session.data.user.email}>
               {session.data.user.email}
             </span>
-            <a href="/orders">Мои заказы</a>
+            <a href="/orders">I miei ordini</a>
             <Button variant="secondary" disabled={logout.isPending} onClick={() => logout.mutate()}>
-              Выйти
+              Esci
             </Button>
           </>
         ) : (
@@ -44,12 +44,12 @@ function AccountControls({ returnTo }: { returnTo: string }) {
             className="account-sign-in"
             href={`/api/v1/auth/login?returnTo=${encodeURIComponent(returnTo)}`}
           >
-            Войти
+            Accedi
           </a>
         )}
       </div>
       {(session.error || logout.error) && (
-        <Alert>Не удалось проверить аккаунт. Попробуйте обновить страницу.</Alert>
+        <Alert>Impossibile verificare l’account. Prova a ricaricare la pagina.</Alert>
       )}
     </nav>
   );

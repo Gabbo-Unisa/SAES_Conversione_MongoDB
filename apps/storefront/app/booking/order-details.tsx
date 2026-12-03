@@ -37,10 +37,14 @@ function Countdown({
     ),
   );
   return (
-    <p className="countdown" role="timer" aria-label="Осталось до истечения брони">
+    <p
+      className="countdown"
+      role="timer"
+      aria-label="Tempo rimasto alla scadenza della prenotazione"
+    >
       {seconds
         ? `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
-        : 'Время истекло. Уточняем статус…'}
+        : 'Tempo scaduto. Verifico lo stato…'}
     </p>
   );
 }
@@ -100,24 +104,24 @@ function Details({ id }: { id: string }) {
       unwrap(await api.client.POST('/api/v1/orders/{id}/cancel', { params: { path: { id } } })),
     onSuccess: () => void order.refetch(),
   });
-  if (session.isPending) return <p role="status">Проверяем аккаунт…</p>;
+  if (session.isPending) return <p role="status">Verifico l’account…</p>;
   if (session.isError)
     return (
       <Alert>
-        Не удалось проверить аккаунт.{' '}
-        <Button onClick={() => void session.refetch()}>Повторить</Button>
+        Impossibile verificare l’account.{' '}
+        <Button onClick={() => void session.refetch()}>Riprova</Button>
       </Alert>
     );
   if (!session.data.user)
-    return <SignIn returnTo={`/orders/${id}`} label="Войти, чтобы открыть заказ" />;
-  if (order.isPending) return <p role="status">Восстанавливаем заказ…</p>;
+    return <SignIn returnTo={`/orders/${id}`} label="Accedi per aprire l’ordine" />;
+  if (order.isPending) return <p role="status">Carico l’ordine…</p>;
   if (order.isError)
     return (
       <Alert>
         {order.error instanceof ApiRequestError
           ? order.error.message
-          : 'Не удалось загрузить заказ.'}{' '}
-        <Button onClick={() => void order.refetch()}>Повторить</Button>
+          : 'Impossibile caricare l’ordine.'}{' '}
+        <Button onClick={() => void order.refetch()}>Riprova</Button>
       </Alert>
     );
   const data = order.data.data;
@@ -136,21 +140,21 @@ function Details({ id }: { id: string }) {
             serverNow={data.serverNow}
             startedAt={order.data.startedAt}
           />
-          <p>Места удерживаются до истечения срока брони.</p>
+          <p>I posti restano riservati fino alla scadenza della prenotazione.</p>
         </div>
       )}
       <ul className="price-list">
         {data.items.map((item) => (
           <li key={item.seatId}>
             <span>
-              Ряд {item.row}, место {item.number}
+              Fila {item.row}, posto {item.number}
               <small>{item.categoryName}</small>
             </span>
             <strong>{formatPrice(item.priceMinor)}</strong>
           </li>
         ))}
       </ul>
-      <p className="order-total">Итого: {formatPrice(data.totalMinor)}</p>
+      <p className="order-total">Totale: {formatPrice(data.totalMinor)}</p>
       {data.refund && (
         <RefundPanel
           refund={data.refund}
@@ -180,21 +184,23 @@ function Details({ id }: { id: string }) {
       )}
       {data.state === 'HELD' && (
         <Button variant="secondary" disabled={cancel.isPending} onClick={() => cancel.mutate()}>
-          {cancel.isPending ? 'Отменяем…' : 'Отменить бронь'}
+          {cancel.isPending ? 'Annullamento…' : 'Annulla la prenotazione'}
         </Button>
       )}
       {cancel.error && (
-        <Alert>Не удалось получить результат отмены. Повторите отмену или обновите статус.</Alert>
+        <Alert>
+          Esito dell’annullamento sconosciuto. Riprova ad annullare o aggiorna lo stato.
+        </Alert>
       )}
       <p className="order-links">
         <a className="back-link" href={`/events/${data.saleId}`}>
-          Вернуться к мероприятию
+          Torna all’evento
         </a>
         <a className="back-link" href="/orders">
-          Все заказы
+          Tutti gli ordini
         </a>
       </p>
-      <small className="muted">Номер заказа: {data.id}</small>
+      <small className="muted">Numero d’ordine: {data.id}</small>
     </article>
   );
 }

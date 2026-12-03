@@ -11,7 +11,7 @@ type Props = { params: Promise<{ id: string }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const event = await getEvent((await params).id);
   return {
-    title: `${event.title} — EventFlow`,
+    title: `${event.title} — SAES-OPS`,
     description: event.description.slice(0, 160),
     alternates: { canonical: `/events/${event.id}` },
     openGraph: {
@@ -51,7 +51,7 @@ export default async function EventPage({ params }: Props) {
       <SiteHeader returnTo={`/events/${event.id}`} />
       <div className="page-breadcrumb">
         <Link href="/" className="back-link">
-          ← Все мероприятия
+          ← Tutti gli eventi
         </Link>
       </div>
       <section className="event-hero" aria-labelledby="event-title">
@@ -60,7 +60,7 @@ export default async function EventPage({ params }: Props) {
           <h1 id="event-title">{event.title}</h1>
           <dl className="event-info">
             <div>
-              <dt>Дата и время</dt>
+              <dt>Data e ora</dt>
               <dd>
                 <time dateTime={event.startsAt}>
                   {formatEventDateTime(event.startsAt, event.timeZone)}
@@ -68,16 +68,16 @@ export default async function EventPage({ params }: Props) {
               </dd>
             </div>
             <div>
-              <dt>Адрес</dt>
+              <dt>Indirizzo</dt>
               <dd>{event.address}</dd>
             </div>
           </dl>
           <div className="event-hero-actions">
             <a className="site-action" href="#tickets">
-              К билетам <span aria-hidden="true">↓</span>
+              Vai ai biglietti <span aria-hidden="true">↓</span>
             </a>
             <p>
-              от <strong>{formatPrice(event.minPriceMinor)}</strong>
+              da <strong>{formatPrice(event.minPriceMinor)}</strong>
             </p>
           </div>
         </div>
@@ -86,7 +86,7 @@ export default async function EventPage({ params }: Props) {
             <img
               className="detail-cover"
               src={`/api/v1/covers/${event.coverId}`}
-              alt={`Афиша: ${event.title}`}
+              alt={`Locandina: ${event.title}`}
               width={1000}
               height={700}
               fetchPriority="high"
@@ -97,17 +97,17 @@ export default async function EventPage({ params }: Props) {
       <div className="event-content">
         <section className="event-ticket-panel" aria-labelledby="tickets">
           <h2 id="tickets" tabIndex={-1}>
-            Билеты и места
+            Biglietti e posti
           </h2>
           <SalePanel id={event.id} timeZone={event.timeZone} />
         </section>
         <section className="event-about-panel" aria-labelledby="about-event">
-          <h2 id="about-event">О мероприятии</h2>
+          <h2 id="about-event">Informazioni sull’evento</h2>
           <p className="event-description">{event.description}</p>
-          <p className="muted">Часовой пояс: {event.timeZone}</p>
+          <p className="muted">Fuso orario: {event.timeZone}</p>
         </section>
       </div>
-      <footer className="site-footer">EventFlow</footer>
+      <footer className="site-footer">SAES-OPS</footer>
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(structured).replace(/</g, '\\u003c') }}

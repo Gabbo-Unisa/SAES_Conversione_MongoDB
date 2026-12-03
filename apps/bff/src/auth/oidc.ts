@@ -28,7 +28,7 @@ export class IdentityProvider {
       throw new ApiError(
         503,
         'IDENTITY_UNAVAILABLE',
-        'Вход временно недоступен. Попробуйте позже.',
+        'L’accesso non è disponibile al momento. Riprova più tardi.',
       );
     }
   }
@@ -53,11 +53,15 @@ export class IdentityProvider {
         idTokenExpected: true,
       });
     } catch {
-      throw new ApiError(400, 'LOGIN_FAILED', 'Не удалось завершить вход. Начните вход заново.');
+      throw new ApiError(
+        400,
+        'LOGIN_FAILED',
+        'Impossibile completare l’accesso. Ricomincia l’accesso.',
+      );
     }
     const claims = tokens.claims();
     if (!claims || !tokens.refresh_token || !tokens.id_token || !tokens.expires_in)
-      throw new ApiError(400, 'LOGIN_FAILED', 'Неполный ответ службы входа.');
+      throw new ApiError(400, 'LOGIN_FAILED', 'Risposta incompleta del servizio di accesso.');
     return {
       user: identitySchema.parse({
         sub: claims.sub,
@@ -91,11 +95,11 @@ export class IdentityProvider {
       };
     } catch (error) {
       if (error instanceof oidc.ResponseBodyError && error.error === 'invalid_grant')
-        throw new ApiError(401, 'UNAUTHENTICATED', 'Сессия завершилась. Войдите снова.');
+        throw new ApiError(401, 'UNAUTHENTICATED', 'La sessione è terminata. Accedi di nuovo.');
       throw new ApiError(
         503,
         'IDENTITY_UNAVAILABLE',
-        'Не удалось обновить сессию. Повторите позже.',
+        'Impossibile aggiornare la sessione. Riprova più tardi.',
       );
     }
   }

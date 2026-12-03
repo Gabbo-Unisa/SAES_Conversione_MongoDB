@@ -29,7 +29,11 @@ export class BookingClient {
       };
       return result.access_token;
     } catch {
-      throw new ApiError(503, 'IDENTITY_UNAVAILABLE', 'Проверка платежа временно недоступна.');
+      throw new ApiError(
+        503,
+        'IDENTITY_UNAVAILABLE',
+        'La verifica del pagamento non è disponibile al momento.',
+      );
     }
   }
   private async request(path: string, token: string, body?: object) {
@@ -41,14 +45,18 @@ export class BookingClient {
         headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
         ...(body ? { body: JSON.stringify(body) } : {}),
       });
-      if (response.status === 404) throw new ApiError(404, 'NOT_FOUND', 'Заказ не найден.');
+      if (response.status === 404) throw new ApiError(404, 'NOT_FOUND', 'Ordine non trovato.');
       if (response.status === 409)
-        throw new ApiError(409, 'PAYMENT_ATTEMPT_EXISTS', 'Платёжная попытка уже существует.');
+        throw new ApiError(409, 'PAYMENT_ATTEMPT_EXISTS', 'Il tentativo di pagamento esiste già.');
       if (!response.ok) throw new Error('Booking unavailable');
       return paymentOrderSchema.parse(await response.json());
     } catch (error) {
       if (error instanceof ApiError) throw error;
-      throw new ApiError(503, 'BOOKING_UNAVAILABLE', 'Не удалось проверить состояние заказа.');
+      throw new ApiError(
+        503,
+        'BOOKING_UNAVAILABLE',
+        'Impossibile verificare lo stato dell’ordine.',
+      );
     }
   }
   buyerOrder(id: string, authorization: string) {

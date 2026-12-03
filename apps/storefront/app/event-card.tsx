@@ -10,7 +10,7 @@ export function EventCard({ event }: { event: Schemas['PublicEvent'] }) {
           {event.coverId && (
             <img
               src={'/api/v1/covers/' + event.coverId}
-              alt={'Афиша: ' + event.title}
+              alt={'Locandina: ' + event.title}
               loading="lazy"
               width={640}
               height={400}
@@ -23,7 +23,7 @@ export function EventCard({ event }: { event: Schemas['PublicEvent'] }) {
           <time dateTime={event.startsAt}>
             {formatEventDateTime(event.startsAt, event.timeZone)}
           </time>
-          <p className="event-price">от {formatPrice(event.minPriceMinor)}</p>
+          <p className="event-price">da {formatPrice(event.minPriceMinor)}</p>
         </div>
       </Link>
     </article>

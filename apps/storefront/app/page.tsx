@@ -18,7 +18,7 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const search = await searchParams;
   return {
-    title: 'EventFlow — афиша мероприятий и билеты',
+    title: 'SAES-OPS — eventi e biglietti',
     alternates: { canonical: '/' },
     robots: Object.values(search).some(Boolean)
       ? { index: false, follow: true }
@@ -40,7 +40,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Sea
       cause instanceof SearchInputError ||
       (cause instanceof ApiRequestError && !cause.problem.retryable)
         ? cause.message
-        : 'Каталог временно недоступен. Попробуйте обновить страницу.';
+        : 'Il catalogo non è disponibile al momento. Prova a ricaricare la pagina.';
   }
   const value = (key: string) => (typeof search[key] === 'string' ? search[key] : '');
   const featured = Object.values(search).some(Boolean)
@@ -51,10 +51,10 @@ export default async function Home({ searchParams }: { searchParams: Promise<Sea
       <SiteHeader />
       <section className="catalog-hero" aria-labelledby="headline">
         <div className="catalog-hero-copy">
-          <h1 id="headline">Афиша мероприятий</h1>
+          <h1 id="headline">Eventi in programma</h1>
           {featured.length > 0 && (
             <a className="site-action" href="#catalog-filters">
-              К поиску <span aria-hidden="true">↓</span>
+              Vai alla ricerca <span aria-hidden="true">↓</span>
             </a>
           )}
         </div>
@@ -62,44 +62,44 @@ export default async function Home({ searchParams }: { searchParams: Promise<Sea
       </section>
       <section className="catalog-filter-panel" aria-labelledby="catalog-filters">
         <h2 id="catalog-filters" tabIndex={-1}>
-          Поиск мероприятий
+          Cerca eventi
         </h2>
         <form
           action="/"
           method="get"
           className="catalog-filters enhanced-filters"
-          aria-label="Фильтры мероприятий"
+          aria-label="Filtri degli eventi"
         >
           <SearchBox initialValue={value('q')} key={value('q')} />
           <label>
-            Город
+            Città
             <input
               name="city"
               maxLength={100}
               defaultValue={value('city')}
-              placeholder="Все города"
+              placeholder="Tutte le città"
               list="search-cities"
             />
             {facets && (
               <datalist id="search-cities">
                 {facets.cities.map((city) => (
                   <option key={city.value} value={city.value}>
-                    {city.count} событий
+                    {city.count} eventi
                   </option>
                 ))}
               </datalist>
             )}
           </label>
           <label>
-            С даты
+            Dal giorno
             <input name="from" type="date" defaultValue={value('from')} />
           </label>
           <label>
-            По дату
+            Al giorno
             <input name="to" type="date" defaultValue={value('to')} />
           </label>
           <label>
-            Цена от, €
+            Prezzo da, €
             <input
               name="minPrice"
               type="number"
@@ -107,11 +107,11 @@ export default async function Home({ searchParams }: { searchParams: Promise<Sea
               max="1000000"
               step="0.01"
               defaultValue={value('minPrice')}
-              placeholder="Любая"
+              placeholder="Qualsiasi"
             />
           </label>
           <label>
-            Цена до, €
+            Prezzo fino a, €
             <input
               name="maxPrice"
               type="number"
@@ -119,36 +119,33 @@ export default async function Home({ searchParams }: { searchParams: Promise<Sea
               max="1000000"
               step="0.01"
               defaultValue={value('maxPrice')}
-              placeholder="Любая"
+              placeholder="Qualsiasi"
             />
           </label>
           <label>
-            Сортировка
-            <select
-              name="sort"
-              defaultValue={value('sort') || (value('q') ? 'relevance' : 'date')}
-            >
-              <option value="relevance">По соответствию</option>
-              <option value="date">По дате</option>
-              <option value="price_asc">Сначала дешевле</option>
-              <option value="price_desc">Сначала дороже</option>
+            Ordina per
+            <select name="sort" defaultValue={value('sort') || (value('q') ? 'relevance' : 'date')}>
+              <option value="relevance">Pertinenza</option>
+              <option value="date">Data</option>
+              <option value="price_asc">Prezzo crescente</option>
+              <option value="price_desc">Prezzo decrescente</option>
             </select>
           </label>
           <button type="submit" className="site-action">
-            Найти события
+            Cerca
           </button>
         </form>
-        <p className="filter-hint">Даты указаны по местному времени мероприятия.</p>
+        <p className="filter-hint">Le date sono nell’ora locale dell’evento.</p>
       </section>
       <div className="catalog-results">
         {error && (
           <div role="alert" className="empty">
-            {error} <a href="/">Сбросить фильтры</a>
+            {error} <a href="/">Azzera i filtri</a>
           </div>
         )}
         {result && <EventList result={result} search={search} />}
       </div>
-      <footer className="site-footer">EventFlow</footer>
+      <footer className="site-footer">SAES-OPS</footer>
     </main>
   );
 }

@@ -6,7 +6,7 @@ export function SiteHeader({ returnTo = '/' }: { returnTo?: string }) {
     <header className="site-header">
       <Link href="/" className="site-brand">
         <span className="ef-brand-mark" aria-hidden="true" />
-        EventFlow
+        SAES-OPS
       </Link>
       <Account returnTo={returnTo} />
     </header>

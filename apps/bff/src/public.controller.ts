@@ -49,7 +49,7 @@ export class PublicController {
       throw new ApiError(
         503,
         'EVENTS_UNAVAILABLE',
-        'Мероприятия временно недоступны. Повторите позже.',
+        'Gli eventi non sono disponibili al momento. Riprova più tardi.',
       );
     }
     if (upstream.status >= 500) {
@@ -57,7 +57,7 @@ export class PublicController {
       throw new ApiError(
         503,
         'EVENTS_UNAVAILABLE',
-        'Мероприятия временно недоступны. Повторите позже.',
+        'Gli eventi non sono disponibili al momento. Riprova più tardi.',
       );
     }
     return upstream;

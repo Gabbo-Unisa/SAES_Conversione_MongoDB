@@ -38,11 +38,11 @@ export function EventCover({
     formEvent.preventDefault();
     setError('');
     if (!file) {
-      setError('Выберите файл.');
+      setError('Scegli un file.');
       return;
     }
     if (file.size > 5 * 1024 * 1024) {
-      setError('Максимальный размер афиши — 5 MiB.');
+      setError('La locandina può pesare al massimo 5 MiB.');
       return;
     }
     upload.mutate(file);
@@ -53,11 +53,11 @@ export function EventCover({
         <img
           className="cover-preview"
           src={`/api/v1/organizations/${id}/events/${event.id}/cover?v=${event.coverId}`}
-          alt={`Афиша: ${event.title}`}
+          alt={`Locandina: ${event.title}`}
         />
       )}
       <Field
-        label="Файл афиши"
+        label="File della locandina"
         type="file"
         accept="image/jpeg,image/png,image/webp"
         required
@@ -67,7 +67,7 @@ export function EventCover({
       {error && <Alert>{error}</Alert>}
       <ErrorMessage error={upload.error} />
       <Button type="submit" disabled={upload.isPending}>
-        {upload.isPending ? 'Проверка изображения…' : 'Загрузить афишу'}
+        {upload.isPending ? 'Controllo dell’immagine…' : 'Carica la locandina'}
       </Button>
     </form>
   );

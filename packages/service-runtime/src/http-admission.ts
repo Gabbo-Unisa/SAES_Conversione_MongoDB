@@ -14,7 +14,7 @@ export class HttpAdmission implements NestInterceptor {
     const request = context.switchToHttp().getRequest<Request>();
     if (['/health/live', '/health/ready'].includes(request.path)) return next.handle();
     if (this.active >= this.limit)
-      throw new ApiError(503, 'HTTP_BUSY', 'Сервис занят. Повторите запрос позже.');
+      throw new ApiError(503, 'HTTP_BUSY', 'Il servizio è occupato. Riprova più tardi.');
     this.active++;
     // Count the handler until its work completes, including after a client disconnects.
     return defer(() => next.handle()).pipe(

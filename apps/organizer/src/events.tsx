@@ -15,7 +15,7 @@ const EventConfiguration = lazy(() =>
 const CheckIn = lazy(() => import('./check-in').then(({ CheckIn }) => ({ default: CheckIn })));
 
 const input = z.object({
-  title: z.string().trim().min(2, 'Минимум 2 символа').max(160, 'Максимум 160 символов'),
+  title: z.string().trim().min(2, 'Almeno 2 caratteri').max(160, 'Al massimo 160 caratteri'),
   description: z.string().trim().max(5000),
 });
 export function Events({ id, role }: { id: string; role: Schemas['Role'] }) {
@@ -58,22 +58,22 @@ export function Events({ id, role }: { id: string; role: Schemas['Role'] }) {
     <>
       <div className="section-heading">
         <div>
-          <h3>Мероприятия</h3>
+          <h3>Eventi</h3>
           <p className="muted">
             {canEdit
-              ? 'Сохраните идею вашего следующего события.'
-              : 'Вам доступны только назначенные мероприятия.'}
+              ? 'Salva l’idea del tuo prossimo evento.'
+              : 'Vedi solo gli eventi che ti sono stati assegnati.'}
           </p>
         </div>
-        {canEdit && <Button onClick={() => edit('new')}>Новое мероприятие</Button>}
+        {canEdit && <Button onClick={() => edit('new')}>Nuovo evento</Button>}
       </div>
       <ErrorMessage error={events.error} />
       {events.isPending && <Loading />}
       {events.data?.events.length === 0 && (
-        <EmptyState title="Пока нет мероприятий">
+        <EmptyState title="Ancora nessun evento">
           {canEdit
-            ? 'Создайте первый черновик: добавьте название и описание.'
-            : 'Попросите владельца назначить вам мероприятие.'}
+            ? 'Crea la prima bozza: aggiungi nome e descrizione.'
+            : 'Chiedi al gestore di assegnarti un evento.'}
         </EmptyState>
       )}
       <div className="event-grid">
@@ -84,20 +84,20 @@ export function Events({ id, role }: { id: string; role: Schemas['Role'] }) {
                 className="cover-preview"
                 loading="lazy"
                 src={`/api/v1/organizations/${id}/events/${event.id}/cover?v=${event.coverId}`}
-                alt={`Афиша: ${event.title}`}
+                alt={`Locandina: ${event.title}`}
               />
             )}
             <EventPublication id={id} event={event} canEdit={canEdit} />
             <h3>{event.title}</h3>
-            <p>{event.description || 'Описание ещё не добавлено.'}</p>
+            <p>{event.description || 'Descrizione non ancora aggiunta.'}</p>
             {event.publication?.state === 'PUBLISHED' && (
               <Button variant="secondary" onClick={() => setAdmission(event)}>
-                Контроль входа
+                Controllo ingressi
               </Button>
             )}
             {canEdit && (
               <Button variant="secondary" onClick={() => setCover(event)}>
-                Афиша
+                Locandina
               </Button>
             )}
             {canEdit && (
@@ -106,12 +106,12 @@ export function Events({ id, role }: { id: string; role: Schemas['Role'] }) {
                 disabled={!!event.publication}
                 onClick={() => setConfiguring(event)}
               >
-                Настроить продажи
+                Configura la vendita
               </Button>
             )}
             {canEdit && (
               <Button variant="secondary" onClick={() => edit(event)}>
-                Редактировать
+                Modifica
               </Button>
             )}
           </article>
@@ -122,30 +122,28 @@ export function Events({ id, role }: { id: string; role: Schemas['Role'] }) {
         onOpenChange={(value) => {
           if (!value) setEditing(null);
         }}
-        title={editing === 'new' ? 'Новое мероприятие' : 'Редактировать мероприятие'}
+        title={editing === 'new' ? 'Nuovo evento' : 'Modifica l’evento'}
         description={
           editing !== 'new' && editing?.publication
-            ? 'Описание будет обновлено на публичной странице мероприятия.'
-            : 'Черновик виден только вашей команде.'
+            ? 'La descrizione verrà aggiornata nella pagina pubblica dell’evento.'
+            : 'La bozza è visibile solo alla tua organizzazione.'
         }
       >
         <form onSubmit={form.handleSubmit((data) => save.mutate(data))}>
           <Field
-            label="Название мероприятия"
+            label="Nome dell’evento"
             readOnly={editing !== 'new' && !!editing?.publication}
             maxLength={160}
             error={form.formState.errors.title?.message}
             {...form.register('title')}
           />
           <label className="ef-field">
-            <span>Описание</span>
+            <span>Descrizione</span>
             <textarea rows={5} maxLength={5000} {...form.register('description')} />
           </label>
           <ErrorMessage error={save.error} />
           <Button type="submit" disabled={save.isPending}>
-            {editing !== 'new' && editing?.publication
-              ? 'Сохранить описание'
-              : 'Сохранить черновик'}
+            {editing !== 'new' && editing?.publication ? 'Salva la descrizione' : 'Salva la bozza'}
           </Button>
         </form>
       </Dialog>
@@ -154,8 +152,8 @@ export function Events({ id, role }: { id: string; role: Schemas['Role'] }) {
         onOpenChange={(open) => {
           if (!open) setAdmission(null);
         }}
-        title="Контроль входа"
-        description={admission ? admission.title : 'Проверка билетов'}
+        title="Controllo ingressi"
+        description={admission ? admission.title : 'Verifica dei biglietti'}
       >
         {admission && (
           <Suspense fallback={<Loading />}>
@@ -168,8 +166,8 @@ export function Events({ id, role }: { id: string; role: Schemas['Role'] }) {
         onOpenChange={(open) => {
           if (!open) setCover(null);
         }}
-        title="Афиша мероприятия"
-        description="Статичное изображение JPEG, PNG или WebP, до 5 MiB и 16 мегапикселей."
+        title="Locandina dell’evento"
+        description="Immagine statica JPEG, PNG o WebP, fino a 5 MiB e 16 megapixel."
       >
         {cover && <EventCover id={id} event={cover} onSaved={() => setCover(null)} />}
       </Dialog>
@@ -179,8 +177,8 @@ export function Events({ id, role }: { id: string; role: Schemas['Role'] }) {
         onOpenChange={(open) => {
           if (!open) setConfiguring(null);
         }}
-        title="Настройки продажи"
-        description="Заполните расписание, цены и схему мест. Настройки сохраняются в черновике."
+        title="Impostazioni di vendita"
+        description="Compila date, prezzi e mappa dei posti. Le impostazioni restano nella bozza."
       >
         {configuring && (
           <Suspense fallback={<Loading />}>

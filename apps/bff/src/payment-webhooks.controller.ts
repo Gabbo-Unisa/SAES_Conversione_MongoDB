@@ -11,7 +11,7 @@ export class PaymentWebhooksController {
   async stripe(@Req() request: RawBodyRequest<Request>, @Res() response: Response) {
     const signature = request.header('stripe-signature');
     if (!signature || !request.rawBody || !request.is('application/json'))
-      throw new ApiError(400, 'INVALID_WEBHOOK', 'Ожидаются подписанные данные Stripe.');
+      throw new ApiError(400, 'INVALID_WEBHOOK', 'Servono dati firmati da Stripe.');
     let upstream: globalThis.Response;
     let body: unknown;
     try {
@@ -29,10 +29,10 @@ export class PaymentWebhooksController {
       });
       body = await upstream.json();
     } catch {
-      throw new ApiError(503, 'PAYMENTS_UNAVAILABLE', 'Повторите доставку события.');
+      throw new ApiError(503, 'PAYMENTS_UNAVAILABLE', 'Ripeti l’invio dell’evento.');
     }
     if (upstream.status >= 500)
-      throw new ApiError(503, 'PAYMENTS_UNAVAILABLE', 'Повторите доставку события.');
+      throw new ApiError(503, 'PAYMENTS_UNAVAILABLE', 'Ripeti l’invio dell’evento.');
     response.setHeader('cache-control', 'no-store');
     response.status(upstream.status).json(body);
   }

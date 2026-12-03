@@ -6,9 +6,9 @@ export default function NotFound() {
     <main className="storefront-page">
       <SiteHeader />
       <section className="site-message">
-        <h1>Страница не найдена</h1>
+        <h1>Pagina non trovata</h1>
         <Link className="site-action" href="/">
-          Вернуться в каталог
+          Torna al catalogo
         </Link>
       </section>
     </main>

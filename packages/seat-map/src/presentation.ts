@@ -2,10 +2,10 @@ import type { MapSeat, VenueMapViewProps } from './types.js';
 
 const colors = [0x2563eb, 0x7c3aed, 0x059669, 0xd97706, 0xdb2777, 0x0891b2];
 export const stateLabels: Record<MapSeat['state'], string> = {
-  AVAILABLE: 'Доступно',
-  HELD: 'Временно забронировано',
-  SOLD: 'Продано',
-  DISABLED: 'Недоступно',
+  AVAILABLE: 'Libero',
+  HELD: 'Riservato',
+  SOLD: 'Venduto',
+  DISABLED: 'Non disponibile',
 };
 export function categoryColor(id: string): number {
   let hash = 0;
@@ -19,8 +19,8 @@ export function canSelect(seat: MapSeat, props: VenueMapViewProps): boolean {
   );
 }
 export function describeSeat(seat: MapSeat, currency = 'EUR'): string {
-  const price = new Intl.NumberFormat('ru', { style: 'currency', currency }).format(
+  const price = new Intl.NumberFormat('it', { style: 'currency', currency }).format(
     seat.priceMinor / 100,
   );
-  return `Ряд ${seat.row}, место ${seat.number} · ${seat.categoryName} · ${price} · ${stateLabels[seat.state]}`;
+  return `Fila ${seat.row}, posto ${seat.number} · ${seat.categoryName} · ${price} · ${stateLabels[seat.state]}`;
 }

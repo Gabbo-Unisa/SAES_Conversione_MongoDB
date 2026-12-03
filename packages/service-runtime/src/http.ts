@@ -23,7 +23,7 @@ export function parseInput<T>(schema: z.ZodType<T>, input: unknown): T {
     const key = issue.path.join('.') || 'form';
     (fields[key] ??= []).push(issue.message);
   }
-  throw new ApiError(422, 'VALIDATION_FAILED', 'Проверьте заполненные поля.', fields);
+  throw new ApiError(422, 'VALIDATION_FAILED', 'Controlla i campi compilati.', fields);
 }
 
 export function requestContext(
@@ -115,16 +115,19 @@ export class ApiExceptionFilter implements ExceptionFilter {
     const response = host.switchToHttp().getResponse<Response>();
     const status = exception instanceof HttpException ? exception.getStatus() : 500;
     const defaults: Record<number, [string, string]> = {
-      400: ['BAD_REQUEST', 'Некорректный запрос.'],
-      401: ['UNAUTHENTICATED', 'Войдите в аккаунт.'],
-      403: ['FORBIDDEN', 'Недостаточно прав.'],
-      404: ['NOT_FOUND', 'Объект не найден.'],
-      413: ['PAYLOAD_TOO_LARGE', 'Файл слишком большой. Максимум 5 MiB.'],
-      415: ['UNSUPPORTED_MEDIA_TYPE', 'Этот тип файла не поддерживается.'],
-      429: ['RATE_LIMITED', 'Слишком много запросов. Повторите позже.'],
-      503: ['DEPENDENCY_UNAVAILABLE', 'Сервис временно недоступен. Повторите позже.'],
+      400: ['BAD_REQUEST', 'Richiesta non valida.'],
+      401: ['UNAUTHENTICATED', 'Accedi al tuo account.'],
+      403: ['FORBIDDEN', 'Permessi insufficienti.'],
+      404: ['NOT_FOUND', 'Elemento non trovato.'],
+      413: ['PAYLOAD_TOO_LARGE', 'File troppo grande. Al massimo 5 MiB.'],
+      415: ['UNSUPPORTED_MEDIA_TYPE', 'Questo tipo di file non è supportato.'],
+      429: ['RATE_LIMITED', 'Troppe richieste. Riprova più tardi.'],
+      503: ['DEPENDENCY_UNAVAILABLE', 'Servizio non disponibile al momento. Riprova più tardi.'],
     };
-    const [code, message] = defaults[status] ?? ['INTERNAL_ERROR', 'Не удалось выполнить запрос.'];
+    const [code, message] = defaults[status] ?? [
+      'INTERNAL_ERROR',
+      'Impossibile completare la richiesta.',
+    ];
     const error = exception instanceof ApiError ? exception.getResponse() : { code, message };
     if (status === 429 || status === 503) response.setHeader('retry-after', '5');
     response.setHeader('cache-control', 'no-store');

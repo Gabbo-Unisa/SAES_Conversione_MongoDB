@@ -12,7 +12,7 @@ export class OrderReader {
         where: { id, buyerSubject: buyer },
         include: { items: { orderBy: [{ row: 'asc' }, { number: 'asc' }] }, refund: true },
       });
-      if (!order) throw new ApiError(404, 'NOT_FOUND', 'Заказ не найден.');
+      if (!order) throw new ApiError(404, 'NOT_FOUND', 'Ordine non trovato.');
       return orderView(order, await decisionTime(tx));
     });
   }

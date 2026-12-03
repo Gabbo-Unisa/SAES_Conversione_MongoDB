@@ -21,7 +21,7 @@ export class TokenVerifier {
   }
   private async verify(authorization: string | undefined): Promise<JWTPayload> {
     const match = authorization?.match(/^Bearer ([A-Za-z0-9_.-]+)$/);
-    if (!match?.[1]) throw new ApiError(401, 'UNAUTHENTICATED', 'Войдите в аккаунт.');
+    if (!match?.[1]) throw new ApiError(401, 'UNAUTHENTICATED', 'Accedi al tuo account.');
     try {
       const { payload } = await jwtVerify(match[1], this.keys, {
         issuer: this.issuer,
@@ -32,18 +32,18 @@ export class TokenVerifier {
       return payload;
     } catch (error) {
       if (error instanceof errors.JOSEError && !(error instanceof errors.JWKSTimeout))
-        throw new ApiError(401, 'UNAUTHENTICATED', 'Недействительный токен.');
+        throw new ApiError(401, 'UNAUTHENTICATED', 'Token non valido.');
       throw new ApiError(
         503,
         'IDENTITY_UNAVAILABLE',
-        'Проверка учётной записи временно недоступна.',
+        'La verifica dell’account non è disponibile al momento.',
       );
     }
   }
   async user(authorization: string | undefined): Promise<UserIdentity> {
     const claims = await this.verify(authorization);
     if (claims.azp !== 'eventflow-bff' || !claims.sub || !z.email().safeParse(claims.email).success)
-      throw new ApiError(401, 'UNAUTHENTICATED', 'Требуется пользовательская учётная запись.');
+      throw new ApiError(401, 'UNAUTHENTICATED', 'Serve un account utente.');
     return {
       subject: claims.sub,
       email: String(claims.email).trim().toLowerCase(),
@@ -63,19 +63,19 @@ export class TokenVerifier {
       !z.email().safeParse(claims.email).success ||
       claims.email_verified !== true
     )
-      throw new ApiError(403, 'FORBIDDEN', 'Требуется подтверждённая учётная запись оператора.');
+      throw new ApiError(403, 'FORBIDDEN', 'Serve un account operatore confermato.');
     if (
       !roles.success ||
       !roles.data.roles.includes('ops-view') ||
       (recover && !roles.data.roles.includes('ops-recover'))
     )
-      throw new ApiError(403, 'FORBIDDEN', 'Недостаточно полномочий оператора.');
+      throw new ApiError(403, 'FORBIDDEN', 'Permessi da operatore insufficienti.');
     if (
       typeof claims.iat !== 'number' ||
       Date.now() / 1000 - claims.iat > 300 ||
       claims.iat > Date.now() / 1000 + 5
     )
-      throw new ApiError(401, 'UNAUTHENTICATED', 'Обновите операторскую сессию.');
+      throw new ApiError(401, 'UNAUTHENTICATED', 'Aggiorna la sessione da operatore.');
     return { subject: claims.sub, canRecover: roles.data.roles.includes('ops-recover') };
   }
   async service(authorization: string | undefined, clientId: string, role: string) {
@@ -87,7 +87,7 @@ export class TokenVerifier {
       !roles.success ||
       !roles.data.roles.includes(role)
     )
-      throw new ApiError(403, 'FORBIDDEN', 'Требуется служебное полномочие.');
+      throw new ApiError(403, 'FORBIDDEN', 'Serve un permesso di servizio.');
     return { subject: claims.sub };
   }
 }

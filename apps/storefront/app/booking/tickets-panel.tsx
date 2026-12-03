@@ -43,24 +43,24 @@ function ManualCode({
   async function copy(value: string) {
     try {
       await navigator.clipboard.writeText(value);
-      setFeedback('Код скопирован.');
+      setFeedback('Codice copiato.');
     } catch {
-      setFeedback('Выделите и скопируйте код вручную.');
+      setFeedback('Seleziona e copia il codice a mano.');
     }
   }
-  if (code.isPending) return <p role="status">Загружаем код…</p>;
+  if (code.isPending) return <p role="status">Carico il codice…</p>;
   if (code.isError)
     return (
       <Alert>
-        Код не загрузился. <Button onClick={() => void code.refetch()}>Повторить</Button>
+        Il codice non si è caricato. <Button onClick={() => void code.refetch()}>Riprova</Button>
       </Alert>
     );
   return (
     <div className="buyer-ticket-code">
-      <p>Покажите код сотруднику, если QR не считывается.</p>
+      <p>Mostra il codice all’addetto se il QR non si legge.</p>
       <code>{code.data}</code>
       <Button variant="secondary" onClick={() => void copy(code.data)}>
-        Скопировать код
+        Copia il codice
       </Button>
       <p role="status">{feedback}</p>
     </div>
@@ -81,7 +81,7 @@ function Ticket({
   const [showQr, setShowQr] = useState(false);
   const [imageFailed, setImageFailed] = useState(false);
   const [showCode, setShowCode] = useState(false);
-  const seat = `Ряд ${ticket.row}, место ${ticket.number}`;
+  const seat = `Fila ${ticket.row}, posto ${ticket.number}`;
 
   return (
     <li className="buyer-ticket">
@@ -90,21 +90,21 @@ function Ticket({
       <Button
         variant="secondary"
         aria-expanded={showQr}
-        aria-label={`${showQr ? 'Скрыть QR' : 'Показать QR'}: ${seat}`}
+        aria-label={`${showQr ? 'Nascondi il QR' : 'Mostra il QR'}: ${seat}`}
         onClick={() => setShowQr(!showQr)}
       >
-        {showQr ? 'Скрыть QR' : 'Показать QR'}
+        {showQr ? 'Nascondi il QR' : 'Mostra il QR'}
       </Button>
       {showQr &&
         (imageFailed ? (
           <Alert>
-            QR не загрузился. <Button onClick={() => setImageFailed(false)}>Повторить</Button>
+            Il QR non si è caricato. <Button onClick={() => setImageFailed(false)}>Riprova</Button>
           </Alert>
         ) : (
           <img
             className="buyer-ticket-qr"
             src={`/api/v1/orders/${orderId}/tickets/${ticket.id}/qr`}
-            alt={`QR для входа. ${seat}`}
+            alt={`QR per l’ingresso. ${seat}`}
             width={240}
             height={240}
             onError={() => setImageFailed(true)}
@@ -113,10 +113,10 @@ function Ticket({
       <Button
         variant="secondary"
         aria-expanded={showCode}
-        aria-label={`${showCode ? 'Скрыть код' : 'Показать код для ручного ввода'}: ${seat}`}
+        aria-label={`${showCode ? 'Nascondi il codice' : 'Mostra il codice da inserire a mano'}: ${seat}`}
         onClick={() => setShowCode(!showCode)}
       >
-        {showCode ? 'Скрыть код' : 'Показать код для ручного ввода'}
+        {showCode ? 'Nascondi il codice' : 'Mostra il codice da inserire a mano'}
       </Button>
       {showCode && <ManualCode api={api} buyer={buyer} orderId={orderId} ticketId={ticket.id} />}
     </li>
@@ -144,7 +144,7 @@ export function TicketsPanel({
         cache: 'no-store',
       });
       if (response.response.status === 404) return null;
-      if (!response.data) throw new Error('Не удалось загрузить билеты.');
+      if (!response.data) throw new Error('Impossibile caricare i biglietti.');
       return response.data.tickets;
     },
     refetchInterval: (query) =>
@@ -166,7 +166,7 @@ export function TicketsPanel({
   });
   return (
     <section className="tickets-panel" aria-labelledby={headingId}>
-      <h2 id={headingId}>Билеты</h2>
+      <h2 id={headingId}>Biglietti</h2>
       {event.data && (
         <p>
           <time dateTime={event.data.startsAt}>
@@ -178,12 +178,12 @@ export function TicketsPanel({
       )}
       {tickets.isError ? (
         <Alert>
-          Не удалось загрузить билеты.{' '}
-          <Button onClick={() => void tickets.refetch()}>Повторить</Button>
+          Impossibile caricare i biglietti.{' '}
+          <Button onClick={() => void tickets.refetch()}>Riprova</Button>
         </Alert>
       ) : tickets.data ? (
         <>
-          <p>Покажите QR своего места на входе.</p>
+          <p>Mostra all’ingresso il QR del tuo posto.</p>
           <ul className="buyer-tickets">
             {tickets.data.map((ticket) => (
               <Ticket key={ticket.id} ticket={ticket} orderId={order.id} api={api} buyer={buyer} />
@@ -191,7 +191,7 @@ export function TicketsPanel({
           </ul>
         </>
       ) : (
-        <p role="status">Готовим билеты…</p>
+        <p role="status">Preparo i biglietti…</p>
       )}
     </section>
   );

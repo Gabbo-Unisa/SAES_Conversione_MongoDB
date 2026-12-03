@@ -33,7 +33,7 @@ export function createAdmission(options = {}, now = () => performance.now()) {
     response.end(
       JSON.stringify({
         code: status === 429 ? 'RATE_LIMITED' : 'HTTP_BUSY',
-        message: 'Сервис занят. Повторите запрос позже.',
+        message: 'Il servizio è occupato. Riprova più tardi.',
         requestId,
         retryable: true,
       }),

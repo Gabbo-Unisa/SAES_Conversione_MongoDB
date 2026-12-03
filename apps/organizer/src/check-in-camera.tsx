@@ -66,8 +66,10 @@ export function CheckInCamera({ onCode }: { onCode: (code: string) => void }) {
   return (
     <>
       <video ref={video} className="check-in-video" playsInline muted hidden={state !== 'READY'} />
-      {state === 'STARTING' && <p role="status">Открываем камеру…</p>}
-      {state === 'FAILED' && <Alert>Камера недоступна. Введите код билета вручную.</Alert>}
+      {state === 'STARTING' && <p role="status">Apro la fotocamera…</p>}
+      {state === 'FAILED' && (
+        <Alert>Fotocamera non disponibile. Inserisci a mano il codice del biglietto.</Alert>
+      )}
     </>
   );
 }

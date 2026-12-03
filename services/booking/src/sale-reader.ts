@@ -15,7 +15,7 @@ export class SaleReader {
         where: { id },
         include: { seats: { orderBy: [{ row: 'asc' }, { number: 'asc' }] } },
       });
-      if (!sale) throw new ApiError(404, 'NOT_FOUND', 'Продажа не найдена.');
+      if (!sale) throw new ApiError(404, 'NOT_FOUND', 'Vendita non trovata.');
       const [clock] = await tx.$queryRaw<{ now: Date }[]>`SELECT clock_timestamp() AS now`;
       if (!clock) throw new Error('Database clock unavailable');
       return {

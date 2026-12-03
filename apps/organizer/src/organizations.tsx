@@ -12,7 +12,7 @@ import { SalesStatistics } from './sales-statistics';
 import { OrderRefunds } from './order-refunds';
 
 const input = z.object({
-  name: z.string().trim().min(2, 'Минимум 2 символа').max(100, 'Максимум 100 символов'),
+  name: z.string().trim().min(2, 'Almeno 2 caratteri').max(100, 'Al massimo 100 caratteri'),
 });
 
 export function Organizations({
@@ -43,8 +43,8 @@ export function Organizations({
     <section className="workspace">
       <div className="section-heading">
         <div>
-          <p className="eyebrow">Ваша команда</p>
-          <h1>Организации</h1>
+          <p className="eyebrow">La tua organizzazione</p>
+          <h1>Organizzazioni</h1>
         </div>
         <Button
           onClick={() => {
@@ -52,13 +52,13 @@ export function Organizations({
             setOpen(true);
           }}
         >
-          Создать организацию
+          Crea un’organizzazione
         </Button>
       </div>
       <ErrorMessage error={list.error} />
       {list.isPending && <Loading />}
       {list.data && (
-        <div className="organization-tabs" aria-label="Организации">
+        <div className="organization-tabs" aria-label="Organizzazioni">
           {list.data.organizations.map((org) => (
             <button
               className={org.id === activeId ? 'organization-tab active' : 'organization-tab'}
@@ -73,27 +73,27 @@ export function Organizations({
         </div>
       )}
       {list.data?.organizations.length === 0 && !selected && (
-        <EmptyState title="Начните со своей команды">
-          Создайте организацию, пригласите участников и сохраните первое мероприятие.
+        <EmptyState title="Inizia dalla tua organizzazione">
+          Crea un’organizzazione, invita i membri e salva il primo evento.
         </EmptyState>
       )}
       {activeId && <Organization key={activeId} id={activeId} />}
       <Dialog
         open={open}
         onOpenChange={setOpen}
-        title="Новая организация"
-        description="Вы станете владельцем и сможете приглашать участников."
+        title="Nuova organizzazione"
+        description="Ne diventerai il gestore e potrai invitare i membri."
       >
         <form onSubmit={form.handleSubmit((data) => create.mutate(data))}>
           <Field
-            label="Название организации"
+            label="Nome dell’organizzazione"
             maxLength={100}
             error={form.formState.errors.name?.message}
             {...form.register('name')}
           />
           <ErrorMessage error={create.error} />
           <Button type="submit" disabled={create.isPending}>
-            {create.isPending ? 'Создание…' : 'Создать'}
+            {create.isPending ? 'Creazione…' : 'Crea'}
           </Button>
         </form>
       </Dialog>
@@ -138,17 +138,17 @@ function Organization({ id }: { id: string }) {
               setEditing(true);
             }}
           >
-            Переименовать
+            Rinomina
           </Button>
         )}
       </div>
-      <nav className="section-tabs" aria-label="Разделы организации">
+      <nav className="section-tabs" aria-label="Sezioni dell’organizzazione">
         {org.data.role !== 'STAFF' && (
           <Button
             variant={tab === 'orders' ? 'primary' : 'secondary'}
             onClick={() => setTab('orders')}
           >
-            Заказы
+            Ordini
           </Button>
         )}
         {org.data.role !== 'STAFF' && (
@@ -156,18 +156,18 @@ function Organization({ id }: { id: string }) {
             variant={tab === 'statistics' ? 'primary' : 'secondary'}
             onClick={() => setTab('statistics')}
           >
-            Статистика
+            Statistiche
           </Button>
         )}
         <Button
           variant={tab === 'events' ? 'primary' : 'secondary'}
           onClick={() => setTab('events')}
         >
-          Мероприятия
+          Eventi
         </Button>
         {org.data.role === 'OWNER' && (
           <Button variant={tab === 'team' ? 'primary' : 'secondary'} onClick={() => setTab('team')}>
-            Команда
+            Membri
           </Button>
         )}
       </nav>
@@ -183,18 +183,18 @@ function Organization({ id }: { id: string }) {
       <Dialog
         open={editing}
         onOpenChange={setEditing}
-        title="Название организации"
-        description="Новое название будет видно всем участникам."
+        title="Nome dell’organizzazione"
+        description="Il nuovo nome sarà visibile a tutti i membri."
       >
         <form onSubmit={form.handleSubmit((data) => rename.mutate(data))}>
           <Field
-            label="Название"
+            label="Nome"
             error={form.formState.errors.name?.message}
             {...form.register('name')}
           />
           <ErrorMessage error={rename.error} />
           <Button type="submit" disabled={rename.isPending}>
-            Сохранить
+            Salva
           </Button>
         </form>
       </Dialog>

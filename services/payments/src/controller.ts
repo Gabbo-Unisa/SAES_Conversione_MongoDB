@@ -56,7 +56,7 @@ export class PaymentController {
     @Res({ passthrough: true }) response: Response,
   ) {
     if (!(this.provider instanceof FakePaymentProvider))
-      throw new ApiError(404, 'NOT_FOUND', 'Маршрут не найден.');
+      throw new ApiError(404, 'NOT_FOUND', 'Percorso non trovato.');
     const buyer = await this.buyer(auth);
     const orderId = parseInput(z.uuid(), id).toLowerCase();
     const { outcome } = parseInput(
@@ -70,7 +70,11 @@ export class PaymentController {
       !attempt.providerPaymentId ||
       !['REQUIRES_ACTION', 'PROCESSING'].includes(attempt.state)
     )
-      throw new ApiError(409, 'PAYMENT_NOT_PAYABLE', 'Платёж сейчас нельзя выполнить.');
+      throw new ApiError(
+        409,
+        'PAYMENT_NOT_PAYABLE',
+        'Al momento il pagamento non si può eseguire.',
+      );
     await this.provider.confirm(attempt.providerPaymentId, outcome);
     await this.process.wake(attempt.id);
     response.setHeader('cache-control', 'no-store');

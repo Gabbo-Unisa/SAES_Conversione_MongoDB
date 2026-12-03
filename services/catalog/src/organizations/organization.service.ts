@@ -15,7 +15,11 @@ export class OrganizationService {
         (await tx.organization.count({ where: { createdBy: actor.subject } })) >=
         MAX_ORGANIZATIONS_CREATED_PER_ACCOUNT
       )
-        throw new ApiError(409, 'ORGANIZATION_LIMIT', 'В демо можно создать до пяти организаций.');
+        throw new ApiError(
+          409,
+          'ORGANIZATION_LIMIT',
+          'Nella demo puoi creare al massimo cinque organizzazioni.',
+        );
       const organization = await tx.organization.create({
         data: {
           name,

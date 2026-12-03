@@ -20,15 +20,15 @@ export class AvailabilityService {
         where: { id: eventId, organizationId },
         include: { publication: true },
       });
-      if (!event) throw new ApiError(404, 'NOT_FOUND', 'Мероприятие не найдено.');
+      if (!event) throw new ApiError(404, 'NOT_FOUND', 'Evento non trovato.');
       const publication = event.publication;
       if (publication?.state !== 'PUBLISHED')
-        throw new ApiError(409, 'NOT_PUBLISHED', 'Дождитесь подтверждения публикации.');
+        throw new ApiError(409, 'NOT_PUBLISHED', 'Attendi la conferma della pubblicazione.');
       if (publication.commandVersion !== expectedVersion)
         throw new ApiError(
           409,
           'COMMAND_CHANGED',
-          'Состояние продаж уже изменено. Обновите страницу.',
+          'Lo stato della vendita è già cambiato. Ricarica la pagina.',
         );
       if (publication.desiredPaused === paused)
         return tx.publication.findUniqueOrThrow({ where: { eventId }, select: publicationSelect });

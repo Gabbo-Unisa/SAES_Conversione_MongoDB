@@ -13,14 +13,14 @@ export function EventList({
   return (
     <div id="catalog">
       <div className="results-heading">
-        <h2>Ближайшие мероприятия</h2>
-        <p>Найдено: {result.total}</p>
+        <h2>Prossimi eventi</h2>
+        <p>Trovati: {result.total}</p>
       </div>
       {result.events.length === 0 ? (
         <div className="empty">
-          <h2>{result.total ? 'На этой странице нет мероприятий' : 'Мероприятий не найдено'}</h2>
-          <p>Попробуйте изменить фильтры или загляните позже.</p>
-          <Link href="/">Сбросить фильтры</Link>
+          <h2>{result.total ? 'Nessun evento in questa pagina' : 'Nessun evento trovato'}</h2>
+          <p>Prova a cambiare i filtri o torna più tardi.</p>
+          <Link href="/">Azzera i filtri</Link>
         </div>
       ) : (
         <div className="public-event-grid">
@@ -30,13 +30,13 @@ export function EventList({
         </div>
       )}
       {result.pages > 1 && (
-        <nav className="pagination" aria-label="Страницы каталога">
-          {result.page > 1 && <Link href={pageLink(search, result.page - 1)}>← Предыдущая</Link>}
+        <nav className="pagination" aria-label="Pagine del catalogo">
+          {result.page > 1 && <Link href={pageLink(search, result.page - 1)}>← Precedente</Link>}
           <span aria-current="page">
-            Страница {result.page} из {result.pages}
+            Pagina {result.page} di {result.pages}
           </span>
           {result.page < result.pages && (
-            <Link href={pageLink(search, result.page + 1)}>Следующая →</Link>
+            <Link href={pageLink(search, result.page + 1)}>Successiva →</Link>
           )}
         </nav>
       )}

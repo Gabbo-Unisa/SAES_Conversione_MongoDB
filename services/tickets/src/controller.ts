@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { Database } from './database';
 import { QrCredentials } from './qr-credentials';
 
-const missingTicket = () => new ApiError(404, 'NOT_FOUND', 'Билет не найден.');
+const missingTicket = () => new ApiError(404, 'NOT_FOUND', 'Biglietto non trovato.');
 
 @Controller('api/v1/orders/:id/tickets')
 export class TicketController {
@@ -66,9 +66,9 @@ export class TicketController {
   private async assertActive(orderId: string) {
     const gate = await this.db.refundGate.findUnique({ where: { orderId } });
     if (gate?.state === 'LOCKED')
-      throw new ApiError(409, 'REFUND_PENDING', 'Билеты заблокированы на время возврата.');
+      throw new ApiError(409, 'REFUND_PENDING', 'Biglietti bloccati durante il rimborso.');
     if (gate?.state === 'REVOKED')
-      throw new ApiError(410, 'REFUNDED', 'Билеты аннулированы после возврата.');
+      throw new ApiError(410, 'REFUNDED', 'Biglietti annullati dopo il rimborso.');
   }
 
   private async ownedOrder(authorization: string | undefined, id: string) {

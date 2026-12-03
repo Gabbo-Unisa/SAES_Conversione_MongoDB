@@ -78,7 +78,7 @@ export function Badge({ children }: { children: ReactNode }) {
 export function Loading() {
   return (
     <div className="ef-skeleton" role="status">
-      Загрузка…
+      Caricamento…
     </div>
   );
 }
@@ -118,7 +118,7 @@ export function Dialog({
           <DialogPrimitive.Description>{description}</DialogPrimitive.Description>
           {children}
           <DialogPrimitive.Close asChild>
-            <Button variant="secondary">Закрыть</Button>
+            <Button variant="secondary">Chiudi</Button>
           </DialogPrimitive.Close>
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>

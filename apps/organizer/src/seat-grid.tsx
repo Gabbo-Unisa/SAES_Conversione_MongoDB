@@ -61,7 +61,7 @@ export function SeatGrid({
   }
   return (
     <fieldset className="configuration-section">
-      <legend>Схема мест</legend>
+      <legend>Mappa dei posti</legend>
       <button
         type="button"
         onClick={() => {
@@ -71,7 +71,7 @@ export function SeatGrid({
         }}
         disabled={!validSize}
       >
-        {visual ? 'Открыть сетку мест' : 'Открыть конструктор зала'}
+        {visual ? 'Apri la griglia dei posti' : 'Apri l’editor della sala'}
       </button>
       {visual && layout.map ? (
         <VenueEditor
@@ -85,7 +85,7 @@ export function SeatGrid({
         <>
           <div className="grid-tools">
             <Field
-              label="Рядов"
+              label="File"
               type="number"
               min={1}
               max={50}
@@ -95,7 +95,7 @@ export function SeatGrid({
               onChange={(event) => resize(Number(event.target.value), layout.columns)}
             />
             <Field
-              label="Мест в ряду"
+              label="Posti per fila"
               type="number"
               min={1}
               max={50}
@@ -105,7 +105,7 @@ export function SeatGrid({
               onChange={(event) => resize(layout.rows, Number(event.target.value))}
             />
             <Select
-              label="Категория по умолчанию"
+              label="Categoria predefinita"
               value={layout.defaultCategoryId}
               onChange={(event) => onChange({ ...layout, defaultCategoryId: event.target.value })}
             >
@@ -117,24 +117,24 @@ export function SeatGrid({
             </Select>
           </div>
           <p className="muted">
-            До 1 000 мест. Выберите действие, затем нажмите на место. Кнопки доступны с клавиатуры;
-            × означает отключённое место.
+            Fino a 1.000 posti. Scegli un’azione, poi clicca su un posto. I pulsanti funzionano
+            anche da tastiera; × indica un posto disattivato.
           </p>
           {layout.map && (
-            <p className="muted">Размеры и расположение меняются в конструкторе зала.</p>
+            <p className="muted">Dimensioni e disposizione si cambiano nell’editor della sala.</p>
           )}
           <div className="grid-tools">
             <Select
-              label="Действие с местом"
+              label="Azione sul posto"
               value={mode}
               onChange={(event) => setMode(event.target.value)}
             >
-              <option value="category">Назначить категорию</option>
-              <option value="availability">Включить или отключить</option>
+              <option value="category">Assegna una categoria</option>
+              <option value="availability">Attiva o disattiva</option>
             </Select>
             {mode === 'category' && (
               <Select
-                label="Назначаемая категория"
+                label="Categoria da assegnare"
                 value={
                   categories.some((category) => category.id === categoryId)
                     ? categoryId
@@ -152,13 +152,13 @@ export function SeatGrid({
           </div>
           {!validSize ? (
             <p role="alert">
-              Укажите от 1 до 50 рядов и мест в ряду, суммарно не более 1 000 мест.
+              Indica da 1 a 50 file e posti per fila, per un totale di al massimo 1.000 posti.
             </p>
           ) : (
             <div
               className="seat-scroll"
               role="region"
-              aria-label="Редактор схемы мест"
+              aria-label="Editor della mappa dei posti"
               tabIndex={0}
             >
               <div
@@ -173,15 +173,15 @@ export function SeatGrid({
                   const categoryIndex = categories.findIndex(
                     (category) => category.id === selectedCategory,
                   );
-                  const name = categories[categoryIndex]?.name ?? 'Без категории';
+                  const name = categories[categoryIndex]?.name ?? 'Senza categoria';
                   return (
                     <button
                       type="button"
                       className={`seat-cell tone-${Math.max(categoryIndex, 0) % 4}`}
                       key={`${row}:${number}`}
                       aria-pressed={Boolean(change?.disabled)}
-                      aria-label={`Ряд ${row}, место ${number}, ${name}${change?.disabled ? ', отключено' : ''}`}
-                      title={`Ряд ${row}, место ${number} · ${name}`}
+                      aria-label={`Fila ${row}, posto ${number}, ${name}${change?.disabled ? ', disattivato' : ''}`}
+                      title={`Fila ${row}, posto ${number} · ${name}`}
                       onClick={() => changeSeat(row, number)}
                     >
                       {change?.disabled ? '×' : `${row}.${number}`}
@@ -192,7 +192,7 @@ export function SeatGrid({
             </div>
           )}
           <p role="status" className="muted">
-            Активных мест:{' '}
+            Posti attivi:{' '}
             {Math.max(
               0,
               layout.rows * layout.columns -

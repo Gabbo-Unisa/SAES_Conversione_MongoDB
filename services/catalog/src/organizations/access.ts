@@ -10,9 +10,9 @@ export async function requireMembership(
   const membership = await tx.membership.findUnique({
     where: { organizationId_userSubject: { organizationId, userSubject: actor.subject } },
   });
-  if (!membership) throw new ApiError(404, 'NOT_FOUND', 'Организация не найдена.');
+  if (!membership) throw new ApiError(404, 'NOT_FOUND', 'Organizzazione non trovata.');
   if (roles && !roles.includes(membership.role))
-    throw new ApiError(403, 'FORBIDDEN', 'Недостаточно прав для этого действия.');
+    throw new ApiError(403, 'FORBIDDEN', 'Non hai i permessi per questa azione.');
   return membership;
 }
 

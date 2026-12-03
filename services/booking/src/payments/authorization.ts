@@ -27,7 +27,7 @@ export class PaymentAuthorization {
       const order = await tx.order.findFirst({
         where: { id, ...(buyer ? { buyerSubject: buyer } : {}) },
       });
-      if (!order) throw new ApiError(404, 'NOT_FOUND', 'Заказ не найден.');
+      if (!order) throw new ApiError(404, 'NOT_FOUND', 'Ordine non trovato.');
       if (serialized) {
         await lockSlot(tx, order.buyerSubject, order.saleId);
         const current = await lockOrder(tx, id);
@@ -39,14 +39,18 @@ export class PaymentAuthorization {
   async authorize(id: string, attemptId: string, buyer: string, provider: 'fake' | 'stripe') {
     return transaction(this.db, async (tx) => {
       const found = await tx.order.findFirst({ where: { id, buyerSubject: buyer } });
-      if (!found) throw new ApiError(404, 'NOT_FOUND', 'Заказ не найден.');
+      if (!found) throw new ApiError(404, 'NOT_FOUND', 'Ordine non trovato.');
       await lockSlot(tx, buyer, found.saleId);
       const order = await lockOrder(tx, id);
       const now = await decisionTime(tx);
       const result = snapshot(order, now);
       const existing = await tx.paymentAuthorization.findUnique({ where: { orderId: id } });
       if (existing && (existing.attemptId !== attemptId || existing.provider !== provider))
-        throw new ApiError(409, 'PAYMENT_ATTEMPT_EXISTS', 'Для заказа уже создана попытка оплаты.');
+        throw new ApiError(
+          409,
+          'PAYMENT_ATTEMPT_EXISTS',
+          'Per questo ordine esiste già un tentativo di pagamento.',
+        );
       if (!existing && result.state === 'HELD')
         await tx.paymentAuthorization.create({ data: { attemptId, orderId: id, provider } });
       return result;

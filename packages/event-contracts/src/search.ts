@@ -37,14 +37,14 @@ export const searchQuerySchema = z
   })
   .refine((value) => !value.from || !value.to || value.from <= value.to, {
     path: ['to'],
-    message: 'Проверьте диапазон дат.',
+    message: 'Controlla l’intervallo di date.',
   })
   .refine(
     (value) =>
       value.minPriceMinor === undefined ||
       value.maxPriceMinor === undefined ||
       value.minPriceMinor <= value.maxPriceMinor,
-    { path: ['maxPriceMinor'], message: 'Проверьте диапазон цены.' },
+    { path: ['maxPriceMinor'], message: 'Controlla l’intervallo di prezzo.' },
   );
 export type SearchQuery = z.infer<typeof searchQuerySchema>;
 export const searchPageSchema = z.strictObject({

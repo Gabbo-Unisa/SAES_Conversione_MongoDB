@@ -24,8 +24,8 @@ export class DeliverInvitation {
     return this.mail.send(
       id,
       invitation.email,
-      'Приглашение в команду EventFlow',
-      ['Войдите в EventFlow с адресом, на который отправлено приглашение.', url.href].join('\n\n'),
+      'Invito a un’organizzazione su SAES-OPS',
+      ['Accedi a SAES-OPS con l’indirizzo a cui è stato inviato l’invito.', url.href].join('\n\n'),
     );
   }
 }

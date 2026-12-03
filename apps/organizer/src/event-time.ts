@@ -17,10 +17,10 @@ export function localTimeChoices(value: string, zone: string) {
 export function localTimeToUtc(value: string, zone: string, offset: string) {
   const choices = localTimeChoices(value, zone);
   if (choices.length === 0)
-    throw new Error('Такого локального времени нет: часы переведены вперёд.');
+    throw new Error('Quest’ora locale non esiste: gli orologi vanno avanti di un’ora.');
   const selected =
     choices.length === 1 ? choices[0] : choices.find((item) => item.offset === offset);
-  if (!selected) throw new Error('Это время встречается дважды. Выберите смещение UTC.');
+  if (!selected) throw new Error('Quest’ora compare due volte. Scegli lo scarto da UTC.');
   return selected.instant;
 }
 export function utcToLocal(value: string, zone: string) {
@@ -33,10 +33,10 @@ export function utcToLocal(value: string, zone: string) {
 export function parsePrice(value: string) {
   const normalized = value.trim().replace(',', '.');
   if (!/^\d+(?:\.\d{1,2})?$/.test(normalized))
-    throw new Error('Укажите цену в евро, максимум два знака после запятой.');
+    throw new Error('Indica il prezzo in euro, con al massimo due decimali.');
   const [whole, fraction = ''] = normalized.split('.');
   const price = Number(whole) * 100 + Number(fraction.padEnd(2, '0'));
   if (!Number.isSafeInteger(price) || price <= 0 || price > 100_000_000)
-    throw new Error('Проверьте цену: нужна положительная сумма в допустимом диапазоне.');
+    throw new Error('Controlla il prezzo: serve un importo positivo entro i limiti ammessi.');
   return price;
 }

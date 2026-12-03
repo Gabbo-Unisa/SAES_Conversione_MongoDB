@@ -7,23 +7,24 @@ export class SearchInputError extends Error {}
 export function priceMinor(value: string | string[] | undefined) {
   if (value === undefined || value === '') return undefined;
   if (typeof value !== 'string' || !/^\d{1,7}(?:[.,]\d{1,2})?$/.test(value))
-    throw new SearchInputError('Введите цену в евро, с точностью до цента.');
+    throw new SearchInputError('Inserisci un prezzo in euro, al massimo con i centesimi.');
   const [whole, fraction = ''] = value.replace(',', '.').split('.');
   const minor = Number(whole) * 100 + Number(fraction.padEnd(2, '0'));
-  if (minor > 100_000_000) throw new SearchInputError('Цена не должна превышать 1 000 000 €.');
+  if (minor > 100_000_000) throw new SearchInputError('Il prezzo non può superare 1.000.000 €.');
   return minor;
 }
 export async function searchEvents(search: Search) {
   const keys = ['q', 'city', 'from', 'to', 'page', 'pageSize', 'sort', 'minPrice', 'maxPrice'];
   for (const key of keys)
-    if (Array.isArray(search[key])) throw new SearchInputError('Укажите каждый фильтр один раз.');
+    if (Array.isArray(search[key]))
+      throw new SearchInputError('Indica ogni filtro una sola volta.');
   const text = (key: string) => (typeof search[key] === 'string' ? search[key] : '');
   const { client } = createApiClient(process.env.BFF_URL ?? 'http://127.0.0.1:4000');
   const sort = text('sort') || (text('q') ? 'relevance' : 'date');
   const minPriceMinor = priceMinor(search.minPrice),
     maxPriceMinor = priceMinor(search.maxPrice);
   if (!['relevance', 'date', 'price_asc', 'price_desc'].includes(sort))
-    throw new SearchInputError('Выберите порядок сортировки из списка.');
+    throw new SearchInputError('Scegli un ordinamento dall’elenco.');
   return unwrap(
     await client.GET('/api/v1/search/events', {
       cache: 'no-store',

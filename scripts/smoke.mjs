@@ -107,8 +107,8 @@ await checkProcess(
   '/',
   async (response, origin) => {
     const html = await response.text();
-    assert.match(html, /EventFlow/);
-    assert.match(html, /<html lang="ru"/);
+    assert.match(html, /SAES-OPS/);
+    assert.match(html, /<html lang="it"/);
     const asset = html.match(/href="([^"]+\.css[^"]*)"/)[1];
     const responseAsset = await fetch(origin + asset, probeOptions);
     assert.equal(responseAsset.status, 200);
@@ -131,7 +131,7 @@ await checkProcess(
   '/organizer/',
   async (response, origin) => {
     const html = await response.text();
-    assert.match(html, /EventFlow/);
+    assert.match(html, /SAES-OPS/);
     const asset = html.match(/src="([^"]+\.js)"/)[1];
     assert.match(asset, /^\/organizer\/assets\//);
     const responseAsset = await fetch(origin + asset, probeOptions);

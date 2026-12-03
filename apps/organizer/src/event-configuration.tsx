@@ -31,7 +31,7 @@ export function EventConfiguration({
   const initial = event.configuration;
   const [city, setCity] = useState(initial?.city ?? '');
   const [address, setAddress] = useState(initial?.address ?? '');
-  const [timeZone, setTimeZone] = useState(initial?.timeZone ?? 'Europe/Chisinau');
+  const [timeZone, setTimeZone] = useState(initial?.timeZone ?? 'Europe/Rome');
   const [schedule, setSchedule] = useState(() => initialSchedule(initial));
   const [categories, setCategories] = useState<Category[]>(
     () =>
@@ -39,7 +39,7 @@ export function EventConfiguration({
         id: category.id,
         name: category.name,
         price: (category.priceMinor / 100).toFixed(2),
-      })) ?? [{ id: 'standard', name: 'Стандарт', price: '15.00' }],
+      })) ?? [{ id: 'standard', name: 'Standard', price: '15.00' }],
   );
   const [layout, setLayout] = useState<Schemas['EventConfiguration']['layout']>(
     initial?.layout ?? { rows: 5, columns: 10, defaultCategoryId: 'standard', overrides: [] },
@@ -68,7 +68,7 @@ export function EventConfiguration({
             return [field, localTimeToUtc(schedule[field].value, timeZone, schedule[field].offset)];
           } catch (error) {
             throw new Error(
-              `${dateLabels[field]}: ${error instanceof Error ? error.message : 'Проверьте дату.'}`,
+              `${dateLabels[field]}: ${error instanceof Error ? error.message : 'Controlla la data.'}`,
               { cause: error },
             );
           }
@@ -88,7 +88,7 @@ export function EventConfiguration({
         })),
       });
     } catch (error) {
-      setValidation(error instanceof Error ? error.message : 'Проверьте заполненные поля.');
+      setValidation(error instanceof Error ? error.message : 'Controlla i campi compilati.');
     }
   }
   function removeCategory(id: string) {
@@ -108,10 +108,10 @@ export function EventConfiguration({
     <form className="configuration-form" onSubmit={submit}>
       <fieldset disabled={save.isPending} className="configuration-fields">
         <fieldset className="configuration-section">
-          <legend>Место проведения</legend>
+          <legend>Luogo</legend>
           <div className="schedule-fields">
             <Field
-              label="Город"
+              label="Città"
               required
               minLength={2}
               maxLength={100}
@@ -119,7 +119,7 @@ export function EventConfiguration({
               onChange={(e) => setCity(e.target.value)}
             />
             <Field
-              label="Адрес площадки"
+              label="Indirizzo del luogo"
               required
               minLength={5}
               maxLength={250}
@@ -128,7 +128,7 @@ export function EventConfiguration({
             />
           </div>
           <Field
-            label="Часовой пояс IANA"
+            label="Fuso orario IANA"
             required
             value={timeZone}
             list="event-timezones"
@@ -142,17 +142,17 @@ export function EventConfiguration({
             }}
           />
           <datalist id="event-timezones">
-            <option value="Europe/Chisinau" />
-            <option value="Europe/Bucharest" />
+            <option value="Europe/Rome" />
+            <option value="Europe/London" />
             <option value="Europe/Berlin" />
             <option value="UTC" />
           </datalist>
         </fieldset>
         <fieldset className="configuration-section">
-          <legend>Расписание</legend>
+          <legend>Date e orari</legend>
           <p className="muted">
-            Все даты вводятся в часовом поясе площадки. Продажи заканчиваются не позже начала
-            мероприятия.
+            Tutte le date sono nel fuso orario del luogo. La vendita termina al più tardi all’inizio
+            dell’evento.
           </p>
           <EventSchedule
             zone={timeZone}
@@ -161,11 +161,11 @@ export function EventConfiguration({
           />
         </fieldset>
         <fieldset className="configuration-section">
-          <legend>Категории цен · EUR</legend>
+          <legend>Categorie di biglietto · EUR</legend>
           {categories.map((category, index) => (
             <div className="category-row" key={category.id}>
               <Field
-                label={`Категория ${index + 1}`}
+                label={`Categoria ${index + 1}`}
                 required
                 maxLength={60}
                 value={category.name}
@@ -178,7 +178,7 @@ export function EventConfiguration({
                 }
               />
               <Field
-                label={`Цена категории ${index + 1}, EUR`}
+                label={`Prezzo della categoria ${index + 1}, EUR`}
                 required
                 inputMode="decimal"
                 value={category.price}
@@ -193,15 +193,15 @@ export function EventConfiguration({
               <Button
                 variant="secondary"
                 disabled={categories.length === 1}
-                aria-label={`Удалить категорию ${index + 1}`}
+                aria-label={`Elimina la categoria ${index + 1}`}
                 onClick={() => removeCategory(category.id)}
               >
-                Удалить
+                Elimina
               </Button>
             </div>
           ))}
           <p className="muted">
-            При удалении категории её места перейдут в первую оставшуюся категорию.
+            Se elimini una categoria, i suoi posti passano alla prima categoria rimasta.
           </p>
           <Button
             variant="secondary"
@@ -211,13 +211,13 @@ export function EventConfiguration({
                 ...categories,
                 {
                   id: `category-${crypto.randomUUID().slice(0, 8)}`,
-                  name: `Категория ${categories.length + 1}`,
+                  name: `Categoria ${categories.length + 1}`,
                   price: '20.00',
                 },
               ])
             }
           >
-            Добавить категорию
+            Aggiungi una categoria
           </Button>
         </fieldset>
         <SeatGrid
@@ -229,7 +229,7 @@ export function EventConfiguration({
         {validation && <Alert>{validation}</Alert>}
         <ErrorMessage error={save.error} />
         <Button type="submit" disabled={save.isPending}>
-          Сохранить настройки
+          Salva le impostazioni
         </Button>
       </fieldset>
     </form>

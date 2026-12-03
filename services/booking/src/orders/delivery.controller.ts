@@ -23,7 +23,7 @@ export class DeliveryContextController {
       },
       select: { contactEmail: true },
     });
-    if (!order) throw new ApiError(404, 'NOT_FOUND', 'Заказ не найден.');
+    if (!order) throw new ApiError(404, 'NOT_FOUND', 'Ordine non trovato.');
     return { email: order.contactEmail ? this.contact.open(order.contactEmail, id) : null };
   }
 
@@ -35,7 +35,7 @@ export class DeliveryContextController {
       where: { id, state: 'REFUNDED', refund: { is: { state: 'SUCCEEDED' } } },
       select: { contactEmail: true },
     });
-    if (!order) throw new ApiError(404, 'NOT_FOUND', 'Заказ не найден.');
+    if (!order) throw new ApiError(404, 'NOT_FOUND', 'Ordine non trovato.');
     return { email: order.contactEmail ? this.contact.open(order.contactEmail, id) : null };
   }
 }

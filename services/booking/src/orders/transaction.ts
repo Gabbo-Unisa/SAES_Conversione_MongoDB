@@ -10,7 +10,11 @@ const adapterFailure = z.object({
   driverAdapterError: z.object({ cause: z.object({ originalCode: z.string() }) }),
 });
 const busy = () =>
-  new ApiError(503, 'BOOKING_BUSY', 'Бронирование занято. Повторите тот же запрос.');
+  new ApiError(
+    503,
+    'BOOKING_BUSY',
+    'Il sistema di prenotazione è occupato. Ripeti la stessa richiesta.',
+  );
 
 export async function transaction<T>(
   db: Database,
@@ -66,7 +70,7 @@ export async function lockOrder(tx: Transaction, id: string) {
   const [order] = await tx.$queryRaw<
     Order[]
   >`SELECT * FROM "Order" WHERE id = ${id}::uuid FOR UPDATE`;
-  if (!order) throw new ApiError(404, 'NOT_FOUND', 'Заказ не найден.');
+  if (!order) throw new ApiError(404, 'NOT_FOUND', 'Ordine non trovato.');
   return order;
 }
 

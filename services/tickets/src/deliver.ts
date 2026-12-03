@@ -23,9 +23,9 @@ export class DeliverTickets {
     return this.mail.send(
       id,
       email,
-      'Ваши билеты EventFlow готовы',
+      'I tuoi biglietti SAES-OPS sono pronti',
       [
-        'Ваши билеты готовы. Войдите в аккаунт EventFlow, чтобы открыть QR своего места.',
+        'I tuoi biglietti sono pronti. Accedi al tuo account SAES-OPS per vedere il QR del tuo posto.',
         new URL(`/orders/${id}`, this.config.PUBLIC_ORIGIN).href,
       ].join('\n\n'),
     );
@@ -37,9 +37,9 @@ export class DeliverTickets {
     return this.mail.send(
       operationId,
       email,
-      'Возврат оплаты EventFlow выполнен',
+      'Rimborso SAES-OPS eseguito',
       [
-        'Возврат полной стоимости заказа выполнен. Билеты аннулированы. Срок зачисления зависит от банка.',
+        'Il rimborso dell’intero ordine è stato eseguito. I biglietti sono annullati. I tempi di accredito dipendono dalla banca.',
         new URL(`/orders/${orderId}`, this.config.PUBLIC_ORIGIN).href,
       ].join('\n\n'),
     );

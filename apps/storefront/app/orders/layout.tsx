@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { SiteHeader } from '../site-header';
 import '../account-page.css';
 export const metadata = {
-  title: 'Мои заказы — EventFlow',
+  title: 'I miei ordini — SAES-OPS',
   robots: { index: false, follow: false },
 };
 export default function OrdersLayout({ children }: { children: ReactNode }) {
@@ -10,7 +10,7 @@ export default function OrdersLayout({ children }: { children: ReactNode }) {
     <main className="storefront-page account-page">
       <SiteHeader returnTo="/orders" />
       <div className="account-page-content">{children}</div>
-      <footer className="site-footer">EventFlow</footer>
+      <footer className="site-footer">SAES-OPS</footer>
     </main>
   );
 }

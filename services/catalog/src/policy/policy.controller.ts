@@ -31,7 +31,7 @@ export class PolicyController {
     );
     const snapshot = await this.policy.admission(scope);
     if (!snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot))
-      throw new ApiError(403, 'FORBIDDEN', 'Допуск для этого мероприятия недоступен.');
+      throw new ApiError(403, 'FORBIDDEN', 'Ingresso non consentito per questo evento.');
     return admissionWindowSchema.parse({
       admissionStartsAt: snapshot.admissionStartsAt,
       admissionEndsAt: snapshot.admissionEndsAt,

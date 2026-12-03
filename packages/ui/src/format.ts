@@ -1,4 +1,4 @@
-export const DISPLAY_LOCALE = 'ru';
+export const DISPLAY_LOCALE = 'it';
 
 const MINOR_UNITS_PER_AMOUNT = 100;
 const MAX_CACHED_CURRENCIES = 8;

@@ -19,11 +19,15 @@ function SalesChart({ series, currency }: Pick<Report, 'series' | 'currency'>) {
   const maximum = Math.max(...series.map((day) => day.revenueMinor));
   return (
     <figure className="sales-chart">
-      <figcaption>Подтверждённые продажи по дням, UTC</figcaption>
+      <figcaption>Vendite confermate per giorno, UTC</figcaption>
       {maximum === 0 ? (
-        <p>В этом периоде нет подтверждённых продаж.</p>
+        <p>Nessuna vendita confermata in questo periodo.</p>
       ) : (
-        <svg viewBox="0 0 600 150" role="img" aria-label="Сумма подтверждённых продаж по дням">
+        <svg
+          viewBox="0 0 600 150"
+          role="img"
+          aria-label="Importo delle vendite confermate per giorno"
+        >
           {series.map((day, index) => {
             const height = (130 * day.revenueMinor) / maximum;
             return (
@@ -36,7 +40,7 @@ function SalesChart({ series, currency }: Pick<Report, 'series' | 'currency'>) {
                 fill="currentColor"
               >
                 <title>
-                  {day.date} · {formatMoney(day.revenueMinor, currency)} · заказов{' '}
+                  {day.date} · {formatMoney(day.revenueMinor, currency)} · ordini:{' '}
                   {day.confirmedOrders}
                 </title>
               </rect>
@@ -45,15 +49,15 @@ function SalesChart({ series, currency }: Pick<Report, 'series' | 'currency'>) {
         </svg>
       )}
       <details>
-        <summary>Данные графика</summary>
+        <summary>Dati del grafico</summary>
         <div className="sales-table-scroll">
           <table>
-            <caption>Подтверждённые продажи по дням</caption>
+            <caption>Vendite confermate per giorno</caption>
             <thead>
               <tr>
-                <th scope="col">Дата UTC</th>
-                <th scope="col">Заказы</th>
-                <th scope="col">Сумма</th>
+                <th scope="col">Data UTC</th>
+                <th scope="col">Ordini</th>
+                <th scope="col">Importo</th>
               </tr>
             </thead>
             <tbody>
@@ -97,44 +101,44 @@ export function SalesStatistics({ id }: { id: string }) {
   const data = report.data;
   const cards = data
     ? [
-        ['Подтверждённые заказы', data.totals.confirmedOrders],
-        ['Продано действующих мест', data.totals.soldSeats],
-        ['Мест в действующих бронях', data.totals.heldSeats],
-        ['Доступно мест', data.totals.availableSeats],
-        ['Подтверждённые продажи', formatMoney(data.totals.revenueMinor, data.currency)],
-        ['Получено оплат', formatMoney(data.totals.paidMinor, data.currency)],
-        ['Завершённые возвраты', formatMoney(data.totals.refundedMinor, data.currency)],
-        ['Оплаты за вычетом возвратов', formatMoney(data.totals.netMinor, data.currency)],
+        ['Ordini confermati', data.totals.confirmedOrders],
+        ['Posti venduti validi', data.totals.soldSeats],
+        ['Posti in prenotazioni attive', data.totals.heldSeats],
+        ['Posti disponibili', data.totals.availableSeats],
+        ['Vendite confermate', formatMoney(data.totals.revenueMinor, data.currency)],
+        ['Pagamenti ricevuti', formatMoney(data.totals.paidMinor, data.currency)],
+        ['Rimborsi completati', formatMoney(data.totals.refundedMinor, data.currency)],
+        ['Pagamenti al netto dei rimborsi', formatMoney(data.totals.netMinor, data.currency)],
       ]
     : [];
   return (
     <section aria-labelledby="sales-heading" aria-busy={report.isFetching}>
       <div className="section-heading sales-heading">
-        <h2 id="sales-heading">Статистика продаж</h2>
+        <h2 id="sales-heading">Statistiche di vendita</h2>
         <Button
           variant="secondary"
           disabled={report.isFetching}
           onClick={() => void report.refetch()}
         >
-          Обновить статистику
+          Aggiorna le statistiche
         </Button>
       </div>
       <form
         className="sales-filters"
-        aria-label="Фильтры статистики"
+        aria-label="Filtri delle statistiche"
         onSubmit={(event) => {
           event.preventDefault();
           setFilters({ ...draft, page: 1 });
         }}
       >
         <label>
-          Мероприятие
+          Evento
           <select
-            aria-label="Мероприятие"
+            aria-label="Evento"
             value={draft.eventId}
             onChange={(event) => setDraft({ ...draft, eventId: event.target.value })}
           >
-            <option value="">Все мероприятия</option>
+            <option value="">Tutti gli eventi</option>
             {events.data?.events
               .filter((event) => event.publication?.state === 'PUBLISHED')
               .map((event) => (
@@ -145,7 +149,7 @@ export function SalesStatistics({ id }: { id: string }) {
           </select>
         </label>
         <label>
-          С даты, UTC
+          Dal giorno, UTC
           <input
             type="date"
             value={draft.from}
@@ -153,7 +157,7 @@ export function SalesStatistics({ id }: { id: string }) {
           />
         </label>
         <label>
-          По дату, UTC
+          Al giorno, UTC
           <input
             type="date"
             value={draft.to}
@@ -161,10 +165,12 @@ export function SalesStatistics({ id }: { id: string }) {
           />
         </label>
         <Button type="submit" disabled={report.isFetching}>
-          Применить фильтры
+          Applica i filtri
         </Button>
       </form>
-      <p className="muted">Период до 366 дней. Без дат отображаются последние 30 дней UTC.</p>
+      <p className="muted">
+        Periodo massimo di 366 giorni. Senza date vengono mostrati gli ultimi 30 giorni (UTC).
+      </p>
       <ErrorMessage error={report.error ?? events.error} />
       {report.isPending ? (
         <Loading />
@@ -173,18 +179,19 @@ export function SalesStatistics({ id }: { id: string }) {
         !report.error && (
           <>
             <p>
-              Период {data.from} — {data.to}, UTC.
+              Periodo {data.from} — {data.to}, UTC.
             </p>
             <p className="muted">
-              Суммы учитываются по дате подтверждения, оплаты и завершения возврата. Снимок мест
-              включает всё время и обновляется по мере поступления событий.
+              Gli importi contano dalla data di conferma, di pagamento e di fine rimborso. La
+              situazione dei posti copre tutto il periodo e si aggiorna man mano che arrivano gli
+              eventi.
             </p>
             <p className="muted">
-              События обработаны{' '}
+              Eventi elaborati fino a{' '}
               {data.lastUpdatedAt
                 ? utcReportTimestamp.format(new Date(data.lastUpdatedAt)) + ' UTC'
-                : '— ожидаются данные'}
-              . Отчёт сформирован {utcReportTimestamp.format(new Date(data.asOf))} UTC.
+                : '— in attesa dei dati'}
+              . Report generato il {utcReportTimestamp.format(new Date(data.asOf))} UTC.
             </p>
             <dl className="sales-metrics">
               {cards.map(([label, value]) => (
@@ -196,28 +203,28 @@ export function SalesStatistics({ id }: { id: string }) {
             </dl>
             <SalesChart series={data.series} currency={data.currency} />
             {data.total === 0 ? (
-              <EmptyState title="Опубликованных мероприятий пока нет">
-                Статистика появится после публикации мероприятия.
+              <EmptyState title="Ancora nessun evento pubblicato">
+                Le statistiche compariranno dopo la pubblicazione di un evento.
               </EmptyState>
             ) : (
               <div
                 className="sales-table-scroll"
                 tabIndex={0}
                 role="region"
-                aria-label="Таблица статистики мероприятий"
+                aria-label="Tabella delle statistiche degli eventi"
               >
                 <table>
-                  <caption>Статистика мероприятий</caption>
+                  <caption>Statistiche degli eventi</caption>
                   <thead>
                     <tr>
-                      <th scope="col">Мероприятие</th>
-                      <th scope="col">Продано мест</th>
-                      <th scope="col">В бронях</th>
-                      <th scope="col">Доступно</th>
-                      <th scope="col">Заказы за период</th>
-                      <th scope="col">Продажи</th>
-                      <th scope="col">Оплаты</th>
-                      <th scope="col">Возвраты</th>
+                      <th scope="col">Evento</th>
+                      <th scope="col">Posti venduti</th>
+                      <th scope="col">In prenotazione</th>
+                      <th scope="col">Disponibili</th>
+                      <th scope="col">Ordini nel periodo</th>
+                      <th scope="col">Vendite</th>
+                      <th scope="col">Pagamenti</th>
+                      <th scope="col">Rimborsi</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -238,23 +245,23 @@ export function SalesStatistics({ id }: { id: string }) {
               </div>
             )}
             {data.pages > 1 && (
-              <nav className="section-heading" aria-label="Страницы статистики">
+              <nav className="section-heading" aria-label="Pagine delle statistiche">
                 <Button
                   variant="secondary"
                   disabled={data.page === 1 || report.isFetching}
                   onClick={() => setFilters({ ...filters, page: data.page - 1 })}
                 >
-                  Предыдущая
+                  Precedente
                 </Button>
                 <span>
-                  Страница {data.page} из {data.pages}
+                  Pagina {data.page} di {data.pages}
                 </span>
                 <Button
                   variant="secondary"
                   disabled={data.page >= data.pages || report.isFetching}
                   onClick={() => setFilters({ ...filters, page: data.page + 1 })}
                 >
-                  Следующая
+                  Successiva
                 </Button>
               </nav>
             )}

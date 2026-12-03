@@ -37,10 +37,10 @@ export class AuthService {
   }
   async requireSession(request: Request) {
     const id = this.readCookie(request, 'session');
-    if (!id) throw new ApiError(401, 'UNAUTHENTICATED', 'Войдите в аккаунт.');
+    if (!id) throw new ApiError(401, 'UNAUTHENTICATED', 'Accedi al tuo account.');
     for (let attempt = 0; attempt < SESSION_READ_ATTEMPTS; attempt++) {
       const record = await this.store.read(id);
-      if (!record) throw new ApiError(401, 'UNAUTHENTICATED', 'Войдите в аккаунт.');
+      if (!record) throw new ApiError(401, 'UNAUTHENTICATED', 'Accedi al tuo account.');
       if (record.session.accessExpiresAt > Date.now() + SESSION_REFRESH_AHEAD_MS) {
         if (!(await this.store.replace(id, record.raw, record.session))) continue;
         return { id, session: record.session };
@@ -52,11 +52,11 @@ export class AuthService {
       }
       try {
         const latest = await this.store.read(id);
-        if (!latest) throw new ApiError(401, 'UNAUTHENTICATED', 'Войдите в аккаунт.');
+        if (!latest) throw new ApiError(401, 'UNAUTHENTICATED', 'Accedi al tuo account.');
         if (latest.session.accessExpiresAt > Date.now() + SESSION_REFRESH_AHEAD_MS) continue;
         const updated = await this.identity.refresh(latest.session);
         if (!(await this.store.replace(id, latest.raw, updated)))
-          throw new ApiError(401, 'UNAUTHENTICATED', 'Сессия завершена.');
+          throw new ApiError(401, 'UNAUTHENTICATED', 'Sessione terminata.');
         return { id, session: updated };
       } catch (error) {
         if (error instanceof ApiError && error.getStatus() === 401) await this.store.destroy(id);
@@ -65,7 +65,7 @@ export class AuthService {
         await this.store.releaseRefresh(id, lockOwner);
       }
     }
-    throw new ApiError(503, 'SESSION_BUSY', 'Сессия обновляется. Повторите запрос.');
+    throw new ApiError(503, 'SESSION_BUSY', 'Sessione in aggiornamento. Ripeti la richiesta.');
   }
   assertCsrf(request: Request, expected: string) {
     const value = request.header('x-csrf-token') ?? '';
@@ -74,7 +74,7 @@ export class AuthService {
       Buffer.byteLength(value) !== Buffer.byteLength(expected) ||
       !timingSafeEqual(Buffer.from(value), Buffer.from(expected))
     ) {
-      throw new ApiError(403, 'CSRF_FAILED', 'Обновите страницу и повторите действие.');
+      throw new ApiError(403, 'CSRF_FAILED', 'Ricarica la pagina e ripeti l’azione.');
     }
   }
 }

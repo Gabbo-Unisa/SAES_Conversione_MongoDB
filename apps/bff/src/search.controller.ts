@@ -44,7 +44,11 @@ export class SearchProxy {
           }
         : page;
     } catch {
-      throw new ApiError(503, 'SEARCH_UNAVAILABLE', 'Поиск временно недоступен. Повторите позже.');
+      throw new ApiError(
+        503,
+        'SEARCH_UNAVAILABLE',
+        'La ricerca non è disponibile al momento. Riprova più tardi.',
+      );
     }
   }
   private async fetch(url: URL, response: Response) {

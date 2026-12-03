@@ -17,17 +17,17 @@ export function ErrorMessage({ error }: { error: unknown }) {
                 ))}
             </ul>
           )}
-          <small className="request-id">Код обращения: {error.problem.requestId}</small>
+          <small className="request-id">Codice della richiesta: {error.problem.requestId}</small>
           {error.problem.code === 'UNAUTHENTICATED' && (
             <a
               href={`/api/v1/auth/login?returnTo=${encodeURIComponent(location.pathname + location.search)}`}
             >
-              Войти снова
+              Accedi di nuovo
             </a>
           )}
         </>
       ) : (
-        'Не удалось выполнить запрос. Проверьте соединение и повторите попытку.'
+        'Impossibile completare la richiesta. Controlla la connessione e riprova.'
       )}
     </Alert>
   );

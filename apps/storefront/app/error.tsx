@@ -6,14 +6,14 @@ export default function ErrorPage({ reset }: { reset: () => void }) {
     <main className="storefront-page">
       <SiteHeader />
       <section className="site-message">
-        <h1>Не удалось загрузить страницу</h1>
-        <p>Попробуйте ещё раз через несколько секунд.</p>
+        <h1>Impossibile caricare la pagina</h1>
+        <p>Riprova tra qualche secondo.</p>
         <div className="site-message-actions">
           <button className="site-action" type="button" onClick={reset}>
-            Повторить
+            Riprova
           </button>
           <a className="back-link" href="/">
-            Вернуться в каталог
+            Torna al catalogo
           </a>
         </div>
       </section>

@@ -37,7 +37,7 @@ export function VenueEditor({
     if (disabled || JSON.stringify(next) === JSON.stringify(layout)) return;
     const parsed = venueMapSchema.safeParse(next.map);
     if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? 'Проверьте план зала.');
+      setError(parsed.error.issues[0]?.message ?? 'Controlla la piantina della sala.');
       return;
     }
     setHistory(remember(history, layout));
@@ -82,36 +82,37 @@ export function VenueEditor({
     columns <= 50 &&
     rows * columns <= 1000;
   return (
-    <section className="venue-editor" onKeyDown={keyboard} aria-label="Конструктор зала">
+    <section className="venue-editor" onKeyDown={keyboard} aria-label="Editor della sala">
       <p className="muted">
-        Выделите места щелчком или рамкой. Shift добавляет места к выделению. Перетащите группу или
-        используйте кнопки. Правки сохраняются кнопкой «Сохранить настройки».
+        Seleziona i posti con un clic o trascinando un riquadro. Shift aggiunge posti alla
+        selezione. Trascina il gruppo o usa i pulsanti. Le modifiche si salvano con «Salva le
+        impostazioni».
       </p>
       <div className="grid-tools">
         <Button type="button" disabled={!history.past.length} onClick={() => navigate('undo')}>
-          Отменить действие
+          Annulla l’azione
         </Button>
         <Button type="button" disabled={!history.future.length} onClick={() => navigate('redo')}>
-          Повторить действие
+          Ripeti l’azione
         </Button>
         <Select
-          label="Инструмент плана"
+          label="Strumento"
           value={tool}
           onChange={(e) => setTool(e.target.value as 'pan' | 'select')}
         >
-          <option value="select">Выбор и перемещение мест</option>
-          <option value="pan">Перемещение плана</option>
+          <option value="select">Seleziona e sposta i posti</option>
+          <option value="pan">Sposta la piantina</option>
         </Select>
         <Button type="button" onClick={() => setSelected(map.seats.map((s) => s.seatId))}>
-          Выделить все
+          Seleziona tutto
         </Button>
         <Button type="button" onClick={() => setSelected([])}>
-          Снять выделение
+          Deseleziona
         </Button>
       </div>
       <div className="grid-tools">
         <Field
-          label="Выбираемый ряд"
+          label="Fila da selezionare"
           type="number"
           min={1}
           max={layout.rows}
@@ -126,10 +127,10 @@ export function VenueEditor({
             )
           }
         >
-          Выбрать ряд
+          Seleziona la fila
         </Button>
       </div>
-      <p role="status">Выделено мест: {selected.length}</p>
+      <p role="status">Posti selezionati: {selected.length}</p>
       {error && <Alert>{error}</Alert>}
       <VenueMapView
         map={map}
@@ -145,14 +146,14 @@ export function VenueEditor({
         }
       />
       <fieldset disabled={!selected.length} className="configuration-section">
-        <legend>Выделенные места</legend>
+        <legend>Posti selezionati</legend>
         <div className="grid-tools">
           {(
             [
-              [-10, 0, 'Сдвинуть влево'],
-              [10, 0, 'Сдвинуть вправо'],
-              [0, -10, 'Сдвинуть вверх'],
-              [0, 10, 'Сдвинуть вниз'],
+              [-10, 0, 'Sposta a sinistra'],
+              [10, 0, 'Sposta a destra'],
+              [0, -10, 'Sposta in alto'],
+              [0, 10, 'Sposta in basso'],
             ] as const
           ).map(([dx, dy, label]) => (
             <Button
@@ -164,15 +165,15 @@ export function VenueEditor({
             </Button>
           ))}
           <Button type="button" onClick={() => changeMap(rotateSeats(map, selected, -15))}>
-            Повернуть −15°
+            Ruota di −15°
           </Button>
           <Button type="button" onClick={() => changeMap(rotateSeats(map, selected, 15))}>
-            Повернуть +15°
+            Ruota di +15°
           </Button>
         </div>
         <div className="grid-tools">
           <Select
-            label="Категория выделенных мест"
+            label="Categoria dei posti selezionati"
             value={category}
             onChange={(e) => setCategory(e.target.value)}
           >
@@ -186,33 +187,33 @@ export function VenueEditor({
             type="button"
             onClick={() => commit(changeSeats(layout, selected, { categoryId: category }))}
           >
-            Назначить категорию группе
+            Assegna la categoria al gruppo
           </Button>
           <Button
             type="button"
             onClick={() => commit(changeSeats(layout, selected, { disabled: true }))}
           >
-            Отключить места
+            Disattiva i posti
           </Button>
           <Button
             type="button"
             onClick={() => commit(changeSeats(layout, selected, { disabled: false }))}
           >
-            Включить места
+            Attiva i posti
           </Button>
         </div>
       </fieldset>
       <MapDimensions key={`${map.width}:${map.height}`} map={map} onChange={changeMap} />
       <VenueFeatures map={map} onChange={changeMap} />
       <fieldset className="configuration-section">
-        <legend>Построить ряды заново</legend>
+        <legend>Ricostruisci le file</legend>
         <p className="muted">
-          Заменяет расположение и объекты плана. Категории сохранённых мест остаются. Действие можно
-          отменить.
+          Sostituisce la disposizione e gli oggetti della piantina. Le categorie dei posti salvati
+          restano. L’azione si può annullare.
         </p>
         <div className="grid-tools">
           <Field
-            label="Рядов в новом плане"
+            label="File nella nuova piantina"
             type="number"
             min={1}
             max={50}
@@ -220,7 +221,7 @@ export function VenueEditor({
             onChange={(e) => setRows(Number(e.target.value))}
           />
           <Field
-            label="Мест в новом ряду"
+            label="Posti per fila nella nuova piantina"
             type="number"
             min={1}
             max={50}
@@ -241,10 +242,12 @@ export function VenueEditor({
               setSelected([]);
             }}
           >
-            Построить ряды
+            Crea le file
           </Button>
         </div>
-        {!validGrid && <p role="alert">От 1 до 50 рядов и мест, суммарно не более 1 000.</p>}
+        {!validGrid && (
+          <p role="alert">Da 1 a 50 file e posti, per un totale di al massimo 1.000.</p>
+        )}
       </fieldset>
     </section>
   );

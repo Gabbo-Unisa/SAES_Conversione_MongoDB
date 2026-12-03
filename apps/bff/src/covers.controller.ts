@@ -56,7 +56,7 @@ export class CoverProxyController {
     @Res() response: Response,
     @UploadedFile() file: ImageUpload | undefined,
   ) {
-    if (!file) throw new ApiError(422, 'FILE_REQUIRED', 'Выберите файл афиши.');
+    if (!file) throw new ApiError(422, 'FILE_REQUIRED', 'Scegli il file della locandina.');
     const body = new FormData();
     body.set(
       COVER_UPLOAD_FIELD,
@@ -89,10 +89,10 @@ export class CoverProxyController {
         redirect: 'error',
       });
     } catch {
-      throw new ApiError(503, 'COVER_UNAVAILABLE', 'Работа с афишами временно недоступна.');
+      throw new ApiError(503, 'COVER_UNAVAILABLE', 'Le locandine non sono disponibili al momento.');
     }
     if (upstream.status >= 500)
-      throw new ApiError(503, 'COVER_UNAVAILABLE', 'Работа с афишами временно недоступна.');
+      throw new ApiError(503, 'COVER_UNAVAILABLE', 'Le locandine non sono disponibili al momento.');
     response.status(upstream.status);
     if (upstream.headers.get('content-type')?.startsWith(APPROVED_COVER_MIME_TYPE)) {
       response.setHeader('content-type', APPROVED_COVER_MIME_TYPE);

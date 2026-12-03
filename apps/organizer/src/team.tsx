@@ -17,10 +17,10 @@ export function Team({ id }: { id: string }) {
   const events = useQuery(eventListOptions(id));
   return (
     <>
-      <h3>Участники команды</h3>
+      <h3>Membri dell’organizzazione</h3>
       <p className="muted">
-        Владелец управляет доступом. Менеджер создаёт события. Сотрудник работает с назначенными
-        событиями.
+        Il gestore controlla gli accessi. Il collaboratore crea gli eventi. L’addetto lavora sugli
+        eventi assegnati.
       </p>
       <ErrorMessage error={members.error} />
       <ErrorMessage error={events.error} />
@@ -82,12 +82,12 @@ function Member({
       <div className="member-row">
         <strong>{member.email}</strong>
         <Select
-          label={`Роль ${member.email}`}
+          label={`Ruolo di ${member.email}`}
           value={member.role}
           disabled={busy}
           onChange={(event) => {
             const role = event.target.value as Schemas['Role'];
-            if (window.confirm(`Изменить роль ${member.email} на «${roles[role]}»?`))
+            if (window.confirm(`Cambiare il ruolo di ${member.email} in «${roles[role]}»?`))
               change.mutate(role);
           }}
         >
@@ -101,17 +101,17 @@ function Member({
           variant="danger"
           disabled={busy}
           onClick={() => {
-            if (window.confirm(`Удалить ${member.email} из организации?`)) remove.mutate();
+            if (window.confirm(`Togliere ${member.email} dall’organizzazione?`)) remove.mutate();
           }}
         >
-          Удалить
+          Togli
         </Button>
       </div>
       <ErrorMessage error={change.error || remove.error || assign.error} />
       {member.role === 'STAFF' && (
         <fieldset className="assignments">
-          <legend>Назначенные мероприятия</legend>
-          {events.length === 0 && <p className="muted">Сначала создайте мероприятие.</p>}
+          <legend>Eventi assegnati</legend>
+          {events.length === 0 && <p className="muted">Prima crea un evento.</p>}
           {events.map((event) => (
             <label key={event.id}>
               <input
@@ -136,17 +136,17 @@ function Member({
 }
 
 const auditLabels: Record<string, string> = {
-  'organization.created': 'Организация создана',
-  'organization.renamed': 'Название изменено',
-  'membership.role_changed': 'Роль участника изменена',
-  'membership.removed': 'Участник удалён',
-  'invitation.created': 'Приглашение создано',
-  'invitation.accepted': 'Приглашение принято',
-  'invitation.revoked': 'Приглашение отозвано',
-  'draft.created': 'Черновик создан',
-  'draft.updated': 'Черновик обновлён',
-  'staff.assigned': 'Событие назначено сотруднику',
-  'staff.unassigned': 'Назначение отменено',
+  'organization.created': 'Organizzazione creata',
+  'organization.renamed': 'Nome cambiato',
+  'membership.role_changed': 'Ruolo del membro cambiato',
+  'membership.removed': 'Membro tolto',
+  'invitation.created': 'Invito creato',
+  'invitation.accepted': 'Invito accettato',
+  'invitation.revoked': 'Invito revocato',
+  'draft.created': 'Bozza creata',
+  'draft.updated': 'Bozza aggiornata',
+  'staff.assigned': 'Evento assegnato a un addetto',
+  'staff.unassigned': 'Assegnazione tolta',
 };
 function Audit({ id }: { id: string }) {
   const audit = useQuery({
@@ -158,14 +158,14 @@ function Audit({ id }: { id: string }) {
   });
   return (
     <details className="audit">
-      <summary>История изменений</summary>
+      <summary>Storico delle modifiche</summary>
       <ErrorMessage error={audit.error} />
       {audit.isPending && <Loading />}
       <ul>
         {audit.data?.entries.map((entry) => (
           <li key={entry.id}>
             <Badge>{formatLocalDateTime(entry.createdAt)}</Badge>{' '}
-            {auditLabels[entry.action] ?? 'Доступ к организации изменён'}
+            {auditLabels[entry.action] ?? 'Accesso all’organizzazione cambiato'}
           </li>
         ))}
       </ul>

@@ -58,7 +58,7 @@ export function SearchBox({ initialValue }: { initialValue: string }) {
   };
   return (
     <div className="search-box">
-      <label htmlFor={id}>Название или описание</label>
+      <label htmlFor={id}>Nome o descrizione</label>
       <input
         id={id}
         name="q"
@@ -70,7 +70,7 @@ export function SearchBox({ initialValue }: { initialValue: string }) {
         aria-activedescendant={open && active >= 0 ? id + '-option-' + active : undefined}
         autoComplete="off"
         maxLength={160}
-        placeholder="Что ищем?"
+        placeholder="Cosa cerchi?"
         value={query}
         onChange={(event) => {
           dismissed.current = false;
@@ -112,7 +112,7 @@ export function SearchBox({ initialValue }: { initialValue: string }) {
         <ul
           id={id + '-options'}
           role="listbox"
-          aria-label="Подсказки мероприятий"
+          aria-label="Suggerimenti di eventi"
           className="search-suggestions"
         >
           {suggestions.map((suggestion, index) => (
@@ -131,7 +131,7 @@ export function SearchBox({ initialValue }: { initialValue: string }) {
         </ul>
       )}
       <span className="sr-only" aria-live="polite">
-        {open ? 'Подсказок: ' + suggestions.length : ''}
+        {open ? 'Suggerimenti: ' + suggestions.length : ''}
       </span>
     </div>
   );

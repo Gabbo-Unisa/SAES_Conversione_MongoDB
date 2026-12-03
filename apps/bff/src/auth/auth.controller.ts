@@ -38,7 +38,8 @@ export class AuthController {
     response.setHeader('set-cookie', this.auth.cookie('flow', '', 0));
     const id = this.auth.readCookie(request, 'flow');
     const flow = id ? await this.auth.store.takeFlow(id) : null;
-    if (!flow) throw new ApiError(400, 'LOGIN_EXPIRED', 'Запрос входа истёк. Начните заново.');
+    if (!flow)
+      throw new ApiError(400, 'LOGIN_EXPIRED', 'La richiesta di accesso è scaduta. Ricomincia.');
     const session = await this.auth.identity.exchange(
       new URL(request.originalUrl, this.auth.config.PUBLIC_ORIGIN),
       flow,

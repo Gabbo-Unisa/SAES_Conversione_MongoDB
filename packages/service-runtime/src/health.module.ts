@@ -14,7 +14,7 @@ export class Readiness {
       throw new ApiError(
         503,
         'DEPENDENCY_UNAVAILABLE',
-        'Сервис временно не готов принимать запросы.',
+        'Il servizio non è ancora pronto a ricevere richieste.',
       );
   }
 }

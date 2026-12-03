@@ -17,7 +17,7 @@ export class OrderLifecycle {
       const candidate = await tx.order.findFirst({
         where: { id, ...(buyer ? { buyerSubject: buyer } : {}) },
       });
-      if (!candidate) throw new ApiError(404, 'NOT_FOUND', 'Заказ не найден.');
+      if (!candidate) throw new ApiError(404, 'NOT_FOUND', 'Ordine non trovato.');
       if (cancel) await lockSlot(tx, candidate.buyerSubject, candidate.saleId);
       else {
         // Never take the order lock first: reserve always owns the buyer slot first.
@@ -42,7 +42,7 @@ export class OrderLifecycle {
         throw new ApiError(
           409,
           'ORDER_CONFIRMED',
-          'Подтверждённый заказ нельзя отменить этой операцией.',
+          'Un ordine confermato non si può annullare con questa operazione.',
         );
       if (order.state === 'HELD' && (cancel || order.expiresAt <= now)) {
         const state = order.expiresAt <= now ? 'EXPIRED' : 'CANCELLED';

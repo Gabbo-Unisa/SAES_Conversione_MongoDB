@@ -16,7 +16,7 @@ export class ReadPayment {
     const attempt = await this.db.paymentAttempt.findFirst({
       where: { orderId, buyerSubject: buyer },
     });
-    if (!attempt) throw new ApiError(404, 'NOT_FOUND', 'Платёж не найден.');
+    if (!attempt) throw new ApiError(404, 'NOT_FOUND', 'Pagamento non trovato.');
     return attempt;
   }
   async run(orderId: string, buyer: string) {
@@ -49,7 +49,7 @@ export class ReadPayment {
         throw new ApiError(
           503,
           'PROVIDER_UNAVAILABLE',
-          'Проверяем состояние платежа. Не оплачивайте повторно.',
+          'Verifico lo stato del pagamento. Non pagare di nuovo.',
         );
       });
       if (!matches(attempt, payment)) {

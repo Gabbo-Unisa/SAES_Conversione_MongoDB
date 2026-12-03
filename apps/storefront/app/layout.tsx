@@ -6,13 +6,13 @@ import './theme.css';
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.PUBLIC_ORIGIN ?? 'http://127.0.0.1:18000'),
-  title: 'EventFlow — события и билеты',
-  description: 'Находите мероприятия и сохраняйте билеты в одном месте.',
+  title: 'SAES-OPS — eventi e biglietti',
+  description: 'Trova gli eventi e tieni i tuoi biglietti in un solo posto.',
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="ru">
+    <html lang="it">
       <body>{children}</body>
     </html>
   );

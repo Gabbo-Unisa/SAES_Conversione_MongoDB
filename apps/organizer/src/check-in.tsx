@@ -9,13 +9,13 @@ const Camera = lazy(() =>
 );
 const codePattern = /^[A-Za-z0-9_-]{32}$/;
 const results = {
-  ADMITTED: 'Вход разрешён',
-  ALREADY_USED: 'Билет уже использован',
-  WRONG_EVENT: 'Билет на другое мероприятие',
-  INVALID_TICKET: 'Билет не найден',
-  WINDOW_CLOSED: 'Допуск сейчас закрыт',
-  REFUND_PENDING: 'Билет заблокирован на время возврата',
-  REFUNDED: 'Билет аннулирован после возврата',
+  ADMITTED: 'Ingresso consentito',
+  ALREADY_USED: 'Biglietto già utilizzato',
+  WRONG_EVENT: 'Biglietto per un altro evento',
+  INVALID_TICKET: 'Biglietto non trovato',
+  WINDOW_CLOSED: 'Varchi chiusi in questo momento',
+  REFUND_PENDING: 'Biglietto bloccato durante il rimborso',
+  REFUNDED: 'Biglietto annullato dopo il rimborso',
 } satisfies Record<Schemas['CheckInResponse']['result'], string>;
 
 export function CheckIn({ organizationId, eventId }: { organizationId: string; eventId: string }) {
@@ -53,7 +53,7 @@ export function CheckIn({ organizationId, eventId }: { organizationId: string; e
       <form onSubmit={manual}>
         <Field
           ref={input}
-          label="Код билета"
+          label="Codice del biglietto"
           value={code}
           disabled={check.isPending}
           onChange={(event) => setCode(event.target.value)}
@@ -62,10 +62,10 @@ export function CheckIn({ organizationId, eventId }: { organizationId: string; e
           autoCapitalize="off"
         />
         <Button type="submit" disabled={check.isPending || !codePattern.test(code.trim())}>
-          Проверить билет
+          Verifica il biglietto
         </Button>
         <Button variant="secondary" disabled={check.isPending} onClick={() => setCamera(!camera)}>
-          {camera ? 'Выключить камеру' : 'Включить камеру'}
+          {camera ? 'Spegni la fotocamera' : 'Accendi la fotocamera'}
         </Button>
       </form>
       {camera && (
@@ -73,15 +73,15 @@ export function CheckIn({ organizationId, eventId }: { organizationId: string; e
           <Camera onCode={submit} />
         </Suspense>
       )}
-      {check.isPending && <p role="status">Ждём ответ сервера…</p>}
+      {check.isPending && <p role="status">In attesa della risposta del server…</p>}
       {check.error && (
         <Alert>
           {retryable
-            ? 'Допуск не подтверждён. Проверьте связь и повторите запрос.'
+            ? 'Ingresso non confermato. Controlla la connessione e ripeti la richiesta.'
             : check.error.message}
           {retryable && check.variables && (
             <Button onClick={() => check.variables && mutate(check.variables)}>
-              Повторить проверку
+              Ripeti la verifica
             </Button>
           )}
         </Alert>
@@ -94,7 +94,7 @@ export function CheckIn({ organizationId, eventId }: { organizationId: string; e
           <strong>{results[check.data.result]}</strong>
           {check.data.admittedAt && (
             <p>
-              Первый допуск{' '}
+              Ingresso registrato il{' '}
               <time dateTime={check.data.admittedAt}>
                 {formatLocalDateTime(check.data.admittedAt)}
               </time>

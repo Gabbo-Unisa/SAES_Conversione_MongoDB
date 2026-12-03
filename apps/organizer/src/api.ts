@@ -19,4 +19,4 @@ export async function loadSession() {
   return session;
 }
 
-export const roles = { OWNER: 'Владелец', MANAGER: 'Менеджер', STAFF: 'Сотрудник' } as const;
+export const roles = { OWNER: 'Gestore', MANAGER: 'Collaboratore', STAFF: 'Addetto' } as const;

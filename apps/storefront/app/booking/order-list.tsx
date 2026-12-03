@@ -21,28 +21,29 @@ function List() {
         ? HELD_ORDERS_POLL_INTERVAL_MS
         : false,
   });
-  if (session.isPending) return <p role="status">Проверяем аккаунт…</p>;
+  if (session.isPending) return <p role="status">Verifico l’account…</p>;
   if (session.isError)
     return (
       <Alert>
-        Не удалось проверить аккаунт.{' '}
-        <Button onClick={() => void session.refetch()}>Повторить</Button>
+        Impossibile verificare l’account.{' '}
+        <Button onClick={() => void session.refetch()}>Riprova</Button>
       </Alert>
     );
-  if (!session.data.user) return <SignIn returnTo="/orders" label="Войти, чтобы увидеть заказы" />;
-  if (orders.isPending) return <p role="status">Загружаем заказы…</p>;
+  if (!session.data.user)
+    return <SignIn returnTo="/orders" label="Accedi per vedere i tuoi ordini" />;
+  if (orders.isPending) return <p role="status">Carico gli ordini…</p>;
   if (orders.isError)
     return (
       <Alert>
-        Не удалось загрузить заказы.{' '}
-        <Button onClick={() => void orders.refetch()}>Повторить</Button>
+        Impossibile caricare gli ordini.{' '}
+        <Button onClick={() => void orders.refetch()}>Riprova</Button>
       </Alert>
     );
   return (
     <>
       {!orders.data.items.length && (
         <p className="empty">
-          У вас пока нет заказов. <a href="/">Найти мероприятие</a>
+          Non hai ancora ordini. <a href="/">Trova un evento</a>
         </p>
       )}
       <div className="order-list">
@@ -56,7 +57,7 @@ function List() {
             </span>
             <span className="order-summary-total">
               <strong>{formatPrice(order.totalMinor)}</strong>
-              <small>Мест: {order.items.length}</small>
+              <small>Posti: {order.items.length}</small>
             </span>
             <span aria-hidden="true" className="order-summary-arrow">
               ↗
@@ -65,17 +66,17 @@ function List() {
         ))}
       </div>
       {(page > 1 || orders.data.total > orders.data.pageSize) && (
-        <nav className="pagination" aria-label="Страницы заказов">
+        <nav className="pagination" aria-label="Pagine degli ordini">
           <Button variant="secondary" disabled={page === 1} onClick={() => setPage(page - 1)}>
-            Назад
+            Indietro
           </Button>
-          <span>Страница {page}</span>
+          <span>Pagina {page}</span>
           <Button
             variant="secondary"
             disabled={page * orders.data.pageSize >= orders.data.total}
             onClick={() => setPage(page + 1)}
           >
-            Далее
+            Avanti
           </Button>
         </nav>
       )}

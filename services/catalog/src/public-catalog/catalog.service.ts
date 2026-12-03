@@ -13,7 +13,7 @@ const querySchema = z
     pageSize: z.coerce.number().int().min(1).max(48).default(12),
   })
   .refine((value) => !value.from || !value.to || value.from <= value.to, {
-    message: 'Начальная дата должна быть не позже конечной.',
+    message: 'La data iniziale non può essere dopo quella finale.',
     path: ['to'],
   });
 const select = {
@@ -86,7 +86,7 @@ export class PublicCatalog {
   }
   async get(id: string) {
     const event = await this.db.publicEvent.findUnique({ where: { eventId: id }, select });
-    if (!event) throw new ApiError(404, 'NOT_FOUND', 'Мероприятие не найдено.');
+    if (!event) throw new ApiError(404, 'NOT_FOUND', 'Evento non trovato.');
     return view(event);
   }
 }

@@ -87,7 +87,7 @@ export class CheckInTicket {
           throw new ApiError(
             409,
             'IDEMPOTENCY_CONFLICT',
-            'Запрос уже использован для другой проверки.',
+            'La richiesta è già stata usata per un’altra verifica.',
           );
         return { result: checkInResult.parse(previous.result), admittedAt: previous.admittedAt };
       }

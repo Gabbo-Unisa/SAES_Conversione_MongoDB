@@ -32,7 +32,7 @@ export class MembershipService {
       await requireMembership(tx, actor, organizationId, ['OWNER']);
       const where = { organizationId_userSubject: { organizationId, userSubject } };
       const target = await tx.membership.findUnique({ where });
-      if (!target) throw new ApiError(404, 'NOT_FOUND', 'Участник не найден.');
+      if (!target) throw new ApiError(404, 'NOT_FOUND', 'Membro non trovato.');
       if (
         target.role === 'OWNER' &&
         role !== 'OWNER' &&
@@ -41,7 +41,7 @@ export class MembershipService {
         throw new ApiError(
           409,
           'LAST_OWNER',
-          'В организации должен остаться хотя бы один владелец.',
+          'Nell’organizzazione deve restare almeno un gestore.',
         );
       if (role === null) await tx.membership.delete({ where });
       else {
@@ -75,13 +75,12 @@ export class MembershipService {
         where: { organizationId_userSubject: { organizationId, userSubject } },
       });
       const event = await tx.eventDraft.findFirst({ where: { organizationId, id: eventId } });
-      if (!member || !event)
-        throw new ApiError(404, 'NOT_FOUND', 'Участник или мероприятие не найдено.');
+      if (!member || !event) throw new ApiError(404, 'NOT_FOUND', 'Membro o evento non trovato.');
       if (member.role !== 'STAFF')
         throw new ApiError(
           409,
           'NOT_CHECK_IN_STAFF',
-          'Назначение требуется только сотруднику входа.',
+          'L’assegnazione serve solo agli addetti agli ingressi.',
         );
       const key = { organizationId, userSubject, eventId };
       if (assigned)

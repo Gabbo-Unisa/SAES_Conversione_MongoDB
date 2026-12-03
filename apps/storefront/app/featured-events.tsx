@@ -16,7 +16,7 @@ export function FeaturedEvents({ events }: { events: Schemas['PublicEventPage'][
   }
 
   return (
-    <section className="featured-events" aria-label="Ближайшие события">
+    <section className="featured-events" aria-label="Prossimi eventi">
       <div
         className="featured-track"
         ref={track}
@@ -47,7 +47,7 @@ export function FeaturedEvents({ events }: { events: Schemas['PublicEventPage'][
                   </time>
                 </p>
                 <h2>{event.title}</h2>
-                <strong>от {formatPrice(event.minPriceMinor)}</strong>
+                <strong>da {formatPrice(event.minPriceMinor)}</strong>
               </div>
               <span className="featured-link-arrow" aria-hidden="true">
                 ↗
@@ -57,13 +57,13 @@ export function FeaturedEvents({ events }: { events: Schemas['PublicEventPage'][
         ))}
       </div>
       {events.length > 1 && (
-        <nav className="featured-controls" aria-label="Переключение событий">
+        <nav className="featured-controls" aria-label="Scorri gli eventi">
           <span aria-live="polite">
-            {current + 1} из {events.length}
+            {current + 1} di {events.length}
           </span>
           <button
             type="button"
-            aria-label="Предыдущее событие"
+            aria-label="Evento precedente"
             aria-disabled={current === 0}
             onClick={() => goTo(current - 1)}
           >
@@ -71,7 +71,7 @@ export function FeaturedEvents({ events }: { events: Schemas['PublicEventPage'][
           </button>
           <button
             type="button"
-            aria-label="Следующее событие"
+            aria-label="Evento successivo"
             aria-disabled={current === events.length - 1}
             onClick={() => goTo(current + 1)}
           >

@@ -29,7 +29,7 @@ type StatisticsQuery = z.infer<typeof querySchema>;
 function safeNumber(value: bigint) {
   const result = Number(value);
   if (!Number.isSafeInteger(result))
-    throw new ApiError(503, 'STATISTICS_TOO_LARGE', 'Сузьте период или выберите мероприятие.');
+    throw new ApiError(503, 'STATISTICS_TOO_LARGE', 'Restringi il periodo o scegli un evento.');
   return result;
 }
 function metrics(row: StatisticsMetrics) {
@@ -58,7 +58,7 @@ function reportPeriod(query: StatisticsQuery, now: Date) {
     throw new ApiError(
       422,
       'INVALID_INPUT',
-      `Выберите период от 1 до ${MAX_STATISTICS_DAYS} дней.`,
+      `Scegli un periodo da 1 a ${MAX_STATISTICS_DAYS} giorni.`,
     );
 
   return { from, to, start, until, days };
@@ -118,7 +118,7 @@ export class StatisticsReport {
             select: { eventId: true },
           }))
         )
-          throw new ApiError(404, 'NOT_FOUND', 'Опубликованное мероприятие не найдено.');
+          throw new ApiError(404, 'NOT_FOUND', 'Evento pubblicato non trovato.');
         const [clock] = await tx.$queryRaw<
           { now: Date }[]
         >`SELECT date_trunc('milliseconds', statement_timestamp()) AS now`;

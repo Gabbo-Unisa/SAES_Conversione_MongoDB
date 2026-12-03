@@ -8,7 +8,7 @@ import { api, queryClient, roles, unwrap, type Schemas } from './api';
 import { ErrorMessage } from './feedback';
 
 const input = z.object({
-  email: z.email('Укажите корректный email').max(254),
+  email: z.email('Inserisci un’email valida').max(254),
   role: z.enum(['MANAGER', 'STAFF']),
 });
 export function Invitations({ id }: { id: string }) {
@@ -43,36 +43,36 @@ export function Invitations({ id }: { id: string }) {
   });
   return (
     <section className="invite-panel">
-      <h3>Пригласить участника</h3>
+      <h3>Invita un membro</h3>
       <p className="muted">
-        Ссылка действует 24 часа. Передайте её участнику: принять приглашение сможет только владелец
-        указанного email.
+        Il link vale 24 ore. Mandalo al membro: solo il titolare dell’email indicata potrà accettare
+        l’invito.
       </p>
       <form className="invite-form" onSubmit={form.handleSubmit((data) => create.mutate(data))}>
         <Field
-          label="Email участника"
+          label="Email del membro"
           type="email"
           error={form.formState.errors.email?.message}
           {...form.register('email')}
         />
-        <Select label="Роль приглашения" {...form.register('role')}>
-          <option value="MANAGER">Менеджер</option>
-          <option value="STAFF">Сотрудник</option>
+        <Select label="Ruolo" {...form.register('role')}>
+          <option value="MANAGER">Collaboratore</option>
+          <option value="STAFF">Addetto</option>
         </Select>
         <Button type="submit" disabled={create.isPending}>
-          Создать приглашение
+          Crea l’invito
         </Button>
       </form>
       <ErrorMessage error={create.error} />
       {link && (
         <div className="share-link" role="status">
           <Field
-            label="Ссылка приглашения"
+            label="Link dell’invito"
             value={link}
             readOnly
             onFocus={(event) => event.target.select()}
           />
-          <p>Скопируйте ссылку сейчас: после закрытия страницы она не будет показана снова.</p>
+          <p>Copia il link adesso: dopo aver chiuso la pagina non verrà più mostrato.</p>
         </div>
       )}
       <ErrorMessage error={invitations.error} />
@@ -99,21 +99,21 @@ function Invitation({ id, invitation }: { id: string; invitation: Schemas['Invit
     },
   });
   const status = invitation.acceptedAt
-    ? 'Принято'
+    ? 'Accettato'
     : invitation.revokedAt
-      ? 'Отозвано'
+      ? 'Revocato'
       : Date.parse(invitation.expiresAt) <= Date.now()
-        ? 'Истекло'
-        : 'Ожидает принятия';
+        ? 'Scaduto'
+        : 'In attesa';
   return (
     <li>
       <div className="member-row">
         <span>{invitation.email}</span>
         <Badge>{roles[invitation.role]}</Badge>
         <span className="muted">{status}</span>
-        {status === 'Ожидает принятия' && (
+        {status === 'In attesa' && (
           <Button variant="secondary" disabled={revoke.isPending} onClick={() => revoke.mutate()}>
-            Отозвать
+            Revoca
           </Button>
         )}
       </div>

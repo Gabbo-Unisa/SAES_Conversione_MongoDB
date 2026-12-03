@@ -10,13 +10,13 @@ export class ReceiveWebhook {
   ) {}
   async run(raw: Buffer | undefined, signature: string | undefined) {
     if (!raw || this.provider.name !== 'stripe')
-      throw new ApiError(400, 'INVALID_WEBHOOK', 'Недействительное уведомление.');
+      throw new ApiError(400, 'INVALID_WEBHOOK', 'Notifica non valida.');
     let pointer;
     try {
       pointer = this.provider.verifyWebhook(raw, signature);
     } catch (error) {
       if (error instanceof InvalidWebhook)
-        throw new ApiError(400, 'INVALID_WEBHOOK', 'Недействительное уведомление.');
+        throw new ApiError(400, 'INVALID_WEBHOOK', 'Notifica non valida.');
       throw error;
     }
     await this.db
@@ -26,7 +26,7 @@ export class ReceiveWebhook {
       where: { eventId: pointer.eventId },
     });
     if (saved.objectId !== pointer.objectId || saved.type !== pointer.type)
-      throw new ApiError(400, 'INVALID_WEBHOOK', 'Недействительное уведомление.');
+      throw new ApiError(400, 'INVALID_WEBHOOK', 'Notifica non valida.');
     // Store only verified routing data. Card data and client secrets never enter the inbox.
     return { received: true };
   }

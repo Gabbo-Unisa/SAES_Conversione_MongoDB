@@ -18,7 +18,7 @@ export class OrdersController {
   async forward(@Req() request: Request, @Res() response: Response) {
     const path = request.path;
     const route = orderRoute(request.method, path);
-    if (!route) throw new ApiError(404, 'NOT_FOUND', 'Маршрут не найден.');
+    if (!route) throw new ApiError(404, 'NOT_FOUND', 'Percorso non trovato.');
     const session = await requireProxySession(this.auth, request, ORDERS_API_RATE);
     if (route.reserve) {
       const { saleId } = parseInput(z.object({ saleId: z.uuid() }), request.body);
@@ -73,9 +73,9 @@ export class OrdersController {
   }
   private unavailable(service: OrderUpstream) {
     const messages = {
-      BOOKING: 'Бронирование временно недоступно. Повторите тот же запрос.',
-      PAYMENTS: 'Проверяем состояние платежа. Не оплачивайте повторно.',
-      TICKETS: 'Билеты временно недоступны. Попробуйте ещё раз.',
+      BOOKING: 'Le prenotazioni non sono disponibili al momento. Ripeti la stessa richiesta.',
+      PAYMENTS: 'Verifico lo stato del pagamento. Non pagare di nuovo.',
+      TICKETS: 'I biglietti non sono disponibili al momento. Riprova.',
     };
     return new ApiError(503, `${service}_UNAVAILABLE`, messages[service]);
   }
@@ -96,15 +96,15 @@ export class OrdersController {
       throw new ApiError(
         503,
         'CATALOG_UNAVAILABLE',
-        'Не удалось проверить публикацию. Повторите тот же запрос.',
+        'Impossibile verificare la pubblicazione. Ripeti la stessa richiesta.',
       );
     }
-    if (status === 404) throw new ApiError(404, 'NOT_FOUND', 'Мероприятие ещё не опубликовано.');
+    if (status === 404) throw new ApiError(404, 'NOT_FOUND', 'L’evento non è ancora pubblicato.');
     if (status !== 200)
       throw new ApiError(
         503,
         'CATALOG_UNAVAILABLE',
-        'Не удалось проверить публикацию. Повторите тот же запрос.',
+        'Impossibile verificare la pubblicazione. Ripeti la stessa richiesta.',
       );
   }
 }

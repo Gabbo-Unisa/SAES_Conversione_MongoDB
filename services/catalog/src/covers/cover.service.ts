@@ -20,11 +20,15 @@ export class CoverService {
     eventId: string,
     file: ImageUpload | undefined,
   ) {
-    if (!file) throw new ApiError(422, 'FILE_REQUIRED', 'Выберите файл афиши.');
+    if (!file) throw new ApiError(422, 'FILE_REQUIRED', 'Scegli il file della locandina.');
     await requireMembership(this.db, actor, organizationId, ['OWNER', 'MANAGER']);
     await this.drafts.get(actor, organizationId, eventId);
     if (!this.storage)
-      throw new ApiError(503, 'STORAGE_UNAVAILABLE', 'Хранилище афиш не настроено.');
+      throw new ApiError(
+        503,
+        'STORAGE_UNAVAILABLE',
+        'L’archivio delle locandine non è configurato.',
+      );
     const id = randomUUID(),
       privateKey = `private/${id}`,
       approvedKey = `approved/${id}.webp`;
@@ -42,7 +46,7 @@ export class CoverService {
           where: { id: eventId, organizationId },
           include: { publication: true },
         });
-        if (!event) throw new ApiError(404, 'NOT_FOUND', 'Мероприятие не найдено.');
+        if (!event) throw new ApiError(404, 'NOT_FOUND', 'Evento non trovato.');
         await tx.coverAsset.create({
           data: {
             id,
@@ -81,16 +85,20 @@ export class CoverService {
   }
   async preview(actor: UserIdentity, organizationId: string, eventId: string) {
     const event = await this.drafts.get(actor, organizationId, eventId);
-    if (!event.coverId) throw new ApiError(404, 'NOT_FOUND', 'Афиша не загружена.');
+    if (!event.coverId) throw new ApiError(404, 'NOT_FOUND', 'Locandina non caricata.');
     return this.read(event.coverId, false);
   }
   async read(id: string, publicOnly = true) {
     const asset = await this.db.coverAsset.findFirst({
       where: { id, ...(publicOnly ? { isPublic: true } : {}) },
     });
-    if (!asset) throw new ApiError(404, 'NOT_FOUND', 'Афиша не найдена.');
+    if (!asset) throw new ApiError(404, 'NOT_FOUND', 'Locandina non trovata.');
     if (!this.storage)
-      throw new ApiError(503, 'STORAGE_UNAVAILABLE', 'Хранилище афиш не настроено.');
+      throw new ApiError(
+        503,
+        'STORAGE_UNAVAILABLE',
+        'L’archivio delle locandine non è configurato.',
+      );
     return { body: await this.storage.get(asset.objectKey), id: asset.id };
   }
 }

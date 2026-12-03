@@ -18,7 +18,7 @@ export async function createRenderer(
   lost: () => void,
   signal: AbortSignal,
 ): Promise<MapRenderer> {
-  if (!isWebGLSupported()) throw new Error('WebGL недоступен');
+  if (!isWebGLSupported()) throw new Error('WebGL non disponibile');
   const app = new Application();
   const dispose = () => {
     // Initialization may fail before all plugins have been created.

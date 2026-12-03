@@ -22,8 +22,8 @@ export async function requirePolicy(catalogUrl: string, serviceToken: string, qu
     throw new ApiError(
       503,
       'POLICY_UNAVAILABLE',
-      'Проверка прав временно недоступна. Действие не выполнено.',
+      'La verifica dei permessi non è disponibile al momento. Azione non eseguita.',
     );
   }
-  if (!allowed) throw new ApiError(403, 'FORBIDDEN', 'Недостаточно прав для этого действия.');
+  if (!allowed) throw new ApiError(403, 'FORBIDDEN', 'Non hai i permessi per questa azione.');
 }

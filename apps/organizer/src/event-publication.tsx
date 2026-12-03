@@ -28,7 +28,7 @@ export function EventPublication({
   const retryKey = useRef<{ attempt: number; key: string } | null>(null);
   const retry = useMutation({
     mutationFn: async () => {
-      if (!publication) throw new Error('Публикация не найдена.');
+      if (!publication) throw new Error('Pubblicazione non trovata.');
       if (retryKey.current?.attempt !== publication.attempt)
         retryKey.current = { attempt: publication.attempt, key: crypto.randomUUID() };
       return unwrap(
@@ -61,34 +61,34 @@ export function EventPublication({
     <div aria-live="polite">
       <Badge>
         {publication?.state === 'FAILED'
-          ? 'Публикация отклонена'
+          ? 'Pubblicazione rifiutata'
           : publication?.state === 'PUBLISHED'
-            ? 'Опубликовано'
+            ? 'Pubblicato'
             : publication
-              ? 'Готовится к публикации'
-              : 'Черновик'}
+              ? 'In preparazione per la pubblicazione'
+              : 'Bozza'}
       </Badge>
       {publication?.state === 'PROVISIONING' && (
         <p className="muted">
-          Подготавливаем места для продажи. Событие появится в каталоге после подтверждения;
-          страницу можно закрыть.
+          Sto preparando i posti per la vendita. L’evento comparirà nel catalogo dopo la conferma;
+          puoi chiudere la pagina.
         </p>
       )}
       {!publication && canEdit && (
         <Button disabled={publish.isPending} onClick={() => publish.mutate()}>
-          Опубликовать
+          Pubblica
         </Button>
       )}
       <ErrorMessage error={publish.error} />
       {publication?.state === 'FAILED' && (
         <>
           <p>
-            Не удалось подготовить продажу. Обратитесь к администратору; после устранения причины
-            можно повторить публикацию.
+            Impossibile preparare la vendita. Contatta l’amministratore; risolto il problema potrai
+            ripetere la pubblicazione.
           </p>
           {canEdit && (
             <Button disabled={retry.isPending} onClick={() => retry.mutate()}>
-              Повторить публикацию
+              Ripeti la pubblicazione
             </Button>
           )}
           <ErrorMessage error={retry.error} />
@@ -98,14 +98,14 @@ export function EventPublication({
         <>
           <p>
             {publication.acknowledgedPaused
-              ? 'Продажи на паузе'
-              : 'Продажи разрешены по расписанию'}
+              ? 'Vendita sospesa'
+              : 'Vendita attiva secondo il calendario'}
           </p>
           {pending && (
             <p role="status">
               {publication.desiredPaused
-                ? 'Ожидаем подтверждение паузы…'
-                : 'Ожидаем подтверждение возобновления…'}
+                ? 'In attesa della conferma della sospensione…'
+                : 'In attesa della conferma della ripresa…'}
             </p>
           )}
           {canEdit && (
@@ -114,7 +114,7 @@ export function EventPublication({
               disabled={availability.isPending}
               onClick={() => availability.mutate()}
             >
-              {publication.desiredPaused ? 'Возобновить продажи' : 'Приостановить продажи'}
+              {publication.desiredPaused ? 'Riprendi la vendita' : 'Sospendi la vendita'}
             </Button>
           )}
           <ErrorMessage error={availability.error} />

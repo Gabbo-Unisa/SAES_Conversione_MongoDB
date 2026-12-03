@@ -26,7 +26,7 @@ export const configurationSchema = z
         } catch {
           return false;
         }
-      }, 'Укажите существующий часовой пояс IANA.'),
+      }, 'Indica un fuso orario IANA esistente.'),
     startsAt: instant,
     endsAt: instant,
     salesStartsAt: instant,
@@ -74,11 +74,11 @@ export const configurationSchema = z
         | 'admissionEndsAt',
     ) => Date.parse(value[field]);
     if (time('startsAt') >= time('endsAt'))
-      issue(['endsAt'], 'Окончание должно быть позже начала события.');
+      issue(['endsAt'], 'La fine deve essere dopo l’inizio dell’evento.');
     if (time('salesStartsAt') >= time('salesEndsAt') || time('salesEndsAt') > time('startsAt'))
       issue(
         ['salesEndsAt'],
-        'Продажи должны закончиться после своего начала и не позже начала события.',
+        'La vendita deve finire dopo il suo inizio e non oltre l’inizio dell’evento.',
       );
     if (
       time('admissionStartsAt') > time('startsAt') ||
@@ -88,11 +88,11 @@ export const configurationSchema = z
     )
       issue(
         ['admissionEndsAt'],
-        'Проверьте окно допуска: оно должно включать начало события и заканчиваться не позже его окончания.',
+        'Controlla la finestra di ingresso: deve comprendere l’inizio dell’evento e finire non oltre la sua fine.',
       );
     const categories = new Set(value.categories.map((category) => category.id));
     if (categories.size !== value.categories.length)
-      issue(['categories'], 'Идентификаторы категорий должны быть уникальны.');
+      issue(['categories'], 'Gli identificativi delle categorie devono essere unici.');
     const { rows, columns, defaultCategoryId, overrides } = value.layout;
     const gridSeatCount = rows * columns;
     if (value.layout.map) {
@@ -106,28 +106,28 @@ export const configurationSchema = z
       )
         issue(
           ['layout', 'map', 'seats'],
-          'Схема должна содержать все места сетки с исходными идентификаторами.',
+          'La mappa deve contenere tutti i posti della griglia con gli identificativi originali.',
         );
     }
     if (gridSeatCount > MAX_VENUE_SEATS)
       issue(
         ['layout', 'rows'],
-        `Максимум ${MAX_VENUE_SEATS.toLocaleString('ru-RU').replace(/\s/g, ' ')} мест в схеме.`,
+        `Al massimo ${MAX_VENUE_SEATS.toLocaleString('it-IT')} posti nella mappa.`,
       );
     if (!categories.has(defaultCategoryId))
-      issue(['layout', 'defaultCategoryId'], 'Категория не найдена.');
+      issue(['layout', 'defaultCategoryId'], 'Categoria non trovata.');
     const seats = new Set<string>();
     overrides.forEach((seat, index) => {
       const key = `${seat.row}:${seat.number}`;
-      if (seats.has(key)) issue(['layout', 'overrides', index], 'Место указано повторно.');
+      if (seats.has(key)) issue(['layout', 'overrides', index], 'Posto indicato due volte.');
       seats.add(key);
       if (seat.row > rows || seat.number > columns)
-        issue(['layout', 'overrides', index], 'Место выходит за границы схемы.');
+        issue(['layout', 'overrides', index], 'Il posto è fuori dalla mappa.');
       if (!categories.has(seat.categoryId))
-        issue(['layout', 'overrides', index, 'categoryId'], 'Категория не найдена.');
+        issue(['layout', 'overrides', index, 'categoryId'], 'Categoria non trovata.');
     });
     if (overrides.filter((seat) => seat.disabled).length >= gridSeatCount)
-      issue(['layout'], 'Оставьте хотя бы одно доступное место.');
+      issue(['layout'], 'Lascia almeno un posto disponibile.');
   });
 export type EventConfiguration = z.infer<typeof configurationSchema>;
 

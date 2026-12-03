@@ -65,10 +65,14 @@ export class RealtimeHub {
   }
   async open(request: Request, response: Response, target: RealtimeHint) {
     if (!this.bus.ready)
-      throw new ApiError(503, 'UPDATES_UNAVAILABLE', 'Автообновление временно недоступно.');
+      throw new ApiError(
+        503,
+        'UPDATES_UNAVAILABLE',
+        'L’aggiornamento automatico non è disponibile al momento.',
+      );
     if (this.connections.size + this.opening >= this.config.REALTIME_MAX_CONNECTIONS) {
       this.metrics.blocked++;
-      throw new ApiError(429, 'UPDATES_LIMIT', 'Достигнут лимит подключений.');
+      throw new ApiError(429, 'UPDATES_LIMIT', 'Raggiunto il limite di connessioni.');
     }
     this.opening++;
     let acquired = false;
@@ -80,11 +84,7 @@ export class RealtimeHub {
       acquired = await this.quota.acquire(principal, id);
       if (!acquired) {
         this.metrics.blocked++;
-        throw new ApiError(
-          429,
-          'UPDATES_LIMIT',
-          'Закройте лишние вкладки и повторите подключение.',
-        );
+        throw new ApiError(429, 'UPDATES_LIMIT', 'Chiudi le schede in più e riprova a collegarti.');
       }
       if (response.destroyed) {
         await this.quota.release(principal, id);
@@ -92,7 +92,11 @@ export class RealtimeHub {
         return;
       }
       if (!this.bus.ready)
-        throw new ApiError(503, 'UPDATES_UNAVAILABLE', 'Автообновление временно недоступно.');
+        throw new ApiError(
+          503,
+          'UPDATES_UNAVAILABLE',
+          'L’aggiornamento automatico non è disponibile al momento.',
+        );
       const connection = new UpdatesConnection(
         response,
         () => this.bus.ready,

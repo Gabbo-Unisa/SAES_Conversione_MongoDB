@@ -52,7 +52,7 @@ export class CoverStorage {
       throw new ApiError(
         503,
         'STORAGE_UNAVAILABLE',
-        'Хранилище афиш временно недоступно. Повторите позже.',
+        'L’archivio delle locandine non è disponibile al momento. Riprova più tardi.',
       );
     }
   }
@@ -65,7 +65,7 @@ export class CoverStorage {
       if (!result.Body) throw new Error('Image body missing');
       return Buffer.from(await result.Body.transformToByteArray());
     } catch {
-      throw new ApiError(503, 'STORAGE_UNAVAILABLE', 'Афиша временно недоступна.');
+      throw new ApiError(503, 'STORAGE_UNAVAILABLE', 'Locandina non disponibile al momento.');
     }
   }
   async remove(key: string) {

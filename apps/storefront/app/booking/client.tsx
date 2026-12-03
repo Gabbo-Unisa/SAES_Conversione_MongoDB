@@ -4,11 +4,11 @@ import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-quer
 import { AUTH_SESSION_POLL_INTERVAL_MS, createApiClient } from '@eventflow/api-client';
 
 export const orderLabels = {
-  HELD: 'Места забронированы',
-  EXPIRED: 'Срок брони истёк',
-  CANCELLED: 'Бронь отменена',
-  CONFIRMED: 'Заказ подтверждён',
-  REFUNDED: 'Оплата возвращена',
+  HELD: 'Posti prenotati',
+  EXPIRED: 'Prenotazione scaduta',
+  CANCELLED: 'Prenotazione annullata',
+  CONFIRMED: 'Ordine confermato',
+  REFUNDED: 'Pagamento rimborsato',
 };
 
 export function BookingProvider({ children }: { children: ReactNode }) {
@@ -38,7 +38,7 @@ export function useBuyer() {
 }
 export function SignIn({
   returnTo,
-  label = 'Войдите, чтобы забронировать места',
+  label = 'Accedi per prenotare i posti',
 }: {
   returnTo: string;
   label?: string;

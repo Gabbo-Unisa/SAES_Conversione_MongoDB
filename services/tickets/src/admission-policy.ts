@@ -31,13 +31,21 @@ export class AdmissionPolicy {
       if (!response.ok) {
         await response.body?.cancel();
         if (response.status === 403)
-          throw new ApiError(403, 'FORBIDDEN', 'Нет прав на допуск для этого мероприятия.');
+          throw new ApiError(
+            403,
+            'FORBIDDEN',
+            'Non hai i permessi per gli ingressi di questo evento.',
+          );
         throw new Error('Admission policy unavailable');
       }
       return admissionWindowSchema.parse(await response.json());
     } catch (error) {
       if (error instanceof ApiError) throw error;
-      throw new ApiError(503, 'POLICY_UNAVAILABLE', 'Не удалось проверить права на допуск.');
+      throw new ApiError(
+        503,
+        'POLICY_UNAVAILABLE',
+        'Impossibile verificare i permessi per gli ingressi.',
+      );
     }
   }
 }

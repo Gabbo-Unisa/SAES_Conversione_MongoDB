@@ -14,7 +14,7 @@ export function createGridMap(rows: number, columns: number): VenueMap {
     rows * columns > 1000
   )
     throw new RangeError(
-      'Зал должен содержать от 1 до 1000 мест; не более 50 рядов или мест в ряду.',
+      'La sala deve avere da 1 a 1000 posti, con al massimo 50 file e 50 posti per fila.',
     );
   const width = Math.max(240, (columns - 1) * 40 + 100);
   return {
@@ -28,7 +28,7 @@ export function createGridMap(rows: number, columns: number): VenueMap {
       rotation: 0,
     })),
     features: [
-      { id: 'stage', kind: 'stage', label: 'Сцена', x: 30, y: 20, width: width - 60, height: 50 },
+      { id: 'stage', kind: 'stage', label: 'Palco', x: 30, y: 20, width: width - 60, height: 50 },
     ],
   };
 }
@@ -42,7 +42,7 @@ export function moveSeats(
   snap = 10,
 ): VenueMap {
   if (![dx, dy, snap].every(Number.isFinite) || snap < 0)
-    throw new RangeError('Некорректное перемещение.');
+    throw new RangeError('Spostamento non valido.');
   const selected = new Set(ids);
   const seats = map.seats.filter((seat) => selected.has(seat.seatId));
   if (!seats.length) return map;
@@ -65,7 +65,7 @@ export function moveSeats(
 
 /** Rotate a group around its centroid; callers validate bounds/collisions before accepting. */
 export function rotateSeats(map: VenueMap, ids: string[], degrees: number): VenueMap {
-  if (!Number.isFinite(degrees)) throw new RangeError('Некорректный угол.');
+  if (!Number.isFinite(degrees)) throw new RangeError('Angolo non valido.');
   const selected = new Set(ids);
   const seats = map.seats.filter((seat) => selected.has(seat.seatId));
   if (!seats.length) return map;

@@ -37,12 +37,12 @@ function restore(key: string): Pending | null {
 }
 export function SeatPicker({ sale, live }: { sale: Schemas['PublicSale']; live: boolean }) {
   const { api, session } = useBuyer();
-  if (session.isPending) return <p role="status">Проверяем аккаунт…</p>;
+  if (session.isPending) return <p role="status">Verifico l’account…</p>;
   if (session.isError)
     return (
       <Alert>
-        Не удалось проверить аккаунт.{' '}
-        <Button onClick={() => void session.refetch()}>Повторить</Button>
+        Impossibile verificare l’account.{' '}
+        <Button onClick={() => void session.refetch()}>Riprova</Button>
       </Alert>
     );
   if (!session.data.user)
@@ -137,16 +137,17 @@ function Selection({
     else if (chosenIds.length < MAX_SEATS_PER_ORDER) setSelected([...chosenIds, id]);
   }
   return (
-    <section className="seat-selection" aria-label="Выбор мест">
+    <section className="seat-selection" aria-label="Scelta dei posti">
       {active && (
         <Alert>
-          У вас есть действующая бронь. <a href={`/orders/${active.id}`}>Открыть заказ</a>
+          Hai già una prenotazione attiva per questo evento.{' '}
+          <a href={`/orders/${active.id}`}>Apri l’ordine</a>
         </Alert>
       )}
       {orders.isError && (
         <Alert>
-          Не удалось восстановить заказы.{' '}
-          <Button onClick={() => void orders.refetch()}>Повторить</Button>
+          Impossibile caricare gli ordini.{' '}
+          <Button onClick={() => void orders.refetch()}>Riprova</Button>
         </Alert>
       )}
       <p className="muted">
@@ -155,7 +156,8 @@ function Selection({
       <SaleSeats sale={sale} selectedIds={chosenIds} disabled={disabled} onSelect={select} />
       {pending && (
         <Alert>
-          Сохранили запрос. Повторите его, чтобы узнать результат; новая бронь не создастся.
+          Richiesta salvata. Ripetila per conoscere l’esito: non verrà creata una seconda
+          prenotazione.
         </Alert>
       )}
       {reserve.error && (
@@ -163,20 +165,20 @@ function Selection({
           {reserve.error instanceof ApiRequestError
             ? reserve.error.message
             : pending
-              ? 'Не удалось получить ответ. Повторите сохранённый запрос.'
-              : 'Не удалось сохранить запрос в браузере. Разрешите хранение данных для этого сайта.'}
+              ? 'Nessuna risposta. Ripeti la richiesta salvata.'
+              : 'Impossibile salvare la richiesta nel browser. Consenti a questo sito di salvare dati.'}
         </Alert>
       )}
       <div className="seat-checkout">
         <p aria-live="polite">
-          Выбрано: {chosen.length} ·{' '}
+          Selezionati: {chosen.length} ·{' '}
           <strong>{formatPrice(chosen.reduce((sum, seat) => sum + seat.priceMinor, 0))}</strong>
         </p>
         <Button
           disabled={reserve.isPending || (!pending && (disabled || !chosen.length))}
           onClick={() => reserve.mutate()}
         >
-          {reserve.isPending ? 'Бронируем…' : pending ? 'Повторить запрос' : 'Забронировать'}
+          {reserve.isPending ? 'Prenotazione…' : pending ? 'Ripeti la richiesta' : 'Prenota'}
         </Button>
       </div>
     </section>

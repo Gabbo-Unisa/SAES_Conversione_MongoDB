@@ -18,7 +18,7 @@ export async function approveImage(buffer: Buffer, contentType: string) {
     throw new ApiError(
       413,
       'IMAGE_TOO_LARGE',
-      `Афиша должна быть не больше ${MAX_COVER_SIZE_MIB} MiB.`,
+      `La locandina può pesare al massimo ${MAX_COVER_SIZE_MIB} MiB.`,
     );
   const detected = buffer.subarray(0, pngSignature.length).equals(pngSignature)
     ? 'image/png'
@@ -29,11 +29,7 @@ export async function approveImage(buffer: Buffer, contentType: string) {
         ? 'image/webp'
         : null;
   if (!detected || detected !== contentType)
-    throw new ApiError(
-      415,
-      'INVALID_IMAGE',
-      'Фактический формат файла не соответствует JPEG, PNG или WebP.',
-    );
+    throw new ApiError(415, 'INVALID_IMAGE', 'Il formato reale del file non è JPEG, PNG o WebP.');
   try {
     const image = sharp(buffer, {
       limitInputPixels: maxInputPixels,
@@ -45,7 +41,7 @@ export async function approveImage(buffer: Buffer, contentType: string) {
       throw new ApiError(
         415,
         'INVALID_IMAGE',
-        'Загрузите статичную афишу JPEG, PNG или WebP с правильным типом файла.',
+        'Carica una locandina statica JPEG, PNG o WebP con il tipo di file corretto.',
       );
     // Re-encoding forces pixel decoding and removes metadata and trailing untrusted content.
     const result = await image
@@ -65,7 +61,7 @@ export async function approveImage(buffer: Buffer, contentType: string) {
     throw new ApiError(
       422,
       'IMAGE_DECODE_FAILED',
-      'Файл повреждён, имеет слишком большое разрешение или не является допустимой афишей.',
+      'Il file è danneggiato, ha una risoluzione troppo alta o non è una locandina valida.',
     );
   }
 }

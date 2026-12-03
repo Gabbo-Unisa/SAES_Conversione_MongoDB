@@ -11,10 +11,10 @@ const MIN_SALE_BOUNDARY_POLL_INTERVAL_MS = 100;
 const SALE_BOUNDARY_CLOCK_MARGIN_MS = 50;
 
 const labels = {
-  SCHEDULED: 'Продажи ещё не начались',
-  OPEN: 'Продажи открыты',
-  PAUSED: 'Продажи приостановлены',
-  CLOSED: 'Продажи завершены',
+  SCHEDULED: 'Vendita non ancora iniziata',
+  OPEN: 'Vendita aperta',
+  PAUSED: 'Vendita sospesa',
+  CLOSED: 'Vendita chiusa',
 };
 function SaleDetails({ id, timeZone }: { id: string; timeZone: string }) {
   const [api] = useState(createApiClient);
@@ -67,15 +67,15 @@ function SaleDetails({ id, timeZone }: { id: string; timeZone: string }) {
   if (sale.isPending)
     return (
       <p className="sale-loading" role="status">
-        Уточняем состояние продаж…
+        Verifico lo stato della vendita…
       </p>
     );
   if (sale.isError)
     return (
       <Alert>
-        <p>Не удалось получить актуальное состояние продаж.</p>
+        <p>Impossibile ottenere lo stato aggiornato della vendita.</p>
         <Button variant="secondary" onClick={() => void sale.refetch()}>
-          Повторить
+          Riprova
         </Button>
       </Alert>
     );
@@ -96,14 +96,14 @@ function SaleDetails({ id, timeZone }: { id: string; timeZone: string }) {
         {labels[data.state]}
       </p>
       {data.state === 'SCHEDULED' && (
-        <p>Начало: {formatEventDateTime(data.salesStartsAt, timeZone)}</p>
+        <p>Inizio vendita: {formatEventDateTime(data.salesStartsAt, timeZone)}</p>
       )}
       <ul className="price-list">
         {[...categories.entries()].map(([key, category]) => (
           <li key={key}>
             <span>
               {category.name}
-              <small>Мест: {category.count}</small>
+              <small>Posti: {category.count}</small>
             </span>
             <strong>{formatPrice(category.price)}</strong>
           </li>
@@ -111,7 +111,7 @@ function SaleDetails({ id, timeZone }: { id: string; timeZone: string }) {
       </ul>
       <SeatPicker sale={data} live={live} />
       <p className="muted" data-live={live ? 'true' : 'false'}>
-        Обновляем свободные места автоматически.
+        I posti liberi si aggiornano da soli.
       </p>
     </div>
   );
