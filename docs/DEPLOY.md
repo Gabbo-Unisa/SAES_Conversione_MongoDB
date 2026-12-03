@@ -9,7 +9,8 @@ raggiungibile dal browser, dove più persone possono entrare insieme: clienti, o
 
 ## Cosa parte
 
-Un solo comando avvia 14 container. Solo il **gateway** ha una porta aperta verso l'esterno
+Un solo comando avvia 16 container: 14 restano accesi, mentre `secrets` e `setup` fanno il loro
+lavoro e si fermano. Solo il **gateway** ha una porta aperta verso l'esterno
 (la 8080): tutti gli altri si parlano in una rete privata di Docker.
 
 | Container | Cosa fa |

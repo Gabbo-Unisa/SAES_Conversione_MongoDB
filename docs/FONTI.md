@@ -48,7 +48,7 @@ Ancora da togliere: console "operatore" (`ops`) e rimborsi (esclusi dalla tracci
 | File | Origine | Cosa fa |
 |---|---|---|
 | `Dockerfile` | da `infra/release/Dockerfile` di EventFlow, semplificato | un'immagine con tutto il codice compilato |
-| `compose.yaml` | nuovo; immagini e impostazioni da `infra/compose/compose.yaml` | 14 container, solo il gateway è esposto; più `test-concorrenza`, che si lancia a mano |
+| `compose.yaml` | nuovo; immagini e impostazioni da `infra/compose/compose.yaml` | 16 container (14 restano accesi), solo il gateway è esposto; più `test-concorrenza`, che si lancia a mano |
 | `scripts/deploy/secrets.mjs` | nuovo | genera password e chiavi e scrive la configurazione |
 | `scripts/deploy/gateway.mjs` | nuovo, usa `scripts/gateway.mjs` di EventFlow | punto d'ingresso del sito |
 | `packages/service-runtime/src/identity-routing.ts` | nuovo | dentro i container manda le chiamate a Keycloak sulla rete interna |
