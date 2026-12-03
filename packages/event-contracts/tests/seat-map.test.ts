@@ -9,7 +9,7 @@ const map = (): VenueMap => ({
     { seatId: 'r1-s1', x: 80, y: 140, rotation: 0 },
     { seatId: 'r1-s2', x: 120, y: 140, rotation: 0 },
   ],
-  features: [{ id: 'stage', kind: 'stage', label: 'Сцена', x: 80, y: 20, width: 200, height: 60 }],
+  features: [{ id: 'stage', kind: 'stage', label: 'Palco', x: 80, y: 20, width: 200, height: 60 }],
 });
 describe('venue map transport validation', () => {
   it('accepts stable identities and touching seat boundaries', () => {
@@ -66,7 +66,7 @@ describe('venue map transport validation', () => {
     value.features.push({
       id: 'sector',
       kind: 'sector',
-      label: 'Партер',
+      label: 'Platea',
       x: 20,
       y: 110,
       width: 200,

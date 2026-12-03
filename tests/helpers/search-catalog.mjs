@@ -4,8 +4,8 @@ import { message } from '../../packages/event-contracts/dist/index.js';
 import { PublicationConsumer } from '../../services/catalog/dist/publication/consumer.js';
 
 export const searchConfiguration = {
-  city: 'Кишинёв',
-  address: 'Улица Музыки, 12',
+  city: 'Salerno',
+  address: 'Via della Musica, 12',
   timeZone: 'Europe/Chisinau',
   startsAt: '2035-06-01T16:00:00Z',
   endsAt: '2035-06-01T18:00:00Z',
@@ -14,7 +14,7 @@ export const searchConfiguration = {
   admissionStartsAt: '2035-06-01T15:00:00Z',
   admissionEndsAt: '2035-06-01T18:00:00Z',
   currency: 'EUR',
-  categories: [{ id: 'standard', name: 'Стандарт', priceMinor: 2500 }],
+  categories: [{ id: 'standard', name: 'Standard', priceMinor: 2500 }],
   layout: { rows: 2, columns: 3, defaultCategoryId: 'standard', overrides: [] },
 };
 export async function publishSearchEvent(catalog, options = {}) {
@@ -29,8 +29,8 @@ export async function publishSearchEvent(catalog, options = {}) {
     token,
     'POST',
     {
-      title: options.title ?? 'Джаз в саду',
-      description: options.description ?? 'Живая музыка летним вечером.',
+      title: options.title ?? 'Jazz in giardino',
+      description: options.description ?? 'Musica dal vivo in una sera d’estate.',
     },
   );
   assert.equal(draft.status, 201);

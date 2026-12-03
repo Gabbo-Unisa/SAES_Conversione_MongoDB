@@ -24,7 +24,7 @@ export async function publicCatalogFixture(stack) {
       ]);
       await db.query(
         `INSERT INTO "PublicEvent" ("eventId", city, address, "timeZone", "startsAt", "endsAt", "localDate", "minPriceMinor", currency, capacity)
-        VALUES ($1, 'Кишинёв', 'Синтетическая сцена, 1', 'Europe/Chisinau', '2035-06-01T16:00:00Z', '2035-06-01T18:00:00Z', '2035-06-01', 2500, 'EUR', 1000)`,
+        VALUES ($1, 'Salerno', 'Palco di prova, 1', 'Europe/Chisinau', '2035-06-01T16:00:00Z', '2035-06-01T18:00:00Z', '2035-06-01', 2500, 'EUR', 1000)`,
         [id],
       );
     }

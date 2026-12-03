@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { searchQuerySchema } from '../src/search';
 
 it('bounds query work, rejects private fields and enforces coherent date and price ranges', () => {
-  expect(searchQuerySchema.parse({ q: ' джас ' }).q).toBe('джас');
+  expect(searchQuerySchema.parse({ q: ' caffè ' }).q).toBe('caffè');
   expect(searchQuerySchema.parse({ page: '200', pageSize: '48' })).toMatchObject({
     page: 200,
     pageSize: 48,

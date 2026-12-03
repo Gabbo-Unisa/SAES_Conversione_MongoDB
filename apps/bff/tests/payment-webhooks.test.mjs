@@ -34,7 +34,7 @@ test('BFF forwards exact webhook bytes and signature without browser credentials
   try {
     await app.listen(0, '127.0.0.1');
     const endpoint = `${await app.getUrl()}/api/v1/webhooks/stripe`;
-    const raw = '{ "id": "evt_fixture",\n "label": "Платёж", "data": { "amount": 1500 } }\n';
+    const raw = '{ "id": "evt_fixture",\n "label": "Già pagato", "data": { "amount": 1500 } }\n';
     const headers = {
       'content-type': 'application/json',
       'stripe-signature': 'synthetic-signature',

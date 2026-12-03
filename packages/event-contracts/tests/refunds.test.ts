@@ -39,8 +39,8 @@ test('confirmed refund commands have a fixed full amount and an explicit organiz
   expect(confirmedRefundCommandSchema.safeParse({ ...command, amountMinor: 0 }).success).toBe(
     false,
   );
-  expect(organizerRefundInput.parse({ reason: '  По запросу покупателя  ' }).reason).toBe(
-    'По запросу покупателя',
+  expect(organizerRefundInput.parse({ reason: '  Su richiesta del cliente  ' }).reason).toBe(
+    'Su richiesta del cliente',
   );
 });
 test('refund protocol has dedicated queues for each service', () => {

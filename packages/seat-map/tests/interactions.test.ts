@@ -51,7 +51,7 @@ function setup(edit = false) {
         row: Math.floor(i / 3) + 1,
         number: (i % 3) + 1,
         categoryId: 'main',
-        categoryName: 'Партер',
+        categoryName: 'Platea',
         priceMinor: 1500,
         state: 'AVAILABLE',
       })),
