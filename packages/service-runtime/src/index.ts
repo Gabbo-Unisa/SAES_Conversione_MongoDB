@@ -9,6 +9,7 @@ export { localServiceOrigin, localServicePorts } from './local-services';
 export { HealthModule, Readiness, probeIdentity } from './health.module';
 export { ApiError, ApiExceptionFilter, parseInput, requestContext, accessLog } from './http';
 export { TokenVerifier, type UserIdentity } from './identity';
+export { routeIdentityRequests } from './identity-routing';
 export { requirePolicy, type PolicyQuery } from './policy-client';
 export { SecretBox } from './secret-box';
 export { ClientCredentials } from './client-credentials';

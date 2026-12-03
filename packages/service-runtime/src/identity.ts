@@ -10,10 +10,10 @@ export class TokenVerifier {
     private readonly audience: string,
   ) {
     const url = new URL(issuer);
-    if (
-      url.protocol !== 'https:' &&
-      !(url.protocol === 'http:' && ['127.0.0.1', 'localhost'].includes(url.hostname))
-    )
+    const loopback = ['127.0.0.1', 'localhost'].includes(url.hostname);
+    // HTTP fuori da localhost solo se il deploy lo chiede esplicitamente (rete di laboratorio).
+    const insecure = process.env['ALLOW_INSECURE_HTTP'] === 'true';
+    if (url.protocol !== 'https:' && !(url.protocol === 'http:' && (loopback || insecure)))
       throw new Error('Invalid issuer transport');
     this.keys = createRemoteJWKSet(new URL(`${issuer}/protocol/openid-connect/certs`), {
       timeoutDuration: 2000,

@@ -1,17 +1,19 @@
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { clientConfigurations, realmConfiguration, realmName } from '../infra/keycloak/config.mjs';
 
 export async function seedKeycloak(env, directory = process.cwd()) {
   const base = new URL(env.KEYCLOAK_URL);
   const origin = new URL(env.PUBLIC_ORIGIN);
-  if (
-    ![base, origin].every(
-      (url) => url.protocol === 'http:' && ['127.0.0.1', 'localhost'].includes(url.hostname),
-    )
-  ) {
+  // KEYCLOAK_URL può avere un percorso (nel deploy Keycloak risponde sotto /auth).
+  const keycloak = base.href.replace(/\/$/, '');
+  const loopback = (url) =>
+    url.protocol === 'http:' && ['127.0.0.1', 'localhost'].includes(url.hostname);
+  // Con docker compose (DEPLOY_MODE=compose) Keycloak sta in un altro container e il sito ha
+  // l'indirizzo del server: il controllo sugli indirizzi locali non si applica.
+  if (env.DEPLOY_MODE !== 'compose' && ![base, origin].every(loopback)) {
     throw new Error('This development seed is restricted to loopback HTTP endpoints.');
   }
   for (const name of [
@@ -26,7 +28,7 @@ export async function seedKeycloak(env, directory = process.cwd()) {
   ]) {
     if (!env[name]) throw new Error(`Missing ${name}; run pnpm env:init`);
   }
-  const response = await fetch(`${base.origin}/realms/master/protocol/openid-connect/token`, {
+  const response = await fetch(`${keycloak}/realms/master/protocol/openid-connect/token`, {
     method: 'POST',
     signal: AbortSignal.timeout(10000),
     body: new URLSearchParams({
@@ -40,7 +42,7 @@ export async function seedKeycloak(env, directory = process.cwd()) {
     throw new Error(`Keycloak bootstrap authentication failed: HTTP ${response.status}`);
   const { access_token: token } = await response.json();
   async function admin(path, method = 'GET', body, allowMissing = false) {
-    const result = await fetch(`${base.origin}/admin/realms${path}`, {
+    const result = await fetch(`${keycloak}/admin/realms${path}`, {
       method,
       headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
       ...(body ? { body: JSON.stringify(body) } : {}),
@@ -98,8 +100,10 @@ export async function seedKeycloak(env, directory = process.cwd()) {
     await admin(`/${realmName}/users/${serviceUser.id}/role-mappings/realm`, 'POST', [role]);
   }
 
-  const path = resolve(directory, 'work/local/demo-users.json');
-  mkdirSync(resolve(directory, 'work/local'), { recursive: true });
+  const path = env.DEMO_USERS_FILE
+    ? resolve(env.DEMO_USERS_FILE)
+    : resolve(directory, 'work/local/demo-users.json');
+  mkdirSync(dirname(path), { recursive: true });
   const users = existsSync(path)
     ? JSON.parse(readFileSync(path, 'utf8'))
     : ['owner', 'manager', 'staff', 'outsider'].map((name) => ({
@@ -157,9 +161,7 @@ export async function seedKeycloak(env, directory = process.cwd()) {
       );
     }
   }
-  console.log(
-    'Keycloak eventflow realm is ready. Local demo credentials: work/local/demo-users.json',
-  );
+  console.log(`Keycloak eventflow realm is ready. Local demo credentials: ${path}`);
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url))

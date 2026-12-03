@@ -1,0 +1,151 @@
+/**
+ * Prepara la configurazione del deploy con docker compose.
+ *
+ * Gira a ogni avvio, nel container "secrets", prima di tutti gli altri container.
+ * - La prima volta genera password e chiavi casuali e le salva in /config/secrets.json.
+ *   Le volte successive le riusa: cambiarle renderebbe illeggibili i dati già salvati.
+ * - Ogni volta riscrive, partendo da SITE_URL:
+ *   /config/.env    impostazioni dei servizi Node (letto con node --env-file);
+ *   /config/env.sh  password dei container di infrastruttura (PostgreSQL, Redis, ...);
+ *   /config/s3.json credenziali dell'archivio delle copertine (SeaweedFS).
+ * Così le password non finiscono mai nel repository.
+ */
+import { randomBytes } from 'node:crypto';
+import { chownSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+
+const directory = process.env.CONFIG_DIR ?? '/config';
+const site = new URL(process.env.SITE_URL || 'http://localhost:8080');
+if (!['http:', 'https:'].includes(site.protocol) || site.pathname !== '/' || site.search)
+  throw new Error('SITE_URL deve essere un indirizzo come http://nome-server:8080, senza percorso');
+const origin = site.origin;
+const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(site.hostname);
+
+const hex = (bytes) => randomBytes(bytes).toString('hex');
+const generators = {
+  POSTGRES_ADMIN_PASSWORD: () => hex(24),
+  CATALOG_DB_PASSWORD: () => hex(24),
+  BOOKING_DB_PASSWORD: () => hex(24),
+  PAYMENTS_DB_PASSWORD: () => hex(24),
+  TICKETS_DB_PASSWORD: () => hex(24),
+  KEYCLOAK_DB_PASSWORD: () => hex(24),
+  KEYCLOAK_ADMIN_PASSWORD: () => hex(24),
+  REDIS_PASSWORD: () => hex(24),
+  RABBITMQ_PASSWORD: () => hex(24),
+  S3_ACCESS_KEY: () => hex(24),
+  S3_SECRET_KEY: () => hex(24),
+  OIDC_CLIENT_SECRET: () => hex(32),
+  POLICY_CLIENT_SECRET: () => hex(32),
+  PAYMENTS_CLIENT_SECRET: () => hex(32),
+  PAYMENTS_OPERATOR_SECRET: () => hex(32),
+  TICKET_DELIVERY_CLIENT_SECRET: () => hex(32),
+  MAIL_OPERATOR_SECRET: () => hex(32),
+  TICKET_QR_KEYS: () => `v1:${hex(32)}`,
+  BOOKING_CONTACT_KEY: () => hex(32),
+  CATALOG_INVITATION_KEY: () => hex(32),
+};
+
+const secretsPath = `${directory}/secrets.json`;
+const secrets = existsSync(secretsPath) ? JSON.parse(readFileSync(secretsPath, 'utf8')) : {};
+let generated = 0;
+for (const [key, generate] of Object.entries(generators)) {
+  if (!secrets[key]) {
+    secrets[key] = generate();
+    generated++;
+  }
+}
+
+const database = (service) =>
+  `postgresql://${service}:${secrets[`${service.toUpperCase()}_DB_PASSWORD`]}@postgres:5432/${service}`;
+
+// Impostazioni dei servizi Node. Gli indirizzi interni usano i nomi dei servizi di compose.
+const services = {
+  // Indirizzo pubblico del sito e del login (Keycloak risponde sotto /auth, dietro al gateway).
+  PUBLIC_ORIGIN: origin,
+  OIDC_ISSUER: `${origin}/auth/realms/eventflow`,
+  OIDC_INTERNAL_URL: 'http://keycloak:8080/auth',
+  OIDC_CLIENT_ID: 'eventflow-bff',
+  KEYCLOAK_URL: 'http://keycloak:8080/auth',
+  // HTTP semplice fuori da localhost: va bene solo in una rete di laboratorio.
+  ALLOW_INSECURE_HTTP: site.protocol === 'http:' && !loopback ? 'true' : 'false',
+  DEPLOY_MODE: 'compose',
+  DEMO_USERS_FILE: `${directory}/demo-users.json`,
+  HOST: '0.0.0.0',
+  BFF_URL: 'http://bff:4000',
+  CATALOG_URL: 'http://catalog:4001',
+  BOOKING_URL: 'http://booking:4002',
+  PAYMENTS_URL: 'http://payments:4003',
+  TICKETS_URL: 'http://tickets:4004',
+  CATALOG_DATABASE_URL: database('catalog'),
+  BOOKING_DATABASE_URL: database('booking'),
+  PAYMENTS_DATABASE_URL: database('payments'),
+  TICKETS_DATABASE_URL: database('tickets'),
+  REDIS_URL: `redis://:${secrets.REDIS_PASSWORD}@redis:6379`,
+  AMQP_URL: `amqp://eventflow:${secrets.RABBITMQ_PASSWORD}@rabbitmq:5672`,
+  S3_ENDPOINT: 'http://s3:8333',
+  S3_ACCESS_KEY: secrets.S3_ACCESS_KEY,
+  S3_SECRET_KEY: secrets.S3_SECRET_KEY,
+  MAILPIT_SMTP_HOST: 'mailpit',
+  MAILPIT_SMTP_PORT: '1025',
+  PAYMENT_PROVIDER: 'fake',
+  KEYCLOAK_ADMIN_PASSWORD: secrets.KEYCLOAK_ADMIN_PASSWORD,
+  OIDC_CLIENT_SECRET: secrets.OIDC_CLIENT_SECRET,
+  POLICY_CLIENT_SECRET: secrets.POLICY_CLIENT_SECRET,
+  PAYMENTS_CLIENT_SECRET: secrets.PAYMENTS_CLIENT_SECRET,
+  PAYMENTS_OPERATOR_SECRET: secrets.PAYMENTS_OPERATOR_SECRET,
+  TICKET_DELIVERY_CLIENT_SECRET: secrets.TICKET_DELIVERY_CLIENT_SECRET,
+  MAIL_OPERATOR_SECRET: secrets.MAIL_OPERATOR_SECRET,
+  TICKET_QR_KEYS: secrets.TICKET_QR_KEYS,
+  BOOKING_CONTACT_KEY: secrets.BOOKING_CONTACT_KEY,
+  CATALOG_INVITATION_KEY: secrets.CATALOG_INVITATION_KEY,
+};
+
+// Variabili lette dagli script di avvio delle immagini ufficiali di infrastruttura.
+const infrastructure = {
+  POSTGRES_PASSWORD: secrets.POSTGRES_ADMIN_PASSWORD,
+  CATALOG_DB_PASSWORD: secrets.CATALOG_DB_PASSWORD,
+  BOOKING_DB_PASSWORD: secrets.BOOKING_DB_PASSWORD,
+  PAYMENTS_DB_PASSWORD: secrets.PAYMENTS_DB_PASSWORD,
+  TICKETS_DB_PASSWORD: secrets.TICKETS_DB_PASSWORD,
+  KEYCLOAK_DB_PASSWORD: secrets.KEYCLOAK_DB_PASSWORD,
+  KC_DB_PASSWORD: secrets.KEYCLOAK_DB_PASSWORD,
+  KC_BOOTSTRAP_ADMIN_PASSWORD: secrets.KEYCLOAK_ADMIN_PASSWORD,
+  KC_HOSTNAME: `${origin}/auth`,
+  REDIS_PASSWORD: secrets.REDIS_PASSWORD,
+  RABBITMQ_DEFAULT_PASS: secrets.RABBITMQ_PASSWORD,
+};
+
+const s3 = {
+  identities: [
+    {
+      name: 'saes',
+      credentials: [{ accessKey: secrets.S3_ACCESS_KEY, secretKey: secrets.S3_SECRET_KEY }],
+      actions: ['Admin', 'Read', 'Write', 'List', 'Tagging'],
+    },
+  ],
+};
+
+// I servizi Node girano con l'utente "node" (uid 1000): i file restano suoi.
+function save(name, content, mode) {
+  const path = `${directory}/${name}`;
+  writeFileSync(path, content, { mode });
+  if (process.getuid?.() === 0) chownSync(path, 1000, 1000);
+}
+save('secrets.json', JSON.stringify(secrets, null, 2) + '\n', 0o600);
+save(
+  '.env',
+  Object.entries(services)
+    .map(([key, value]) => `${key}=${value}\n`)
+    .join(''),
+  0o600,
+);
+save(
+  'env.sh',
+  Object.entries(infrastructure)
+    .map(([key, value]) => `export ${key}='${value}'\n`)
+    .join(''),
+  0o644,
+);
+save('s3.json', JSON.stringify(s3, null, 2) + '\n', 0o644);
+console.log(
+  `Configurazione pronta per ${origin} (${generated ? `${generated} segreti nuovi` : 'segreti già presenti'}).`,
+);

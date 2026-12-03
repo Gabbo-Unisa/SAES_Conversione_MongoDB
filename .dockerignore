@@ -56,3 +56,6 @@ GEMINI.*
 **/*.key
 *.log
 **/*.log
+.pnpm-store
+# Il modello di configurazione non contiene segreti e serve ai test degli script.
+!.env.example

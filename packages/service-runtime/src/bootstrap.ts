@@ -6,6 +6,7 @@ import type { Request, Response, NextFunction } from 'express';
 import type { ServiceConfig } from './config';
 import { ApiExceptionFilter, requestContext } from './http';
 import { HttpAdmission } from './http-admission';
+import { routeIdentityRequests } from './identity-routing';
 
 @Module({})
 class RuntimeModule {}
@@ -59,6 +60,7 @@ export async function startApplication(
   config: ServiceConfig,
   options: { rawBody?: boolean } = {},
 ) {
+  routeIdentityRequests();
   const app = await createApplication(rootModule, { ...options, name: config.name });
   await app.listen(config.port, config.host);
   return app;

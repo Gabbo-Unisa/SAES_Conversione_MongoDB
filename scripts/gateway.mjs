@@ -15,6 +15,10 @@ const extendedApiRoutes = [
   },
 ];
 
+function isUnder(path, prefix) {
+  return path === prefix || path.startsWith(`${prefix}/`);
+}
+
 function needsExtendedApiTimeout(method, path) {
   return extendedApiRoutes.some((route) => route.methods.includes(method) && route.path.test(path));
 }
@@ -23,6 +27,9 @@ export function createGateway({
   bff = localServiceOrigin('bff'),
   organizer = localServiceOrigin('organizer'),
   storefront = localServiceOrigin('storefront'),
+  // Solo nel deploy con docker compose: Keycloak sotto /auth e la posta di prova sotto /mail.
+  identity,
+  mail,
   observe,
   limits,
   proxyTimeouts = {},
@@ -35,7 +42,7 @@ export function createGateway({
     extendedApiMs <= standardMs
   )
     throw new Error('Invalid gateway proxy timeouts');
-  function proxy(target, { timeoutMs = standardMs, stream = false } = {}) {
+  function proxy(target, { timeoutMs = standardMs, stream = false, frames = false } = {}) {
     return createProxyMiddleware({
       target,
       changeOrigin: false,
@@ -63,7 +70,8 @@ export function createGateway({
         proxyRes: (response) => {
           response.headers['referrer-policy'] = 'no-referrer';
           response.headers['x-content-type-options'] = 'nosniff';
-          response.headers['x-frame-options'] = 'DENY';
+          // Mailpit mostra il testo delle email in un iframe della stessa origine.
+          if (!frames) response.headers['x-frame-options'] = 'DENY';
         },
       },
     });
@@ -72,8 +80,15 @@ export function createGateway({
     extendedApi = proxy(bff, { timeoutMs: extendedApiMs }),
     updates = proxy(bff, { stream: true }),
     workspace = proxy(organizer),
-    publicSite = proxy(storefront);
+    publicSite = proxy(storefront),
+    identityPages = identity && proxy(identity),
+    mailbox = mail && proxy(mail, { frames: true });
+  function passthrough(path) {
+    return (identityPages && isUnder(path, '/auth')) || (mailbox && isUnder(path, '/mail'));
+  }
   function route(path, method) {
+    if (identityPages && isUnder(path, '/auth')) return identityPages;
+    if (mailbox && isUnder(path, '/mail')) return mailbox;
     if (updatesPath.test(path)) return updates;
     if (path.startsWith('/api/v1/'))
       return needsExtendedApiTimeout(method, path) ? extendedApi : api;
@@ -98,7 +113,9 @@ export function createGateway({
       response.end();
       return;
     }
-    if (request.url.startsWith('/internal/')) {
+    // La console di amministrazione di Keycloak non è esposta: la configurazione la fa lo script
+    // di setup, dentro la rete dei container.
+    if (request.url.startsWith('/internal/') || (identity && isUnder(path, '/auth/admin'))) {
       response.writeHead(404);
       response.end();
       return;
@@ -109,7 +126,7 @@ export function createGateway({
         ? 'webhook'
         : path.startsWith('/api/v1/')
           ? 'api'
-          : path.startsWith('/organizer/') || path.startsWith('/_next/static/')
+          : path.startsWith('/organizer/') || path.startsWith('/_next/static/') || passthrough(path)
             ? null
             : 'ssr';
     if (!admit(request, response, group)) return;

@@ -1,0 +1,330 @@
+# SAES-OPS: tutto il sistema con un solo comando.
+#
+#   docker compose up -d --build
+#
+# Il sito risponde su SITE_URL (predefinito http://localhost:8080). Su un server va impostato
+# l'indirizzo con cui gli utenti lo raggiungono, per esempio nel file .env accanto a questo file:
+#   SITE_URL=http://192.168.1.50:8080
+# Istruzioni complete: docs/DEPLOY.md
+name: saes
+
+x-app: &app
+  image: saes-ops:latest
+  build: .
+  init: true
+  restart: unless-stopped
+  volumes:
+    - config:/config:ro
+
+# I servizi partono dopo il setup (database e Keycloak pronti) e con RabbitMQ attivo.
+x-ready: &ready
+  setup: { condition: service_completed_successfully }
+  rabbitmq: { condition: service_healthy }
+
+services:
+  # 1. Genera password e chiavi (solo la prima volta) e la configurazione di tutti i container.
+  secrets:
+    <<: *app
+    user: root
+    command: ['node', 'scripts/deploy/secrets.mjs']
+    environment:
+      SITE_URL: ${SITE_URL:-http://localhost:8080}
+    volumes:
+      - config:/config
+    restart: 'no'
+
+  # 2. Infrastruttura. Nessuna porta è aperta verso l'esterno: solo il gateway lo è.
+  postgres:
+    image: postgres:18-alpine@sha256:10a5c69a83035ab5239f5620d708520e8b28f5aa1f2b20143e6024532edadfb5
+    entrypoint: ['sh', '-c', '. /config/env.sh && exec docker-entrypoint.sh postgres']
+    environment:
+      POSTGRES_USER: eventflow_admin
+    volumes:
+      - config:/config:ro
+      - postgres-data:/var/lib/postgresql
+      - ./infra/compose/postgres-init.sh:/docker-entrypoint-initdb.d/01-databases.sh:ro
+    depends_on:
+      secrets: { condition: service_completed_successfully }
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U eventflow_admin -d eventflow_admin']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  redis:
+    image: redis:8.10.3-alpine@sha256:896f241f438ab6a210cfb24f573b84bea721a4cbe67f1b4fd07eb638b3b02a7b
+    entrypoint:
+      - sh
+      - -c
+      - '. /config/env.sh && exec docker-entrypoint.sh redis-server --appendonly yes --requirepass "$$REDIS_PASSWORD"'
+    volumes:
+      - config:/config:ro
+      - redis-data:/data
+    depends_on:
+      secrets: { condition: service_completed_successfully }
+    healthcheck:
+      test:
+        [
+          'CMD-SHELL',
+          '. /config/env.sh && REDISCLI_AUTH="$$REDIS_PASSWORD" redis-cli ping | grep -q PONG',
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  rabbitmq:
+    image: rabbitmq:4.4.0-management-alpine@sha256:0452ee3fd3b9a74160b251e693338616b464f22df4d4ba43304c101bebdca292
+    entrypoint: ['sh', '-c', '. /config/env.sh && exec docker-entrypoint.sh rabbitmq-server']
+    environment:
+      RABBITMQ_DEFAULT_USER: eventflow
+    volumes:
+      - config:/config:ro
+      - rabbitmq-data:/var/lib/rabbitmq
+    depends_on:
+      secrets: { condition: service_completed_successfully }
+    healthcheck:
+      test: ['CMD', 'rabbitmq-diagnostics', '-q', 'ping']
+      interval: 10s
+      timeout: 10s
+      retries: 18
+    restart: unless-stopped
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.1@sha256:a78d6b79572168cb25886b80a8b5b8d4ed4390743e3eecb810538683e209dd6b
+    entrypoint: ['bash', '-c', '. /config/env.sh && exec /opt/keycloak/bin/kc.sh start']
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      # Keycloak risponde sotto /auth, dietro al gateway. KC_HOSTNAME arriva da env.sh.
+      KC_HTTP_ENABLED: 'true'
+      KC_HTTP_RELATIVE_PATH: /auth
+      KC_HTTP_MANAGEMENT_RELATIVE_PATH: /
+      KC_HEALTH_ENABLED: 'true'
+    volumes:
+      - config:/config:ro
+    depends_on:
+      postgres: { condition: service_healthy }
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'bash',
+          '-c',
+          "{ printf 'HEAD /health/ready HTTP/1.0\\r\\n\\r\\n' >&0; grep 'HTTP/1.0 200'; } 0<>/dev/tcp/localhost/9000",
+        ]
+      interval: 10s
+      timeout: 5s
+      start_period: 60s
+      retries: 30
+    restart: unless-stopped
+
+  s3:
+    image: chrislusf/seaweedfs:4.51@sha256:f7a49e3f3972ebed5be2ed4befa4a0c68eb7bdddba6e692d42729ceb545134b8
+    entrypoint:
+      - sh
+      - -c
+      - 'install -m 0400 -o seaweed -g seaweed /config/s3.json /run/eventflow-s3/s3.json && exec /entrypoint.sh "$$@"'
+      - '--'
+    command:
+      [
+        'server',
+        '-dir=/data',
+        '-ip=localhost',
+        '-ip.bind=0.0.0.0',
+        '-volume.max=16',
+        '-master.volumeSizeLimitMB=64',
+        '-s3',
+        '-s3.config=/run/eventflow-s3/s3.json',
+      ]
+    volumes:
+      - config:/config:ro
+      - s3-data:/data
+      - ./infra/compose/seaweedfs-master.toml:/etc/seaweedfs/master.toml:ro
+    tmpfs: ['/run/eventflow-s3:rw,noexec,nosuid,size=1m,mode=0755']
+    depends_on:
+      secrets: { condition: service_completed_successfully }
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:9333/cluster/status']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  mailpit:
+    image: axllent/mailpit:v1.32.0@sha256:0790692be935ea4420d085694f7985b1f692ca6a8771ab0e0bd8ba75ac180498
+    environment:
+      # La casella delle email di prova è visibile sul sito sotto /mail.
+      MP_WEBROOT: /mail/
+    healthcheck:
+      test: ['CMD', '/mailpit', 'readyz']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  # 3. Crea le tabelle (migrazioni) e configura Keycloak (realm, client, utenti di prova).
+  setup:
+    <<: *app
+    command:
+      - sh
+      - -c
+      - node --env-file=/config/.env scripts/migrate.mjs && node --env-file=/config/.env scripts/keycloak-seed.mjs
+    volumes:
+      - config:/config
+    depends_on:
+      postgres: { condition: service_healthy }
+      keycloak: { condition: service_healthy }
+    restart: 'no'
+
+  # 4. Microservizi: ognuno nel suo container, con il suo database.
+  catalog:
+    <<: *app
+    working_dir: /app/services/catalog
+    command: ['node', '--env-file=/config/.env', 'dist/main.js']
+    depends_on:
+      <<: *ready
+      s3: { condition: service_healthy }
+      mailpit: { condition: service_healthy }
+    healthcheck: &health
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:' + process.env.HEALTH_PORT + '/health/ready').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      start_period: 30s
+      retries: 12
+    environment:
+      HEALTH_PORT: '4001'
+
+  booking:
+    <<: *app
+    working_dir: /app/services/booking
+    command: ['node', '--env-file=/config/.env', 'dist/main.js']
+    depends_on: *ready
+    healthcheck: *health
+    environment:
+      HEALTH_PORT: '4002'
+
+  payments:
+    <<: *app
+    working_dir: /app/services/payments
+    command: ['node', '--env-file=/config/.env', 'dist/main.js']
+    depends_on: *ready
+    healthcheck: *health
+    environment:
+      HEALTH_PORT: '4003'
+
+  tickets:
+    <<: *app
+    working_dir: /app/services/tickets
+    command: ['node', '--env-file=/config/.env', 'dist/main.js']
+    depends_on:
+      <<: *ready
+      mailpit: { condition: service_healthy }
+    healthcheck: *health
+    environment:
+      HEALTH_PORT: '4004'
+
+  # 5. BFF: l'API Gateway dell'architettura (sessioni, token, smistamento verso i servizi).
+  bff:
+    <<: *app
+    working_dir: /app/apps/bff
+    command: ['node', '--env-file=/config/.env', 'dist/main.js']
+    depends_on:
+      <<: *ready
+      redis: { condition: service_healthy }
+    healthcheck: *health
+    environment:
+      HEALTH_PORT: '4000'
+
+  # 6. App web: sito dei clienti (Next.js) e area organizzatori e staff (React + Vite).
+  storefront:
+    <<: *app
+    working_dir: /app/apps/storefront
+    command:
+      [
+        'node',
+        '--env-file=/config/.env',
+        'node_modules/next/dist/bin/next',
+        'start',
+        '--hostname',
+        '0.0.0.0',
+        '--port',
+        '3000',
+      ]
+    depends_on:
+      bff: { condition: service_started }
+
+  organizer:
+    <<: *app
+    working_dir: /app/apps/organizer
+    command:
+      [
+        'node',
+        'node_modules/vite/bin/vite.js',
+        'preview',
+        '--host',
+        '0.0.0.0',
+        '--port',
+        '3001',
+        '--strictPort',
+      ]
+    depends_on:
+      secrets: { condition: service_completed_successfully }
+
+  # 7. Gateway: l'unico container con una porta aperta verso l'esterno.
+  gateway:
+    <<: *app
+    command: ['node', '--env-file=/config/.env', 'scripts/deploy/gateway.mjs']
+    ports:
+      - '${SITE_PORT:-8080}:8080'
+    depends_on:
+      storefront: { condition: service_started }
+      organizer: { condition: service_started }
+      bff: { condition: service_started }
+      keycloak: { condition: service_healthy }
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:8080/health/ready').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+  # Test di concorrenza delle regole della traccia. Non parte con `up`: si lancia a mano con
+  #   docker compose run --rm test-concorrenza
+  # Usa un database temporaneo e code RabbitMQ separate: i dati del sito non vengono toccati.
+  test-concorrenza:
+    image: saes-ops:latest
+    profiles: ['test']
+    init: true
+    # Condivide la rete di postgres: i test si collegano al database su 127.0.0.1.
+    network_mode: service:postgres
+    volumes:
+      - config:/config:ro
+    depends_on: *ready
+    entrypoint: ['sh', '-c']
+    command:
+      - >-
+        export POSTGRES_ADMIN_PASSWORD="$$(node -p "require('/config/secrets.json').POSTGRES_ADMIN_PASSWORD")" &&
+        node --env-file=/config/.env --test --test-concurrency=1 --test-timeout=120000
+        tests/booking/concurrency.integration.mjs tests/tickets/check-in.integration.mjs
+
+volumes:
+  config:
+  postgres-data:
+  redis-data:
+  rabbitmq-data:
+  s3-data:

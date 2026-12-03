@@ -53,9 +53,16 @@ export function readAuthConfig(env: NodeJS.ProcessEnv) {
     throw new Error('PUBLIC_ORIGIN must contain only an origin');
   }
   const local = (url: URL) => ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname);
-  if ([origin, issuer].some((url) => url.protocol !== 'https:' && !local(url)))
+  // Con ALLOW_INSECURE_HTTP=true il sito funziona anche in HTTP su un server di prova
+  // (i cookie perdono l'attributo Secure). Da usare solo in una rete di laboratorio.
+  const insecure = env['ALLOW_INSECURE_HTTP'] === 'true';
+  if (!insecure && [origin, issuer].some((url) => url.protocol !== 'https:' && !local(url)))
     throw new Error('HTTPS is required outside loopback development');
-  if (env.NODE_ENV === 'production' && [origin, issuer].some((url) => url.protocol !== 'https:'))
+  if (
+    !insecure &&
+    env.NODE_ENV === 'production' &&
+    [origin, issuer].some((url) => url.protocol !== 'https:')
+  )
     throw new Error('Production identity endpoints require HTTPS');
   return { ...values, PUBLIC_ORIGIN: origin.origin, secure: origin.protocol === 'https:' };
 }
