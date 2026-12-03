@@ -52,7 +52,7 @@ Ancora da togliere: console "operatore" (`ops`) e rimborsi (esclusi dalla tracci
 | `scripts/deploy/secrets.mjs` | nuovo | genera password e chiavi e scrive la configurazione |
 | `scripts/deploy/gateway.mjs` | nuovo, usa `scripts/gateway.mjs` di EventFlow | punto d'ingresso del sito |
 | `packages/service-runtime/src/identity-routing.ts` | nuovo | dentro i container manda le chiamate a Keycloak sulla rete interna |
-| `scripts/gateway.mjs` | EventFlow, modificato | rotte `/auth` (Keycloak) e `/mail` (Mailpit) |
+| `scripts/gateway.mjs` | EventFlow, modificato | rotte `/auth` (Keycloak) e `/mail` (Mailpit); rimanda a `SITE_URL` le pagine aperte da un altro indirizzo |
 | `scripts/keycloak-seed.mjs` | EventFlow, modificato | funziona anche con Keycloak sotto `/auth`, dentro compose |
 | `apps/bff/src/auth/config.ts`, `packages/service-runtime/src/identity.ts` | EventFlow, modificati | HTTP permesso fuori da localhost solo con `ALLOW_INSECURE_HTTP=true` |
 | `apps/organizer/vite.config.ts` | EventFlow, modificato | il server di anteprima accetta qualsiasi nome host |

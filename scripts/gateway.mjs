@@ -30,11 +30,16 @@ export function createGateway({
   // Solo nel deploy con docker compose: Keycloak sotto /auth e la posta di prova sotto /mail.
   identity,
   mail,
+  // Solo nel deploy: l'indirizzo ufficiale del sito (SITE_URL). Le pagine aperte da un altro
+  // indirizzo (per esempio localhost) vengono rimandate qui, altrimenti i cookie del login
+  // restano su un indirizzo e il ritorno da Keycloak arriva sull'altro.
+  canonicalOrigin,
   observe,
   limits,
   proxyTimeouts = {},
 } = {}) {
   const admit = createAdmission(limits);
+  const canonical = canonicalOrigin && new URL(canonicalOrigin);
   // The outer socket must stay open past the BFF's own deadline and response handling.
   const { standardMs = 15_000, extendedApiMs = 25_000 } = proxyTimeouts;
   if (
@@ -102,6 +107,19 @@ export function createGateway({
     ) {
       response.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
       response.end(JSON.stringify({ service: 'gateway', status: 'ready' }));
+      return;
+    }
+    if (
+      canonical &&
+      ['GET', 'HEAD'].includes(request.method) &&
+      request.headers.host?.toLowerCase() !== canonical.host
+    ) {
+      // 302 e non 308: il browser non lo ricorda, quindi si può cambiare SITE_URL in seguito.
+      response.writeHead(302, {
+        location: canonical.origin + request.url,
+        'cache-control': 'no-store',
+      });
+      response.end();
       return;
     }
     if (observe && request.url.startsWith('/api/v1/')) {

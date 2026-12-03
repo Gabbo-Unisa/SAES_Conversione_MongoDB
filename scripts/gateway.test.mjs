@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createServer } from 'node:http';
+import { createServer, get } from 'node:http';
 import { createGateway } from './gateway.mjs';
 
 test('gateway preserves same-origin routes and cookies, blocks private policy and handles unavailable upstream', async () => {
@@ -48,6 +48,36 @@ test('gateway preserves same-origin routes and cookies, blocks private policy an
           }),
       ),
     );
+  }
+});
+
+test('gateway sends pages opened from another address to the official site address', async () => {
+  const upstream = createServer((_request, response) => response.end('{}'));
+  let gateway;
+  try {
+    await new Promise((done) => upstream.listen(0, '127.0.0.1', done));
+    const target = `http://127.0.0.1:${upstream.address().port}`;
+    gateway = createGateway({ storefront: target, canonicalOrigin: 'http://192.0.2.10:8080' });
+    await new Promise((done) => gateway.listen(0, '127.0.0.1', done));
+    const origin = `http://127.0.0.1:${gateway.address().port}`;
+    const moved = await fetch(origin + '/orders?x=1', { redirect: 'manual' });
+    assert.equal(moved.status, 302);
+    assert.equal(moved.headers.get('location'), 'http://192.0.2.10:8080/orders?x=1');
+    // fetch non permette di cambiare l'header Host: qui serve node:http.
+    const status = await new Promise((done, fail) =>
+      get(origin + '/', { headers: { host: '192.0.2.10:8080' } }, (response) => {
+        response.resume();
+        done(response.statusCode);
+      }).once('error', fail),
+    );
+    assert.equal(status, 200);
+    assert.equal((await fetch(origin + '/health/ready')).status, 200);
+  } finally {
+    for (const server of [gateway, upstream])
+      if (server) {
+        server.closeAllConnections();
+        await new Promise((done) => server.close(done));
+      }
   }
 });
 

@@ -80,6 +80,9 @@ echo "SITE_URL=http://192.168.1.50:8080" > .env
   continuerebbero a usare il vecchio indirizzo.
 - Vale anche sul tuo PC con Docker Desktop: con l'IP del PC nella rete locale (`ipconfig`, voce
   "Indirizzo IPv4") i colleghi collegati alla stessa rete aprono il sito da quell'indirizzo.
+- Se qualcuno apre il sito da un altro indirizzo (per esempio `localhost`), il gateway lo rimanda
+  a `SITE_URL`. Senza questo rimando il login falliva con `LOGIN_EXPIRED`: il cookie del login
+  restava su un indirizzo e il ritorno da Keycloak arrivava sull'altro.
 
 > HTTP senza HTTPS va bene solo in una rete di laboratorio: le password viaggiano in chiaro.
 > Fuori da localhost il sistema lo permette solo perché il container `secrets` imposta

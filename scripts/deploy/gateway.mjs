@@ -17,6 +17,7 @@ const gateway = createGateway({
   organizer: process.env.ORGANIZER_URL ?? 'http://organizer:3001',
   identity: process.env.IDENTITY_UPSTREAM ?? 'http://keycloak:8080',
   mail: process.env.MAIL_UPSTREAM ?? 'http://mailpit:8025',
+  canonicalOrigin: process.env.PUBLIC_ORIGIN,
 });
 gateway.listen(port, '0.0.0.0', () => {
   console.log(`SAES-OPS è in ascolto: ${process.env.PUBLIC_ORIGIN ?? `http://localhost:${port}`}`);
