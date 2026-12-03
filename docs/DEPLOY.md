@@ -84,6 +84,38 @@ echo "SITE_URL=http://192.168.1.50:8080" > .env
   a `SITE_URL`. Senza questo rimando il login falliva con `LOGIN_EXPIRED`: il cookie del login
   restava su un indirizzo e il ritorno da Keycloak arrivava sull'altro.
 
+### Se cambi rete (PC con Docker Desktop)
+
+`SITE_URL` contiene l'IP che il PC ha **in quella rete**. Se passi da una rete all'altra (per esempio
+dall'università a casa), l'IP cambia e il sito non si apre più, nemmeno da `localhost`: il gateway
+rimanda al vecchio indirizzo. Da PowerShell, nella cartella del progetto:
+
+```powershell
+ipconfig
+```
+
+- Mostra gli indirizzi del PC. Prendi l'"Indirizzo IPv4" della scheda "Wi-Fi" (per esempio
+  `192.168.1.38`).
+
+```powershell
+Set-Content -Path .env -Value 'SITE_URL=http://192.168.1.38:8080' -Encoding ascii
+```
+
+- Riscrive `.env` con il nuovo IP. Metti il tuo IP al posto di `192.168.1.38`.
+- `-Encoding ascii` serve perché Windows PowerShell, con `echo ... > .env`, scrive il file in un
+  formato (UTF-16) che Docker Compose non legge bene.
+
+```powershell
+docker compose up -d --force-recreate
+```
+
+- Ricrea tutti i container, che così leggono il nuovo indirizzo. Dopo un paio di minuti il sito
+  risponde su `http://<nuovo-IP>:8080`.
+
+Dal telefono basta essere sulla stessa rete Wi-Fi del PC e aprire lo stesso indirizzo. Su Windows la
+regola del firewall "Docker Desktop Backend" deve permettere le connessioni in arrivo sul profilo
+della rete in uso (di solito "Pubblico").
+
 > HTTP senza HTTPS va bene solo in una rete di laboratorio: le password viaggiano in chiaro.
 > Fuori da localhost il sistema lo permette solo perché il container `secrets` imposta
 > `ALLOW_INSECURE_HTTP=true` quando `SITE_URL` comincia con `http://`.
