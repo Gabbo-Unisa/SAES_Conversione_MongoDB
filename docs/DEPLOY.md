@@ -1,0 +1,219 @@
+# Mettere il sito su un server
+
+Questa guida avvia **tutto SAES-OPS su una sola macchina** con Docker Compose. Il risultato è un sito
+raggiungibile dal browser, dove più persone possono entrare insieme: clienti, organizzatori e staff.
+
+- Serve solo Docker. Node.js e pnpm non servono: il codice si compila dentro l'immagine Docker.
+- È il deploy "semplice" per provare il sistema. Il deploy definitivo sulle 2 VM con Kubernetes e
+  Jenkins arriva più avanti (lavoro in parallelo del piano).
+
+## Cosa parte
+
+Un solo comando avvia 14 container. Solo il **gateway** ha una porta aperta verso l'esterno
+(la 8080): tutti gli altri si parlano in una rete privata di Docker.
+
+| Container | Cosa fa |
+|---|---|
+| `secrets` | La prima volta genera password e chiavi casuali; poi si ferma |
+| `postgres` | PostgreSQL, con un database separato per ogni microservizio |
+| `rabbitmq` | Messaggi asincroni tra i servizi |
+| `redis` | Sessioni degli utenti collegati |
+| `keycloak` | Accesso e registrazione (pagine sotto `/auth`) |
+| `s3` | Archivio delle locandine degli eventi (SeaweedFS) |
+| `mailpit` | Cattura le email di prova (casella sotto `/mail`) |
+| `setup` | Crea le tabelle (migrazioni) e configura Keycloak; poi si ferma |
+| `catalog`, `booking`, `payments`, `tickets` | I microservizi di EventFlow |
+| `bff` | L'API Gateway dell'architettura: sessioni, token, smistamento |
+| `storefront` | Sito dei clienti (Next.js) |
+| `organizer` | Area di organizzatori e staff (React + Vite) |
+| `gateway` | L'unico punto d'ingresso: smista le richieste del browser |
+
+Le password non sono nel repository: le genera il container `secrets` e restano in un volume di
+Docker (`saes_config`).
+
+## 1. Installare Docker sul server (Ubuntu Server 24.04)
+
+```bash
+sudo apt update
+sudo apt install -y docker.io docker-compose-v2 git
+sudo usermod -aG docker $USER
+```
+
+- `sudo apt update` aggiorna l'elenco dei pacchetti disponibili.
+- `sudo apt install -y docker.io docker-compose-v2 git` installa Docker, il suo plugin Compose
+  (il comando `docker compose`) e Git. `-y` risponde "sì" da solo alla conferma.
+- `sudo usermod -aG docker $USER` aggiunge il tuo utente al gruppo `docker`, così puoi usare
+  Docker senza `sudo`. Vale dal login successivo: esci e rientra nella sessione SSH.
+
+```bash
+docker compose version
+```
+
+- Controlla che Compose funzioni: deve stampare una versione 2.x o successiva.
+
+## 2. Scaricare il progetto
+
+```bash
+git clone <indirizzo-della-repo> saes
+cd saes
+```
+
+- `git clone` scarica la repo nella cartella `saes`.
+- `cd saes` entra nella cartella. Tutti i comandi seguenti vanno lanciati da qui.
+
+## 3. Dire al sistema il suo indirizzo
+
+Il sito deve conoscere l'indirizzo con cui gli utenti lo aprono: serve al login, perché Keycloak
+rimanda il browser a quell'indirizzo dopo l'accesso.
+
+```bash
+echo "SITE_URL=http://192.168.1.50:8080" > .env
+```
+
+- Crea il file `.env` accanto a `compose.yaml`. Docker Compose lo legge da solo.
+- Sostituisci `192.168.1.50` con l'IP o il nome del server. Niente barra finale e niente percorso.
+- Se non crei il file, il sito funziona solo da `http://localhost:8080`, cioè dal server stesso.
+- Per cambiare porta aggiungi anche `SITE_PORT=9000` e usa la stessa porta in `SITE_URL`.
+
+> HTTP senza HTTPS va bene solo in una rete di laboratorio: le password viaggiano in chiaro.
+> Fuori da localhost il sistema lo permette solo perché il container `secrets` imposta
+> `ALLOW_INSECURE_HTTP=true` quando `SITE_URL` comincia con `http://`.
+
+## 4. Avviare tutto
+
+```bash
+docker compose up -d --build
+```
+
+- `up` crea e avvia tutti i container descritti in `compose.yaml`.
+- `-d` (detached) li lascia girare in background e ti restituisce il terminale.
+- `--build` compila prima l'immagine `saes-ops:latest`. La prima volta ci vogliono alcuni minuti:
+  scarica le librerie e compila tutti i servizi.
+
+```bash
+docker compose ps -a
+```
+
+- Mostra lo stato di ogni container. `-a` include anche quelli che hanno finito il loro lavoro.
+- Quando tutto è pronto: `secrets` e `setup` sono `Exited (0)` (finiti senza errori), gli altri
+  sono `running`, quasi tutti con `(healthy)`.
+
+Se il server ha il firewall attivo (`ufw`), apri la porta del sito:
+
+```bash
+sudo ufw allow 8080/tcp
+```
+
+- Permette le connessioni in arrivo sulla porta 8080, l'unica che serve.
+
+## 5. Usare il sito
+
+Apri `SITE_URL` nel browser (per esempio `http://192.168.1.50:8080`).
+
+| Indirizzo | Pagina |
+|---|---|
+| `/` | Catalogo degli eventi e acquisto dei biglietti |
+| `/organizer/` | Area di organizzatori e staff (eventi, posti, ordini, varco) |
+| `/orders` | Ordini e biglietti del cliente |
+| `/mail/` | Casella delle email di prova (biglietti emessi, inviti) |
+| `/api/v1/docs` | Documentazione delle API (Swagger) |
+
+- **Clienti:** si registrano da "Accedi" → "Registrati". Basta email e password (almeno 8 caratteri).
+- **Account di prova:** il setup crea alcuni utenti (`owner`, `manager`, `staff`, `outsider`).
+  Per vedere le loro credenziali:
+
+```bash
+docker compose run --rm --no-deps secrets cat /config/demo-users.json
+```
+
+- `run` avvia un container usa e getta dal servizio `secrets`, che ha accesso al volume con la
+  configurazione. `--rm` lo cancella appena finisce. `--no-deps` non avvia gli altri servizi.
+- `cat /config/demo-users.json` stampa il file con email e password degli utenti di prova.
+
+### Il percorso completo, in breve
+
+1. L'organizzatore entra in `/organizer/`, crea un'organizzazione e un evento.
+2. In "Configura la vendita" imposta luogo, date, categorie di biglietto con i prezzi e la mappa
+   dei posti. Carica la locandina e scrive la descrizione.
+3. "Pubblica": l'evento compare nel catalogo quando i posti sono pronti per la vendita.
+4. Il cliente apre l'evento, sceglie da 1 a 4 posti sulla mappa e prenota. I posti restano
+   riservati per 10 minuti; nel frattempo nessun altro può prenderli.
+5. Il cliente paga con il pagamento simulato. L'ordine diventa confermato e arrivano i biglietti
+   con il QR (anche per email, visibile in `/mail/`).
+6. L'organizzatore invita un addetto (ruolo "Addetto") e gli assegna l'evento. L'addetto, dal suo
+   account, apre "Controllo ingressi" e verifica i biglietti col codice o con la fotocamera.
+
+## Provare le regole di concorrenza
+
+La traccia chiede che due clienti non comprino mai lo stesso posto e che un biglietto non entri
+due volte. EventFlow ha test automatici proprio per questo. Con il sito avviato:
+
+```bash
+docker compose run --rm --no-deps test-concorrenza
+```
+
+- `run` avvia un container usa e getta dal servizio `test-concorrenza`. Il servizio è descritto
+  in `compose.yaml` ma non parte con `up`: si lancia solo così.
+- `--rm` cancella il container alla fine.
+- `--no-deps` non riavvia gli altri servizi: devono essere già in esecuzione.
+- Alla fine deve stampare `pass 9` e `fail 0`. I test usano un database temporaneo e code
+  RabbitMQ separate: i dati del sito non vengono toccati.
+
+Cosa controllano i 9 test:
+
+- 100 clienti chiedono nello stesso istante l'ultimo posto, divisi tra due copie del servizio di
+  prenotazione: uno solo lo ottiene, gli altri 99 ricevono "posti non disponibili";
+- la stessa richiesta ripetuta (per esempio dopo un errore di rete) restituisce la prenotazione
+  originale, senza doppioni;
+- lo stesso cliente, da due dispositivi, non ottiene due prenotazioni per lo stesso evento;
+- prenotazioni che si sovrappongono, mentre altre scadono o vengono annullate, non si bloccano a
+  vicenda e non riservano mai solo una parte dei posti;
+- più addetti verificano insieme lo stesso biglietto: l'ingresso viene registrato una volta sola,
+  e chi ritenta riceve l'esito originale.
+
+## Comandi utili
+
+```bash
+docker compose logs -f booking
+```
+
+- Mostra i log del servizio `booking` e resta in ascolto di quelli nuovi (`-f`, follow).
+  Ctrl+C per uscire. Al posto di `booking` va bene il nome di qualsiasi container.
+
+```bash
+docker compose down
+```
+
+- Ferma e rimuove i container. **I dati restano** nei volumi: al prossimo `up` ritrovi utenti,
+  eventi e ordini.
+
+```bash
+git pull
+docker compose up -d --build
+```
+
+- `git pull` scarica le ultime modifiche del codice.
+- `docker compose up -d --build` ricompila l'immagine e ricrea solo i container cambiati.
+  Il setup riapplica le migrazioni nuove.
+
+```bash
+docker compose down -v
+```
+
+- **Attenzione: cancella tutti i dati.** `-v` rimuove anche i volumi: database, sessioni,
+  locandine e password generate. Al prossimo `up` il sistema riparte da zero.
+
+## Problemi frequenti
+
+- **Dopo il login torni su `localhost`:** `SITE_URL` non è impostato o è sbagliato. Correggi `.env`
+  e rilancia `docker compose up -d`. I container `secrets` e `setup` ripartono e aggiornano
+  la configurazione (anche gli indirizzi consentiti in Keycloak).
+- **Un container non diventa `healthy`:** guarda i suoi log con `docker compose logs <nome>`.
+- **`setup` è `Exited (1)`:** leggi `docker compose logs setup`. Di solito PostgreSQL o Keycloak
+  non erano ancora pronti: rilancia `docker compose up -d`.
+
+## Da dove vengono questi file
+
+- `Dockerfile` e `compose.yaml` derivano da `infra/release/` e `infra/compose/` di EventFlow.
+- `scripts/deploy/secrets.mjs` e `scripts/deploy/gateway.mjs` sono nuovi.
+- Dettagli in `docs/FONTI.md`.

@@ -105,6 +105,12 @@ Il professore ha detto che i pezzi del progetto si trovano in rete: il sistema s
 - Attenzione su EventFlow: non ha README né documentazione; testi dell'interfaccia e messaggi d'errore sono in russo e vanno tradotti in italiano.
 - Altre fonti: Delivery Plus, BetterBasket, nestjs/example-multi-tenant-saas, Tadkira/boarding-pass-service, Eventa.
 
+## Stato attuale
+
+- Ramo `fase-0`: scheletro da EventFlow, testi in italiano, sito multiutente avviabile con Docker Compose (`docs/DEPLOY.md`).
+- Cosa funziona e cosa manca rispetto alla traccia: `docs/STATO.md`. Origine di ogni file: `docs/FONTI.md`.
+- Sul PC non c'è Node: build, lint e test si eseguono dentro l'immagine Docker `saes-ops:latest`.
+
 ## Piano di lavoro
 
 - **Fase 0 — Scheletro.** Copia da EventFlow `packages/`, `infra/`, `apps/` e `services/`. Togli quello che la relazione non chiede (elenco in `docs/fonti-codice.md`). Riorganizza i servizi come nel diagramma. Crea `docs/FONTI.md`.
