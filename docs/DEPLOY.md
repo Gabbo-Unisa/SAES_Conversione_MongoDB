@@ -75,6 +75,11 @@ echo "SITE_URL=http://192.168.1.50:8080" > .env
 - Sostituisci `192.168.1.50` con l'IP o il nome del server. Niente barra finale e niente percorso.
 - Se non crei il file, il sito funziona solo da `http://localhost:8080`, cioè dal server stesso.
 - Per cambiare porta aggiungi anche `SITE_PORT=9000` e usa la stessa porta in `SITE_URL`.
+- Se il sistema è già avviato e cambi `SITE_URL`, serve `docker compose up -d --force-recreate`:
+  un semplice `up -d` riscrive la configurazione ma non riavvia Keycloak e i servizi, che
+  continuerebbero a usare il vecchio indirizzo.
+- Vale anche sul tuo PC con Docker Desktop: con l'IP del PC nella rete locale (`ipconfig`, voce
+  "Indirizzo IPv4") i colleghi collegati alla stessa rete aprono il sito da quell'indirizzo.
 
 > HTTP senza HTTPS va bene solo in una rete di laboratorio: le password viaggiano in chiaro.
 > Fuori da localhost il sistema lo permette solo perché il container `secrets` imposta
@@ -207,8 +212,9 @@ docker compose down -v
 ## Problemi frequenti
 
 - **Dopo il login torni su `localhost`:** `SITE_URL` non è impostato o è sbagliato. Correggi `.env`
-  e rilancia `docker compose up -d`. I container `secrets` e `setup` ripartono e aggiornano
-  la configurazione (anche gli indirizzi consentiti in Keycloak).
+  e rilancia `docker compose up -d --force-recreate`. Tutti i container ripartono: `secrets` e
+  `setup` aggiornano la configurazione (anche gli indirizzi consentiti in Keycloak) e gli altri
+  la rileggono.
 - **Un container non diventa `healthy`:** guarda i suoi log con `docker compose logs <nome>`.
 - **`setup` è `Exited (1)`:** leggi `docker compose logs setup`. Di solito PostgreSQL o Keycloak
   non erano ancora pronti: rilancia `docker compose up -d`.
