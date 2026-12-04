@@ -60,6 +60,9 @@ enum SeatState {
 model Order {
   refund OrderRefund?
   contactEmail Bytes?
+  // Nome e cognome del cliente, cifrati come l'email (UC-REP-01).
+  contactFirstName Bytes?
+  contactLastName Bytes?
   confirmedPaymentId String? @unique @db.VarChar(255)
   confirmedAt DateTime? @db.Timestamptz(3)
   id String @id @db.Uuid

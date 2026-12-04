@@ -19,6 +19,7 @@ gestore dell'organizzazione, addetto). Tutti i testi sono in italiano.
 | Mappa a settori: prima la mappa generale, poi quella del settore, poi il posto | UC-EVT-05, UC-ACQ-02 | Fino a 40 settori e 20.000 posti per sala; il settore compare nell'ordine e sul biglietto |
 | Pagamento simulato | UC-ACQ-03 | Ordine confermato |
 | Pagamento con Stripe in modalità test: carta (Visa, Mastercard…) o PayPal | UC-ACQ-03 | Attivo quando chi installa ha messo le chiavi di test in `.env` (`docs/STRIPE.md`); webhook tramite il container `stripe` (Stripe CLI). Test di contratto superati contro un finto Stripe; la prova con le chiavi vere è ancora da fare |
+| Ordini dell'evento visti dall'organizzatore, con nome, cognome ed email del cliente | UC-REP-01 (in parte) | Nome e cognome vengono dall'account del cliente (registrazione o Google) e sono salvati cifrati nell'ordine, come l'email. Mancano ancora la ricerca per codice, nome o email e il filtro sugli ordini Completati |
 | Biglietti con QR e codice | UC-ACQ-05 | Visibili nell'account del cliente e arrivati per email (`/mail/`) |
 | Addetto invitato e assegnato all'evento | UC-STF-02, UC-ACS-01 | L'addetto vede solo l'evento assegnato |
 | Verifica e ingresso al varco | UC-ACS-02, UC-ACS-03 | "Ingresso consentito"; la seconda volta "Biglietto già utilizzato" |

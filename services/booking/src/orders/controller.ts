@@ -27,7 +27,11 @@ export class OrderController {
     @Res() response: Response,
   ) {
     const buyer = await this.buyer(auth);
-    const result = await this.reserve.run(buyer.subject, key, body, buyer.email);
+    const result = await this.reserve.run(buyer.subject, key, body, {
+      email: buyer.email,
+      firstName: buyer.givenName,
+      lastName: buyer.familyName,
+    });
     if (result.status !== 201)
       throw new ApiError(result.status, String(result.body.code), String(result.body.message));
     response.setHeader('cache-control', 'no-store');

@@ -1132,6 +1132,12 @@ export interface components {
       completedAt: string | null;
     };
     OrganizerOrder: components['schemas']['Order'] & {
+      /** @description Chi ha comprato (UC-REP-01). Null se l'ordine è precedente o l'account non ha il dato. */
+      customer: {
+        firstName: string | null;
+        lastName: string | null;
+        email: string | null;
+      };
       /** Format: date-time */
       refundDeadline: string;
       canRequestRefund: boolean;

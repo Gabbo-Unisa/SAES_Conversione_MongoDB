@@ -34,19 +34,32 @@ const failure = (status: number, code: string, message: string): Result => ({
   body: { code, message },
 });
 
+/** Chi compra: email, nome e cognome presi dal suo account. */
+export type Contact = { email: string; firstName: string | null; lastName: string | null };
+
+/**
+ * I dati del cliente sono salvati cifrati, ognuno con il suo contesto: un valore cifrato non si
+ * può spostare su un altro ordine o in un'altra colonna.
+ */
+export const contactContext = {
+  email: (orderId: string) => orderId,
+  firstName: (orderId: string) => `${orderId}:first-name`,
+  lastName: (orderId: string) => `${orderId}:last-name`,
+};
+
 export class Reserve {
   constructor(
     private readonly db: Database,
     private readonly contactBox?: SecretBox,
   ) {}
-  async run(buyer: string, keyInput: unknown, input: unknown, email?: string): Promise<Result> {
-    return this.execute(buyer, keyInput, parseInput(reserveInput, input), email);
+  async run(buyer: string, keyInput: unknown, input: unknown, contact?: Contact): Promise<Result> {
+    return this.execute(buyer, keyInput, parseInput(reserveInput, input), contact);
   }
   private async execute(
     buyer: string,
     keyInput: unknown,
     data: Input,
-    email?: string,
+    contact?: Contact,
   ): Promise<Result> {
     const key = parseInput(z.uuid(), keyInput).toLowerCase();
     const hash = createHash('sha256')
@@ -70,7 +83,7 @@ export class Reserve {
           body: z.record(z.string(), z.json()).parse(previous.response),
         };
       }
-      const result = await this.create(tx, buyer, data, email);
+      const result = await this.create(tx, buyer, data, contact);
       await tx.reservationRequest.create({
         data: {
           buyerSubject: buyer,
@@ -84,11 +97,21 @@ export class Reserve {
     });
   }
 
+  private sealContact(contact: Contact | undefined, id: string) {
+    const box = this.contactBox;
+    const seal = (value: string | null | undefined, context: string) =>
+      value && box ? box.seal(value, context) : null;
+    return {
+      contactEmail: seal(contact?.email, contactContext.email(id)),
+      contactFirstName: seal(contact?.firstName, contactContext.firstName(id)),
+      contactLastName: seal(contact?.lastName, contactContext.lastName(id)),
+    };
+  }
   private async create(
     tx: Transaction,
     buyer: string,
     data: Input,
-    email?: string,
+    contact?: Contact,
   ): Promise<Result> {
     // SHARE permits concurrent buyers but conflicts with the pause UPDATE.
     const [sale] = await tx.$queryRaw<
@@ -124,7 +147,7 @@ export class Reserve {
     const order = await tx.order.create({
       data: {
         id,
-        contactEmail: email && this.contactBox ? this.contactBox.seal(email, id) : null,
+        ...this.sealContact(contact, id),
         saleId: sale.id,
         buyerSubject: buyer,
         organizationId: sale.organizationId,

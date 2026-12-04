@@ -125,6 +125,28 @@ ricevere i webhook in locale. Il nostro compose lo teneva spento (`PAYMENT_PROVI
 - Test: `scripts/keycloak-config.test.mjs` (pulsante Google solo con le due credenziali),
   `tests/payments/stripe-contract.integration.mjs` (carta e PayPal sì, altri metodi no).
 
+### Nome, cognome ed email del cliente negli ordini (UC-REP-01)
+
+EventFlow salvava nell'ordine solo l'email del cliente (cifrata), per mandargli i biglietti.
+UC-REP-01 vuole che l'organizzatore veda nome, cognome ed email di chi ha comprato, e soltanto
+questi dati.
+
+- `packages/service-runtime/src/identity.ts`: legge dal token dell'utente nome (`given_name`) e
+  cognome (`family_name`). Keycloak li mette nel token con lo scope `profile`, sia per chi si
+  registra con email e password sia per chi entra con Google.
+- `services/booking/src/orders/reserve.ts` e `controller.ts`: alla prenotazione salvano nome e
+  cognome cifrati (AES-GCM, la stessa chiave `BOOKING_CONTACT_KEY` dell'email), ognuno con il suo
+  contesto, così un valore cifrato non si può spostare su un altro ordine o in un'altra colonna.
+- Migrazione `202612040002_order_contact_name` di booking: colonne `contactFirstName` e
+  `contactLastName`.
+- `services/booking/src/refunds/organizer.ts`: la lista ordini dell'organizzatore aggiunge
+  `customer` con nome, cognome ed email; tradotto in italiano il messaggio «Evento non trovato».
+- `services/booking/openapi.json` (e, rigenerati, `apps/bff/openapi.json` e
+  `packages/api-client/src/schema.ts`): campo `customer` della lista ordini.
+- `apps/organizer/src/order-refunds.tsx`: riga «Cliente: nome cognome · email» in ogni ordine.
+- Test: `tests/booking/refunds.integration.mjs`, due casi UC-REP-01 (dati visibili e cifrati nel
+  database; account senza nome e cognome).
+
 ### Lingua e nome
 
 - Testi dell'interfaccia e messaggi d'errore tradotti dal russo all'italiano: sito dei clienti,

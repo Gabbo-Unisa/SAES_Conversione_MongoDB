@@ -885,8 +885,24 @@
           },
           {
             "type": "object",
-            "required": ["refundDeadline", "canRequestRefund"],
+            "required": ["customer", "refundDeadline", "canRequestRefund"],
             "properties": {
+              "customer": {
+                "type": "object",
+                "description": "Chi ha comprato (UC-REP-01). Null se l'ordine è precedente o l'account non ha il dato.",
+                "required": ["firstName", "lastName", "email"],
+                "properties": {
+                  "firstName": {
+                    "type": ["string", "null"]
+                  },
+                  "lastName": {
+                    "type": ["string", "null"]
+                  },
+                  "email": {
+                    "type": ["string", "null"]
+                  }
+                }
+              },
               "refundDeadline": {
                 "type": "string",
                 "format": "date-time"

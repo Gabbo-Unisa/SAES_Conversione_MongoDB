@@ -2,7 +2,21 @@ import { createRemoteJWKSet, errors, jwtVerify, type JWTPayload } from 'jose';
 import { z } from 'zod';
 import { ApiError } from './http';
 
-export type UserIdentity = { subject: string; email: string; emailVerified: boolean; name: string };
+export type UserIdentity = {
+  subject: string;
+  email: string;
+  emailVerified: boolean;
+  name: string;
+  /** Nome e cognome dell'account (Keycloak li prende dalla registrazione o da Google). */
+  givenName: string | null;
+  familyName: string | null;
+};
+/** Testo del token ripulito; null se manca o è vuoto. */
+function claimText(value: unknown, max = 255) {
+  if (typeof value !== 'string') return null;
+  const text = value.trim().slice(0, max);
+  return text || null;
+}
 export class TokenVerifier {
   private readonly keys;
   constructor(
@@ -49,6 +63,8 @@ export class TokenVerifier {
       email: String(claims.email).trim().toLowerCase(),
       emailVerified: claims.email_verified === true,
       name: typeof claims.name === 'string' ? claims.name : String(claims.email),
+      givenName: claimText(claims.given_name),
+      familyName: claimText(claims.family_name),
     };
   }
   async machine(authorization: string | undefined) {

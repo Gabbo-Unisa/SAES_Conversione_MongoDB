@@ -42,8 +42,9 @@ export class AppModule {
         { provide: RefundAccess, useFactory: () => new RefundAccess(config) },
         {
           provide: OrganizerRefunds,
-          inject: [Database, RefundAccess],
-          useFactory: (db: Database, access: RefundAccess) => new OrganizerRefunds(db, access),
+          inject: [Database, RefundAccess, SecretBox],
+          useFactory: (db: Database, access: RefundAccess, contact: SecretBox) =>
+            new OrganizerRefunds(db, access, contact),
         },
         ...(runWorkers ? bookingWorkerProviders(config) : []),
         {

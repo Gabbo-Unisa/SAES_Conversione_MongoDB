@@ -21,6 +21,12 @@ const rejection = (code: string | null) =>
     : code === 'REFUND_WINDOW_CLOSED'
       ? 'Il termine per il rimborso è scaduto.'
       : 'I biglietti richiedono una verifica dell’assistenza.';
+/** UC-REP-01: del cliente si mostrano solo nome, cognome ed email. */
+function customerLabel(customer: Schemas['OrganizerOrder']['customer']) {
+  const name = [customer.firstName, customer.lastName].filter(Boolean).join(' ');
+  if (name && customer.email) return `${name} · ${customer.email}`;
+  return name || customer.email || 'dati non disponibili';
+}
 
 function RefundDialog({
   organizationId,
@@ -193,6 +199,7 @@ function OrderList({ organizationId, eventId }: { organizationId: string; eventI
             {list.data.orders.map((order) => (
               <article className="refund-order" key={order.id} aria-label={`Ordine ${order.id}`}>
                 <h3>Ordine {order.id}</h3>
+                <p>Cliente: {customerLabel(order.customer)}</p>
                 <p>
                   {formatMoney(order.totalMinor, order.currency)} · posti: {order.items.length}
                 </p>

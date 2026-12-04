@@ -1,10 +1,11 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { ApiError, parseInput } from '@eventflow/service-runtime';
+import { ApiError, parseInput, type SecretBox } from '@eventflow/service-runtime';
 import { message, organizerRefundInput, ticketRefundLockSchema } from '@eventflow/event-contracts';
 import { z } from 'zod';
 import { Database } from '../database';
 import { decisionTime, lockOrder, transaction } from '../orders/transaction';
 import { orderView } from '../orders/view';
+import { contactContext } from '../orders/reserve';
 import { ORDER_PAGE_SIZE } from '../orders/pagination';
 import { RefundAccess } from './access';
 import { refundView } from './view';
@@ -14,7 +15,31 @@ export class OrganizerRefunds {
   constructor(
     private readonly db: Database,
     private readonly access: RefundAccess,
+    private readonly contact?: SecretBox,
   ) {}
+
+  /** UC-REP-01: dei clienti l'organizzatore vede solo nome, cognome ed email. */
+  private customer(order: {
+    id: string;
+    contactEmail: Uint8Array | null;
+    contactFirstName: Uint8Array | null;
+    contactLastName: Uint8Array | null;
+  }) {
+    const open = (value: Uint8Array | null, context: string) => {
+      if (!value || !this.contact) return null;
+      try {
+        return this.contact.open(value, context);
+      } catch {
+        // Un valore che non si decifra (chiave cambiata) non deve bloccare tutta la lista.
+        return null;
+      }
+    };
+    return {
+      firstName: open(order.contactFirstName, contactContext.firstName(order.id)),
+      lastName: open(order.contactLastName, contactContext.lastName(order.id)),
+      email: open(order.contactEmail, contactContext.email(order.id)),
+    };
+  }
 
   async canSubscribe(actor: string, organizationId: string, saleId: string) {
     await this.access.check(actor, organizationId, saleId);
@@ -24,7 +49,7 @@ export class OrganizerRefunds {
         select: { id: true },
       }))
     )
-      throw new ApiError(404, 'NOT_FOUND', 'Мероприятие не найдено.');
+      throw new ApiError(404, 'NOT_FOUND', 'Evento non trovato.');
     return { allowed: true };
   }
 
@@ -33,7 +58,7 @@ export class OrganizerRefunds {
     return this.db.$transaction(
       async (tx) => {
         const sale = await tx.sale.findFirst({ where: { id: saleId, organizationId } });
-        if (!sale) throw new ApiError(404, 'NOT_FOUND', 'Мероприятие не найдено.');
+        if (!sale) throw new ApiError(404, 'NOT_FOUND', 'Evento non trovato.');
         const where = {
           organizationId,
           saleId,
@@ -54,6 +79,7 @@ export class OrganizerRefunds {
         return {
           orders: orders.map((order) => ({
             ...orderView(order, now),
+            customer: this.customer(order),
             refundDeadline: sale.startsAt.toISOString(),
             canRequestRefund: order.state === 'CONFIRMED' && !order.refund && now < sale.startsAt,
           })),
