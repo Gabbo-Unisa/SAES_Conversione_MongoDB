@@ -1,18 +1,54 @@
-import { seatLabel, seatSector } from '@eventflow/event-contracts';
+import { seatLabel, seatSector, sectorTitle } from '@eventflow/event-contracts';
 import type { MapSeat, VenueMapViewProps } from './types.js';
 
-const colors = [0x2563eb, 0x7c3aed, 0x059669, 0xd97706, 0xdb2777, 0x0891b2];
+/** Colori delle categorie: la più cara prende il primo, come nella legenda della mappa. */
+const colors = [0x7c3aed, 0x2563eb, 0x059669, 0xd97706, 0xdb2777, 0x0891b2];
 export const stateLabels: Record<MapSeat['state'], string> = {
   AVAILABLE: 'Libero',
   HELD: 'Riservato',
   SOLD: 'Venduto',
   DISABLED: 'Non disponibile',
 };
+/** Colore di riserva, per una categoria che non compare tra i posti. */
 export function categoryColor(id: string): number {
   let hash = 0;
   for (const char of id) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
   return colors[hash % colors.length]!;
 }
+export type CategoryInfo = { id: string; name: string; priceMinor: number; color: number };
+/**
+ * Categorie dei posti, dalla più cara alla più economica, ognuna con il suo colore. Mappa
+ * generale, settore e griglia dei posti usano gli stessi colori.
+ */
+export function categoryPalette(
+  seats: readonly Pick<MapSeat, 'categoryId' | 'categoryName' | 'priceMinor'>[],
+): CategoryInfo[] {
+  const found = new Map<string, Omit<CategoryInfo, 'color'>>();
+  for (const seat of seats)
+    if (!found.has(seat.categoryId))
+      found.set(seat.categoryId, {
+        id: seat.categoryId,
+        name: seat.categoryName,
+        priceMinor: seat.priceMinor,
+      });
+  return [...found.values()]
+    .sort(
+      (a, b) =>
+        b.priceMinor - a.priceMinor ||
+        a.name.localeCompare(b.name, 'it') ||
+        a.id.localeCompare(b.id),
+    )
+    .map((category, i) => ({ ...category, color: colors[i % colors.length]! }));
+}
+export function paletteColors(palette: readonly CategoryInfo[]) {
+  return new Map(palette.map((category) => [category.id, category.color]));
+}
+/** Colore da usare nei fogli di stile: 0x2563eb → "#2563eb". */
+export const cssColor = (color: number) => `#${color.toString(16).padStart(6, '0')}`;
+/** Posti riservati da altri, posti venduti e settori esauriti: stessi colori in piantina e legenda. */
+export const HELD_COLOR = 0xf59e0b;
+export const SOLD_COLOR = 0x94a3b8;
+export const SOLD_OUT_COLOR = 0x64748b;
 export function canSelect(seat: MapSeat, props: VenueMapViewProps): boolean {
   return (
     !props.disabled &&
@@ -44,11 +80,16 @@ export function sectorSummaries(props: {
   }
   return [...summary.values()];
 }
+/** Seconda riga dell'etichetta del settore nella mappa generale. */
+export function sectorAvailability(sector: SectorSummary, edit = false): string {
+  if (edit) return `${sector.total} posti`;
+  return sector.available ? `${sector.available} liberi su ${sector.total}` : 'Esaurito';
+}
 export function describeSector(sector: SectorSummary, edit = false): string {
-  if (edit) return `Settore ${sector.label} · ${sector.total} posti attivi`;
+  if (edit) return `${sectorTitle(sector.label)} · ${sector.total} posti attivi`;
   return sector.available
-    ? `Settore ${sector.label} · ${sector.available} posti liberi su ${sector.total}`
-    : `Settore ${sector.label} · esaurito`;
+    ? `${sectorTitle(sector.label)} · ${sector.available} posti liberi su ${sector.total}`
+    : `${sectorTitle(sector.label)} · esaurito`;
 }
 export function describeSeat(seat: MapSeat, currency = 'EUR'): string {
   const price = new Intl.NumberFormat('it', { style: 'currency', currency }).format(

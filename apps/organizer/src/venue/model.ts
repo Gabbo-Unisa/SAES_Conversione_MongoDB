@@ -1,6 +1,6 @@
 import type { Schemas } from '../api';
 import type { MapSeat } from '@eventflow/seat-map';
-import { parseVenueSeatId, venueSeatId } from '@eventflow/event-contracts';
+import { parseVenueSeatId, seatsInRow, venueSeatId } from '@eventflow/event-contracts';
 
 export type Layout = Schemas['EventConfiguration']['layout'];
 export type Category = { id: string; name: string; price: string };
@@ -21,7 +21,7 @@ export function travel(history: History, current: Layout, direction: 'undo' | 'r
         : { past: [...history.past, current], future: source.slice(0, -1) },
   };
 }
-/** Limiti di file e posti per fila del settore del posto (o della sala senza settori). */
+/** File e posti per fila del settore del posto (o della sala senza settori). */
 function gridOf(layout: Layout, sectorId: string | undefined) {
   const sectors = layout.map?.sectors ?? [];
   if (!sectors.length) return sectorId ? undefined : { rows: layout.rows, columns: layout.columns };
@@ -39,7 +39,8 @@ export function changeSeats(
     const position = parseVenueSeatId(id);
     if (!position) continue;
     const grid = gridOf(layout, position.sectorId);
-    if (!grid || position.row > grid.rows || position.number > grid.columns) continue;
+    if (!grid || position.row > grid.rows || position.number > seatsInRow(grid, position.row))
+      continue;
     changes.set(id, {
       ...(position.sectorId ? { sectorId: position.sectorId } : {}),
       row: position.row,

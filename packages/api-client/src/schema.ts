@@ -1008,12 +1008,27 @@ export interface components {
       version: 1;
       width: number;
       height: number;
-      /** @description Settori della sala: un riquadro nella mappa generale, con file e posti per fila. Assente nelle piantine create prima dei settori. */
+      /** @description Settori della sala: una forma nella mappa generale (curva attorno al palco o rettangolare), con file e posti per fila. Assente nelle piantine create prima dei settori. */
       sectors?: {
         id: string;
         label: string;
         rows: number;
+        /** @description Posti della fila più lunga. */
         columns: number;
+        /** @description Posti di ogni fila, dalla prima. Assente quando ogni fila ha `columns` posti. */
+        rowSeats?: number[];
+        /** @description Settore curvo: file ad arco con lo stesso centro, di solito il centro del palco. Angoli in gradi: 0 a destra del centro, 90 sotto, 180 a sinistra. */
+        shape?: {
+          /** @constant */
+          kind: 'arc';
+          cx: number;
+          cy: number;
+          radius: number;
+          start: number;
+          end: number;
+          rowSpacing: number;
+          seatSpacing: number;
+        };
       }[];
       seats: {
         seatId: string;
@@ -1030,6 +1045,11 @@ export interface components {
         y: number;
         width: number;
         height: number;
+        /**
+         * @description curved: lato dritto in alto e lato curvo verso il pubblico, come un palco di teatro.
+         * @enum {string}
+         */
+        shape?: 'rect' | 'curved';
       }[];
     };
     PublicSale: {

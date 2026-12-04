@@ -1,7 +1,22 @@
 import { describe, expect, it } from 'vitest';
-import { sectorBounds, venueMapSchema } from '@eventflow/event-contracts';
 import {
+  pointInOutline,
+  seatRadius,
+  seatsInRow,
+  sectorBounds,
+  sectorOutlines,
+  sectorSeatCount,
+  venueMapSchema,
+  type VenueMap,
+} from '@eventflow/event-contracts';
+import {
+  addArcSector,
   addSector,
+  arcSector,
+  createTheaterMap,
+  moveSector,
+  nextArcShape,
+  rotateSector,
   createSectorMap,
   fitRect,
   hitSector,
@@ -158,10 +173,158 @@ describe('sectors', () => {
     const map = createSectorMap([sector('A'), sector('B')]);
     const bounds = sectorBounds(map);
     const b = bounds.get('B')!;
-    expect(hitSector(bounds, { x: b.x + 5, y: b.y + 5 })).toBe('B');
-    expect(hitSector(bounds, { x: 1, y: 1 })).toBeUndefined();
+    expect(hitSector(sectorOutlines(map), { x: b.x + 5, y: b.y + 5 })).toBe('B');
+    expect(hitSector(sectorOutlines(map), { x: 1, y: 1 })).toBeUndefined();
     const view = fitRect(b, 800, 600);
     expect(view.x + b.x * view.scale).toBeGreaterThanOrEqual(0);
     expect(view.x + (b.x + b.width) * view.scale).toBeLessThanOrEqual(800 + 1e-9);
+  });
+});
+
+describe('curved sectors (theater)', () => {
+  const valid = (map: VenueMap) => {
+    const result = venueMapSchema.safeParse(map);
+    if (!result.success) throw new Error(result.error.issues[0]?.message);
+    return true;
+  };
+  it('builds the theater: curved stage on top, sectors 100, 200 and 300 around it', () => {
+    const map = createTheaterMap();
+    expect(valid(map)).toBe(true);
+    expect(map.sectors?.map((s) => s.label)).toEqual(['100', '200', '300']);
+    expect(map.features[0]).toMatchObject({ kind: 'stage', shape: 'curved' });
+    const outlines = sectorOutlines(map);
+    const left = outlines.get('A')!,
+      centre = outlines.get('B')!,
+      right = outlines.get('C')!;
+    // Settore 100 a sinistra, 200 al centro, 300 a destra, tutti sotto il palco.
+    expect(left.label.x).toBeLessThan(centre.label.x);
+    expect(centre.label.x).toBeLessThan(right.label.x);
+    for (const outline of [left, centre, right]) expect(outline.curved).toBe(true);
+    expect(centre.label.y).toBeGreaterThan(map.features[0]!.y + map.features[0]!.height);
+    for (const s of map.sectors!) {
+      // Le file lontane dal palco sono più lunghe.
+      expect(s.rowSeats![s.rows - 1]!).toBeGreaterThan(s.rowSeats![0]!);
+      expect(sectorSeatIds(map, s.id)).toHaveLength(sectorSeatCount(s));
+    }
+  });
+  it('keeps each seat inside its curved shape, facing the stage', () => {
+    const map = createTheaterMap();
+    const outlines = sectorOutlines(map);
+    for (const seat of map.seats) {
+      const id = seat.seatId.split('-')[0]!;
+      expect(pointInOutline(outlines.get(id)!, seat)).toBe(true);
+    }
+    // Il posto al centro della prima fila del settore 200 guarda dritto verso il palco.
+    const b = map.sectors!.find((s) => s.id === 'B')!;
+    const middle = Math.ceil(seatsInRow(b, 1) / 2);
+    const front = map.seats.find((s) => s.seatId === `B-r1-s${middle}`)!;
+    expect(Math.abs(front.rotation)).toBeLessThan(5);
+    // Il posto 1 è a sinistra guardando la piantina.
+    const first = map.seats.find((s) => s.seatId === 'B-r1-s1')!;
+    const last = map.seats.find((s) => s.seatId === `B-r1-s${seatsInRow(b, 1)}`)!;
+    expect(first.x).toBeLessThan(last.x);
+  });
+  it('hits a sector inside its curve, not in the aisle or in front of the stage', () => {
+    const map = createTheaterMap();
+    const outlines = sectorOutlines(map);
+    const shape = map.sectors![1]!.shape!;
+    const at = (r: number, degrees: number) => ({
+      x: shape.cx + r * Math.cos((degrees * Math.PI) / 180),
+      y: shape.cy + r * Math.sin((degrees * Math.PI) / 180),
+    });
+    expect(hitSector(outlines, at(500, 90))).toBe('B');
+    expect(hitSector(outlines, at(500, 150))).toBe('A');
+    expect(hitSector(outlines, at(500, 30))).toBe('C');
+    // Il corridoio tra 200 e 300 e lo spazio davanti al palco non sono di nessuno.
+    expect(hitSector(outlines, at(500, 50))).toBeUndefined();
+    expect(hitSector(outlines, at(200, 90))).toBeUndefined();
+    // Nel riquadro di B ma fuori dalla curva: prima la forma, poi il riquadro.
+    const box = outlines.get('B')!.bounds;
+    expect(hitSector(outlines, { x: box.x + 2, y: box.y + box.height - 2 })).toBeUndefined();
+  });
+  it('rejects overlapping curves and seats outside their curve', () => {
+    const map = createTheaterMap();
+    const wide = {
+      ...map,
+      sectors: map.sectors!.map((s) =>
+        s.id === 'B' ? { ...s, shape: { ...s.shape!, start: 40 } } : s,
+      ),
+    };
+    expect(venueMapSchema.safeParse(wide).error?.issues[0]?.message).toMatch(/si sovrappongono/);
+    const outside = {
+      ...map,
+      seats: map.seats.map((seat) =>
+        seat.seatId === 'B-r1-s1' ? { ...seat, y: seat.y - 120 } : seat,
+      ),
+    };
+    expect(venueMapSchema.safeParse(outside).error?.issues[0]?.message).toMatch(/forma/);
+    const rows = {
+      ...map,
+      sectors: map.sectors!.map((s) => (s.id === 'B' ? { ...s, rowSeats: [3] } : s)),
+    };
+    expect(venueMapSchema.safeParse(rows).success).toBe(false);
+    const extra = {
+      ...map,
+      seats: [
+        ...map.seats,
+        { seatId: `A-r1-s${seatsInRow(map.sectors![0]!, 1) + 1}`, x: 15, y: 900, rotation: 0 },
+      ],
+    };
+    expect(venueMapSchema.safeParse(extra).success).toBe(false);
+  });
+  it('moves, turns around the stage and rebuilds a curved sector', () => {
+    const map = createTheaterMap();
+    const moved = moveSector(map, 'B', 40, 80);
+    expect(valid(moved)).toBe(true);
+    expect(moved.sectors![1]!.shape).toMatchObject({ cx: 860, cy: 120 });
+    // Spostare tutto a sinistra oltre il bordo non porta il settore fuori dalla sala.
+    const left = moveSector(map, 'A', -2000, 0);
+    expect(sectorBounds(left).get('A')!.x).toBeGreaterThanOrEqual(0);
+    const turned = rotateSector(map, 'C', -15);
+    expect(turned.sectors![2]!.shape).toMatchObject({ start: -5, end: 35 });
+    expect(valid(turned)).toBe(true);
+    const deeper = rebuildSector(map, { ...map.sectors![1]!, rows: 15, label: 'Platea' });
+    expect(valid(deeper)).toBe(true);
+    expect(deeper.sectors![1]).toMatchObject({ rows: 15, label: 'Platea' });
+    expect(sectorSeatIds(deeper, 'B')).toHaveLength(sectorSeatCount(deeper.sectors![1]!));
+    expect(sectorSeatIds(deeper, 'A')).toEqual(sectorSeatIds(map, 'A'));
+    expect(() =>
+      rebuildSector(map, { ...map.sectors![1]!, shape: { ...map.sectors![1]!.shape!, end: 40 } }),
+    ).toThrow(RangeError);
+  });
+  it('adds a gallery behind the theater and keeps the venue valid', () => {
+    const map = createTheaterMap();
+    const shape = nextArcShape(map);
+    expect(shape.radius).toBeGreaterThan(map.sectors![1]!.shape!.radius + 11 * 40);
+    const gallery = addArcSector(map, { id: 'D', label: 'Galleria', rows: 4, shape });
+    expect(valid(gallery)).toBe(true);
+    expect(gallery.height).toBeGreaterThan(map.height);
+    expect(() => addArcSector(gallery, { id: 'D', label: 'Bis', rows: 1, shape })).toThrow(
+      RangeError,
+    );
+  });
+  it('places seats one seat apart along every curved row', () => {
+    const { seats, sector: s } = arcSector({
+      id: 'T',
+      label: 'Prova',
+      rows: 50,
+      shape: {
+        kind: 'arc',
+        cx: 3000,
+        cy: 100,
+        radius: 300,
+        start: 20,
+        end: 160,
+        rowSpacing: 40,
+        seatSpacing: 36,
+      },
+    });
+    expect(Math.max(...s.rowSeats!)).toBeLessThanOrEqual(50);
+    for (let i = 1; i < seats.length; i++) {
+      const a = seats[i - 1]!,
+        b = seats[i]!;
+      if (a.seatId.split('-s')[0] === b.seatId.split('-s')[0])
+        expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThanOrEqual(seatRadius * 2);
+    }
   });
 });

@@ -7,7 +7,9 @@ import {
   MAX_VENUE_ROWS,
   MAX_VENUE_SEATS,
   parseVenueSeatId,
+  seatsInRow,
   sectorIdPattern,
+  sectorSeatCount,
   venueMapSchema,
   venueSeatId,
 } from '@eventflow/event-contracts';
@@ -103,9 +105,10 @@ export const configurationSchema = z
     if (!categories.has(defaultCategoryId))
       issue(['layout', 'defaultCategoryId'], 'Categoria non trovata.');
     const sectors = new Map((value.layout.map?.sectors ?? []).map((sector) => [sector.id, sector]));
-    // Posti della sala: con i settori, la somma delle griglie di ogni settore.
+    // Posti della sala: con i settori, la somma delle file di ogni settore (nei settori curvi le
+    // file lontane dal palco hanno più posti).
     const gridSeatCount = sectors.size
-      ? [...sectors.values()].reduce((sum, sector) => sum + sector.rows * sector.columns, 0)
+      ? [...sectors.values()].reduce((sum, sector) => sum + sectorSeatCount(sector), 0)
       : rows * columns;
     const limit = sectors.size ? MAX_VENUE_SEATS : MAX_LEGACY_VENUE_SEATS;
     if (gridSeatCount > limit)
@@ -116,7 +119,7 @@ export const configurationSchema = z
     const inGrid = (sectorId: string | undefined, row: number, number: number) => {
       if (!sectors.size) return !sectorId && row <= rows && number <= columns;
       const sector = sectorId ? sectors.get(sectorId) : undefined;
-      return !!sector && row <= sector.rows && number <= sector.columns;
+      return !!sector && row <= sector.rows && number <= seatsInRow(sector, row);
     };
     if (value.layout.map) {
       // Il contratto della mappa esclude i doppioni: contare e controllare basta.
@@ -162,7 +165,7 @@ export function materializeSeats(configuration: EventConfiguration) {
   const seats = [];
   for (const sector of sectors)
     for (let row = 1; row <= sector.rows; row++)
-      for (let number = 1; number <= sector.columns; number++) {
+      for (let number = 1; number <= seatsInRow(sector, row); number++) {
         const seatId = venueSeatId(sector.id, row, number);
         const override = changes.get(seatId);
         if (override?.disabled) continue;

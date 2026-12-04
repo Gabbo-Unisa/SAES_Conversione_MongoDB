@@ -1,4 +1,4 @@
-import { sectorBounds } from '@eventflow/event-contracts';
+import { sectorOutlines } from '@eventflow/event-contracts';
 import {
   hitSeat,
   hitSector,
@@ -28,18 +28,31 @@ const midpoint = (a: Point, b: Point): Point => ({ x: (a.x + b.x) / 2, y: (a.y +
 export function bindInteractions(host: HTMLElement, control: Control): () => void {
   const pointers = new Map<number, Point>();
   let gesture: Gesture | undefined;
-  // Riquadri e riepiloghi dei settori cambiano solo con i dati: non ricalcolarli a ogni movimento.
+  // Forme e riepiloghi dei settori cambiano solo con i dati: non ricalcolarli a ogni movimento.
   let cached:
     | {
         props: SceneState['props'];
-        bounds: ReturnType<typeof sectorBounds>;
+        outlines: ReturnType<typeof sectorOutlines>;
         summaries: ReturnType<typeof sectorSummaries>;
       }
     | undefined;
   const sectors = (props: SceneState['props']) => {
     if (cached?.props !== props)
-      cached = { props, bounds: sectorBounds(props.map), summaries: sectorSummaries(props) };
+      cached = { props, outlines: sectorOutlines(props.map), summaries: sectorSummaries(props) };
     return cached;
+  };
+  const cursor = (value: string) => {
+    // Il cursore a mano indica che il settore si può aprire.
+    if ('style' in host && host.style) host.style.cursor = value;
+  };
+  /** Illumina la forma del settore sotto il puntatore (oppure nessuna). */
+  const setHover = (id: string | undefined) => {
+    const state = control.get();
+    if (state.hover === id) return;
+    if (id) state.hover = id;
+    else delete state.hover;
+    cursor(id && state.props.onSectorSelect ? 'pointer' : '');
+    control.draw();
   };
   let pinched = false;
   const position = (event: MouseEvent): Point => {
@@ -69,7 +82,7 @@ export function bindInteractions(host: HTMLElement, control: Control): () => voi
     const world = screenToWorld(point, state.view);
     if (props.overview) {
       // Mappa generale: un clic su un settore lo apre, altrove si trascina la mappa.
-      const sector = props.onSectorSelect ? hitSector(sectors(props).bounds, world) : undefined;
+      const sector = props.onSectorSelect ? hitSector(sectors(props).outlines, world) : undefined;
       gesture = {
         start: point,
         last: point,
@@ -153,12 +166,14 @@ export function bindInteractions(host: HTMLElement, control: Control): () => voi
     }
     const world = screenToWorld(point, state.view);
     if (state.props.overview) {
-      const { bounds, summaries } = sectors(state.props);
-      const id = hitSector(bounds, world);
-      const sector = id && summaries.find((s) => s.id === id);
+      const { outlines, summaries } = sectors(state.props);
+      const id = hitSector(outlines, world);
+      const sector = id ? summaries.find((s) => s.id === id) : undefined;
+      setHover(sector?.id);
       control.hover(sector ? describeSector(sector, state.props.edit) : '');
       return;
     }
+    setHover(undefined);
     const id = hitSeat(state.props.map, world, state.props.focus);
     const seat = state.props.seats.find((s) => s.seatId === id);
     control.hover(seat ? describeSeat(seat, state.props.currency) : '');
@@ -202,7 +217,10 @@ export function bindInteractions(host: HTMLElement, control: Control): () => voi
     );
     control.draw();
   };
-  const leave = () => control.hover('');
+  const leave = () => {
+    setHover(undefined);
+    control.hover('');
+  };
   host.addEventListener('pointerdown', down);
   host.addEventListener('pointermove', move);
   host.addEventListener('pointerup', up);

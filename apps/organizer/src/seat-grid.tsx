@@ -4,6 +4,7 @@ import type { Schemas } from './api';
 import { createGridMap, createSectorMap, toSectorMap } from '@eventflow/seat-map';
 import { VenueEditor } from './venue/editor';
 import { SectorEditor } from './venue/sectors';
+import { theaterLayout } from './venue/theater';
 
 type Layout = Schemas['EventConfiguration']['layout'];
 type Category = { id: string; name: string; price: string };
@@ -91,6 +92,20 @@ export function SeatGrid({
       </p>
       <button type="button" onClick={convertToSectors} disabled={!validSize || disabled}>
         Passa alla mappa a settori
+      </button>
+      <button
+        type="button"
+        disabled={disabled}
+        onClick={() =>
+          onChange(
+            theaterLayout(
+              layout.defaultCategoryId,
+              new Set(categories.map((category) => category.id)),
+            ),
+          )
+        }
+      >
+        Usa la sala ad anfiteatro
       </button>
       <button
         type="button"

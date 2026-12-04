@@ -412,6 +412,65 @@ summary:focus-visible {
   background: #e5e6e3;
   border-color: #d1d5ce;
 }
+/* Posti di una fila: centrati, perché nei settori curvi le file hanno lunghezze diverse. */
+.seat-cells {
+  display: flex;
+  gap: 6px;
+  justify-content: center;
+}
+/* Tutti i posti larghi uguale, anche con il numero a due cifre: le file restano allineate. */
+.seat-cells > * {
+  flex: 0 0 44px;
+  min-width: 0;
+  padding: 0;
+}
+/* Striscia in basso con il colore della categoria, lo stesso della mappa generale. */
+.seat-cells .seat {
+  box-shadow: inset 0 -5px 0 var(--seat-category, transparent);
+}
+.seat-cells .seat:disabled:not([aria-pressed='true']) {
+  box-shadow: none;
+}
+.category-legend {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  padding: 0;
+  margin: 4px 0 8px;
+  font-size: 12px;
+  color: #4d605b;
+}
+.category-legend span {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 5px;
+  border-radius: 50%;
+  vertical-align: -1px;
+}
+.sector-hint {
+  margin: 0 0 6px;
+}
+/* Contenuto della griglia, largo quanto le file: il palco resta centrato sopra i posti. */
+.seat-map-content {
+  width: max-content;
+  min-width: 100%;
+}
+/* Il numero della fila resta visibile mentre la griglia scorre in orizzontale. */
+.seat-map .row-label {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  background: var(--site-panel, #fffdfc);
+}
+.seat-scroll-hint {
+  margin: 4px 0 0;
+  font-size: 13px;
+}
 .order-card {
   max-width: 850px;
   border: 1px solid var(--site-line);

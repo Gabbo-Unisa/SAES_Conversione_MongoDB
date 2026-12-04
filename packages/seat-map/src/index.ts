@@ -22,6 +22,23 @@ export {
   sectorSeatIds,
   nextSectorId,
   toSectorMap,
+  ARC_ROW_SPACING,
+  ARC_SEAT_SPACING,
+  arcRowSeats,
+  arcSector,
+  addArcSector,
+  nextArcShape,
+  moveSector,
+  rotateSector,
+  createTheaterMap,
 } from './geometry.js';
-export { sectorSummaries, describeSector, type SectorSummary } from './presentation.js';
+export {
+  sectorSummaries,
+  describeSector,
+  categoryPalette,
+  paletteColors,
+  cssColor,
+  type SectorSummary,
+  type CategoryInfo,
+} from './presentation.js';
 export type { MapSeat, VenueMapViewProps, Point, Rect, Viewport } from './types.js';

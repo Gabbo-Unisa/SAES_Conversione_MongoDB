@@ -7,7 +7,7 @@ import { ErrorMessage } from './feedback';
 import { EventSchedule, dateLabels, type DateField, type Schedule } from './event-schedule';
 import { localTimeToUtc, parsePrice, utcToLocal } from './event-time';
 import { SeatGrid } from './seat-grid';
-import { createSectorMap } from '@eventflow/seat-map';
+import { theaterCategories, theaterLayout } from './venue/theater';
 
 const dateFields = Object.keys(dateLabels) as DateField[];
 type Category = { id: string; name: string; price: string };
@@ -40,18 +40,12 @@ export function EventConfiguration({
         id: category.id,
         name: category.name,
         price: (category.priceMinor / 100).toFixed(2),
-      })) ?? [{ id: 'standard', name: 'Standard', price: '15.00' }],
+      })) ?? theaterCategories.map((category) => ({ ...category })),
   );
   const [layout, setLayout] = useState<Schemas['EventConfiguration']['layout']>(
-    // Un evento nuovo parte da una sala con un solo settore, che l'organizzatore può ampliare.
-    () =>
-      initial?.layout ?? {
-        rows: 5,
-        columns: 10,
-        defaultCategoryId: 'standard',
-        overrides: [],
-        map: createSectorMap([{ id: 'A', label: 'Settore A', rows: 5, columns: 10 }]),
-      },
+    // Un evento nuovo parte dalla sala ad anfiteatro (palco curvo e tre settori curvi), con le
+    // categorie Premium, Standard, Economica e Accessibile. L'organizzatore può cambiare tutto.
+    () => initial?.layout ?? theaterLayout(),
   );
   const [validation, setValidation] = useState('');
   const save = useMutation({

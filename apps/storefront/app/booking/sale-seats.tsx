@@ -5,10 +5,12 @@ import {
   MAX_SEATS_PER_ORDER,
   seatLabel,
   seatSector,
+  sectorTitle,
   type VenueMap,
 } from '@eventflow/event-contracts';
-import { VenueMapView } from '@eventflow/seat-map';
+import { categoryPalette, VenueMapView } from '@eventflow/seat-map';
 import { formatPrice } from '../format';
+import { SeatGrid } from './seat-grid';
 
 type SeatProps = {
   sale: Schemas['PublicSale'];
@@ -18,8 +20,9 @@ type SeatProps = {
 };
 
 /**
- * Sala con i settori: prima la mappa generale, dove si sceglie il settore; poi la mappa del
- * settore, dove si scelgono i posti. I posti scelti restano anche cambiando settore.
+ * Sala con i settori: prima la mappa generale, dove si sceglie il settore (la sua forma si
+ * illumina al passaggio del mouse); poi la griglia dei posti di quel settore. I posti scelti
+ * restano anche cambiando settore.
  */
 function SectorSeats({
   sale,
@@ -30,6 +33,7 @@ function SectorSeats({
 }: SeatProps & { map: VenueMap }) {
   const [focus, setFocus] = useState<string | null>(null);
   const sector = map.sectors?.find((item) => item.id === focus);
+  const palette = useMemo(() => categoryPalette(sale.seats), [sale.seats]);
   const sectorSeats = useMemo(
     () => (focus ? sale.seats.filter((seat) => seatSector(seat.seatId) === focus) : []),
     [sale.seats, focus],
@@ -40,30 +44,48 @@ function SectorSeats({
       ? sectorSeats.filter((s) => !selectedIds.includes(s.seatId)).map((s) => s.seatId)
       : [];
   const chosen = sale.seats.filter((seat) => selectedIds.includes(seat.seatId));
+  const free = sectorSeats.filter((seat) => seat.state === 'AVAILABLE').length;
   return (
-    <div className="buyer-venue-map">
-      <div className="sector-header">
-        {sector ? (
-          <>
+    <div className="sector-seats">
+      {sector ? (
+        <>
+          <div className="sector-header">
             <button type="button" onClick={() => setFocus(null)}>
               ← Tutti i settori
             </button>
-            <strong>Settore {sector.label}</strong>
-          </>
-        ) : (
-          <p className="muted">Scegli un settore della sala per vedere i suoi posti.</p>
-        )}
-      </div>
-      <VenueMapView
-        map={map}
-        seats={sale.seats}
-        selectedIds={selectedIds}
-        disabled={disabled}
-        disabledIds={unavailable}
-        onSelect={onSelect}
-        currency={sale.currency}
-        {...(sector ? { focus: sector.id } : { overview: true, onSectorSelect: setFocus })}
-      />
+            <strong>{sectorTitle(sector.label)}</strong>
+            <span className="muted">
+              {free ? `${free} posti liberi su ${sectorSeats.length}` : 'Settore esaurito'}
+            </span>
+          </div>
+          <SeatGrid
+            seats={sectorSeats}
+            sector={sector}
+            palette={palette}
+            selectedIds={selectedIds}
+            disabled={disabled}
+            unavailable={unavailable}
+            onSelect={onSelect}
+            label={`Posti del ${sectorTitle(sector.label)}, scorrimento orizzontale`}
+          />
+        </>
+      ) : (
+        <div className="buyer-venue-map">
+          <p className="muted sector-hint">
+            <strong>1. Scegli il settore</strong> · 2. Scegli i posti
+          </p>
+          <VenueMapView
+            map={map}
+            seats={sale.seats}
+            selectedIds={selectedIds}
+            disabled={disabled}
+            onSelect={onSelect}
+            currency={sale.currency}
+            overview
+            onSectorSelect={setFocus}
+          />
+        </div>
+      )}
       {chosen.length > 0 && (
         <ul className="chosen-seats" aria-label="Posti scelti">
           {chosen.map((seat) => (
@@ -77,17 +99,8 @@ function SectorSeats({
   );
 }
 
-export function SaleSeats({
-  sale,
-  selectedIds,
-  disabled,
-  onSelect,
-}: {
-  sale: Schemas['PublicSale'];
-  selectedIds: string[];
-  disabled: boolean;
-  onSelect: (id: string) => void;
-}) {
+export function SaleSeats({ sale, selectedIds, disabled, onSelect }: SeatProps) {
+  const palette = useMemo(() => categoryPalette(sale.seats), [sale.seats]);
   if (sale.seatMap?.sectors?.length)
     return (
       <SectorSeats
@@ -116,53 +129,15 @@ export function SaleSeats({
         />
       </div>
     );
-  const columns = Math.max(...sale.seats.map((seat) => seat.number));
-  const rows = [...new Set(sale.seats.map((seat) => seat.row))];
-  const positions = new Map(sale.seats.map((seat) => [`${seat.row}:${seat.number}`, seat]));
   return (
-    <>
-      <p className="seat-legend">
-        <span>Libero</span>
-        <span>Selezionato</span>
-        <span>Occupato</span>
-      </p>
-      <div
-        className="seat-map"
-        role="region"
-        aria-label="Mappa dei posti, scorrimento orizzontale"
-        tabIndex={0}
-      >
-        <div className="stage">PALCO</div>
-        {rows.map((row) => (
-          <div
-            className="seat-row"
-            key={row}
-            style={{ gridTemplateColumns: `44px repeat(${columns}, 44px)` }}
-          >
-            <span className="row-label">Fila {row}</span>
-            {Array.from({ length: columns }, (_, i) => {
-              const seat = positions.get(`${row}:${i + 1}`);
-              if (!seat) return <span key={i} aria-hidden="true" />;
-              const pressed = selectedIds.includes(seat.seatId);
-              return (
-                <button
-                  key={i}
-                  type="button"
-                  className="seat"
-                  aria-pressed={pressed}
-                  aria-label={`Fila ${row}, posto ${seat.number}, ${seat.categoryName}, ${formatPrice(seat.priceMinor)}${seat.state !== 'AVAILABLE' ? ', occupato' : ''}`}
-                  disabled={
-                    disabled || seat.state !== 'AVAILABLE' || unavailable.includes(seat.seatId)
-                  }
-                  onClick={() => onSelect(seat.seatId)}
-                >
-                  {seat.number}
-                </button>
-              );
-            })}
-          </div>
-        ))}
-      </div>
-    </>
+    <SeatGrid
+      seats={sale.seats}
+      palette={palette}
+      selectedIds={selectedIds}
+      disabled={disabled}
+      unavailable={unavailable}
+      onSelect={onSelect}
+      label="Mappa dei posti, scorrimento orizzontale"
+    />
   );
 }

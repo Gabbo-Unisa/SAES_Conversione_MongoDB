@@ -4,16 +4,48 @@ import { seatSector } from '@eventflow/event-contracts';
 import { attachAsync } from './lifecycle.js';
 import {
   canSelect,
-  categoryColor,
+  categoryPalette,
+  cssColor,
   describeSeat,
   describeSector,
+  HELD_COLOR,
   sectorSummaries,
+  SOLD_COLOR,
+  SOLD_OUT_COLOR,
 } from './presentation.js';
 import type { MapRenderer } from './renderer.js';
 import type { VenueMapViewProps } from './types.js';
 
 const PAGE_SIZE = 50;
 const toolbarStyle = { display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' as const };
+
+/** Campione di colore della legenda: un pallino per i posti, un riquadro per i settori. */
+function Swatch({
+  color,
+  area = false,
+  ring = false,
+}: {
+  color: number;
+  area?: boolean;
+  ring?: boolean;
+}) {
+  return (
+    <span
+      aria-hidden="true"
+      style={{
+        display: 'inline-block',
+        boxSizing: 'border-box',
+        width: 12,
+        height: 12,
+        marginRight: 5,
+        verticalAlign: '-1px',
+        borderRadius: area ? 3 : '50%',
+        background: area || ring ? 'transparent' : cssColor(color),
+        border: area || ring ? `2px solid ${cssColor(color)}` : undefined,
+      }}
+    />
+  );
+}
 
 export function VenueMapView(props: VenueMapViewProps) {
   const host = useRef<HTMLDivElement>(null);
@@ -85,11 +117,10 @@ export function VenueMapView(props: VenueMapViewProps) {
     [overview, map, allSeats, edit],
   );
   useEffect(() => setPage(0), [props.focus, props.overview]);
-  const categories = [
-    ...new Map(
-      seats.map((seat) => [seat.categoryId, { id: seat.categoryId, name: seat.categoryName }]),
-    ).values(),
-  ];
+  // Stessi colori della piantina: la palette nasce da tutti i posti della sala.
+  const palette = useMemo(() => categoryPalette(allSeats), [allSeats]);
+  const shown = new Set(seats.map((seat) => seat.categoryId));
+  const categories = palette.filter((category) => shown.has(category.id));
   const pageCount = Math.max(1, Math.ceil(seats.length / PAGE_SIZE));
   const currentPage = Math.min(page, pageCount - 1);
   const listVisible = fallback || showList;
@@ -161,7 +192,7 @@ export function VenueMapView(props: VenueMapViewProps) {
         <p style={{ minHeight: '1.5em', fontSize: 14, margin: '6px 0' }}>
           {tooltip ||
             (props.overview
-              ? 'Clicca su un settore per vedere i suoi posti. Rotellina o due dita: zoom; trascina per spostarti.'
+              ? 'Passa con il mouse su un settore per evidenziarlo, poi cliccalo per vedere i suoi posti. Rotellina o due dita: zoom; trascina per spostarti.'
               : 'Clicca su un posto per sceglierlo. Rotellina o due dita: zoom; trascina per spostarti.')}
         </p>
       )}
@@ -259,34 +290,42 @@ export function VenueMapView(props: VenueMapViewProps) {
           fontSize: 14,
         }}
       >
-        {props.overview && (
+        {categories.map((category) => (
+          <li key={category.id}>
+            <Swatch color={category.color} />
+            {category.name}
+          </li>
+        ))}
+        {props.overview && !props.edit && (
           <>
-            <li>▭ Blu: settore con posti {props.edit ? 'attivi' : 'liberi'}</li>
-            {!props.edit && <li>▭ Grigio: settore esaurito</li>}
+            <li>
+              <Swatch color={HELD_COLOR} />
+              Riservato
+            </li>
+            <li>
+              <Swatch color={SOLD_COLOR} />
+              Venduto
+            </li>
+            <li>
+              <Swatch color={SOLD_OUT_COLOR} area />
+              Settore esaurito
+            </li>
           </>
         )}
-        {!props.overview &&
-          categories.map((category) => (
-            <li key={category.id}>
-              <span
-                aria-hidden="true"
-                style={{
-                  display: 'inline-block',
-                  width: 12,
-                  height: 12,
-                  borderRadius: '50%',
-                  marginRight: 5,
-                  background: `#${categoryColor(category.id).toString(16).padStart(6, '0')}`,
-                }}
-              />
-              {category.name}
-            </li>
-          ))}
         {!props.overview && (
           <>
-            <li>◌ Selezionato (bordo)</li>
-            <li>● Riservato (giallo)</li>
-            <li>× Venduto / non disponibile</li>
+            <li>
+              <Swatch color={0x0f172a} ring />
+              Selezionato
+            </li>
+            <li>
+              <Swatch color={HELD_COLOR} />
+              Riservato
+            </li>
+            <li>
+              <Swatch color={SOLD_COLOR} />
+              Venduto o non disponibile (×)
+            </li>
           </>
         )}
       </ul>

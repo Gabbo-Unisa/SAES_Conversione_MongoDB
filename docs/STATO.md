@@ -17,6 +17,7 @@ gestore dell'organizzazione, addetto). Tutti i testi sono in italiano.
 | Pubblicazione | UC-EVT-04 | Catalog avvisa booking con RabbitMQ; l'evento compare nel catalogo |
 | Prenotazione dei posti sulla mappa | UC-ACQ-01, UC-ACQ-02 | Posti riservati per 10 minuti, con il conto alla rovescia; al massimo 4 posti |
 | Mappa a settori: prima la mappa generale, poi quella del settore, poi il posto | UC-EVT-05, UC-ACQ-02 | Fino a 40 settori e 20.000 posti per sala; il settore compare nell'ordine e sul biglietto |
+| Sala ad anfiteatro come nella slide del corso | UC-EVT-05, UC-ACQ-02 | Un evento nuovo parte da questa sala: palco grigio curvo in alto, settori 100, 200 e 300 curvi attorno al palco, file curve, posti colorati per categoria (Premium, Standard, Economica, Accessibile). Nella mappa generale la forma del settore si illumina al passaggio del mouse e mostra i posti liberi; il clic apre la griglia dei posti del settore («PALCO», «Fila N»). Provato nel browser con l'evento «Spettacolo di prova a teatro» |
 | Pagamento simulato | UC-ACQ-03 | Ordine confermato |
 | Pagamento con Stripe in modalità test: carta (Visa, Mastercard…) o PayPal | UC-ACQ-03 | Attivo quando chi installa ha messo le chiavi di test in `.env` (`docs/STRIPE.md`); webhook tramite il container `stripe` (Stripe CLI). Test di contratto superati contro un finto Stripe; la prova con le chiavi vere è ancora da fare |
 | Ordini dell'evento visti dall'organizzatore, con nome, cognome ed email del cliente | UC-REP-01 (in parte) | Nome e cognome vengono dall'account del cliente (registrazione o Google) e sono salvati cifrati nell'ordine, come l'email. Mancano ancora la ricerca per codice, nome o email e il filtro sugli ordini Completati |
@@ -59,3 +60,9 @@ Da togliere ancora (esclusi dalla traccia): la console "operatore" (`ops`) e i r
 
 Test da tradurre: i test end-to-end con il browser (`tests/e2e`, Playwright) cercano ancora i
 testi russi dell'interfaccia; alcuni test di integrazione controllano messaggi russi.
+
+Test da sistemare: `services/catalog/tests/members.integration.mjs` (invito per email) fallisce
+nel container di prova. L'invito parte, ma `tests/helpers/mailpit.mjs` cerca le API di Mailpit
+alla radice del sito, mentre nel nostro `compose.yaml` Mailpit sta sotto `/mail/`. Gli altri 34
+test di integrazione del catalogo e quello della mappa (`tests/venue-map.integration.mjs`)
+passano.

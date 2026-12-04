@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { sectorBounds, venueMapSchema, venueSeatIdSchema, type VenueMap } from '../src/seat-map';
+import {
+  outlinesOverlap,
+  seatLabel,
+  seatsInRow,
+  sectorBounds,
+  sectorOutlines,
+  sectorSeatCount,
+  sectorTitle,
+  venueMapSchema,
+  venueSeatIdSchema,
+  type VenueMap,
+} from '../src/seat-map';
 
 const map = (): VenueMap => ({
   version: 1,
@@ -127,6 +138,69 @@ describe('venue map transport validation', () => {
       if (kind === 'duplicate-sector') value.sectors!.push({ ...value.sectors![0]! });
       if (kind === 'legacy-with-sector') delete value.sectors;
       expect(venueMapSchema.safeParse(value).success).toBe(false);
+    });
+  });
+  describe('curved sectors and stage', () => {
+    it('counts seats row by row and names sectors once', () => {
+      const sector = { rows: 3, columns: 9, rowSeats: [5, 7, 9] };
+      expect(seatsInRow(sector, 2)).toBe(7);
+      expect(sectorSeatCount(sector)).toBe(21);
+      expect(sectorSeatCount({ rows: 3, columns: 9 })).toBe(27);
+      expect(sectorTitle('100')).toBe('Settore 100');
+      expect(sectorTitle('Settore A')).toBe('Settore A');
+      expect(seatLabel({ sectorName: 'Settore A', row: 1, number: 2 })).toBe(
+        'Settore A · Fila 1, posto 2',
+      );
+    });
+    it('treats a curved stage as a half ellipse, not as its whole box', () => {
+      const value = map();
+      value.features[0] = {
+        ...value.features[0]!,
+        x: 40,
+        width: 200,
+        height: 100,
+        shape: 'curved',
+      };
+      // In basso a destra del riquadro, fuori dalla curva.
+      value.seats = [{ seatId: 'r1-s1', x: 225, y: 100, rotation: 0 }];
+      expect(venueMapSchema.safeParse(value).success).toBe(true);
+      value.seats = [{ seatId: 'r1-s1', x: 140, y: 100, rotation: 0 }];
+      expect(venueMapSchema.safeParse(value).success).toBe(false);
+    });
+    it('lets touching shapes be, but catches overlapping ones in any direction', () => {
+      const rect = (x: number, y: number, size = 100) => ({
+        points: [
+          { x, y },
+          { x: x + size, y },
+          { x: x + size, y: y + size },
+          { x, y: y + size },
+        ],
+        bounds: { x, y, width: size, height: size },
+        label: { x: x + size / 2, y: y + size / 2 },
+        curved: true,
+      });
+      expect(outlinesOverlap(rect(0, 0), rect(100, 0))).toBe(false);
+      expect(outlinesOverlap(rect(0, 0), rect(0, 50))).toBe(true);
+      expect(outlinesOverlap(rect(0, 0), rect(50, 50))).toBe(true);
+      expect(outlinesOverlap(rect(0, 0, 300), rect(100, 100))).toBe(true);
+      expect(outlinesOverlap(rect(0, 0), rect(300, 0))).toBe(false);
+    });
+    it('keeps the old boxes for straight sectors', () => {
+      const value: VenueMap = {
+        version: 1,
+        width: 600,
+        height: 300,
+        sectors: [{ id: 'A', label: 'Tribuna', rows: 1, columns: 2 }],
+        seats: [
+          { seatId: 'A-r1-s1', x: 80, y: 160, rotation: 0 },
+          { seatId: 'A-r1-s2', x: 120, y: 160, rotation: 0 },
+        ],
+        features: [],
+      };
+      expect(sectorOutlines(value).get('A')).toMatchObject({
+        curved: false,
+        bounds: sectorBounds(value).get('A'),
+      });
     });
   });
 });

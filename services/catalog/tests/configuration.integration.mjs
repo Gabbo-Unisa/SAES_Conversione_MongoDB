@@ -83,6 +83,107 @@ test('configuration persists exact UTC/IANA schedule, integer prices and 1000 un
     2,
   );
 });
+/** Un settore curvo attorno al palco: due file, la seconda più lunga della prima. */
+function curvedConfiguration() {
+  const shape = {
+    kind: 'arc',
+    cx: 400,
+    cy: 40,
+    radius: 300,
+    start: 60,
+    end: 120,
+    rowSpacing: 40,
+    seatSpacing: 36,
+  };
+  const rowSeats = [2, 3];
+  const seats = rowSeats.flatMap((count, i) => {
+    const r = shape.radius + i * shape.rowSpacing;
+    const step = (shape.seatSpacing / r) * (180 / Math.PI);
+    return Array.from({ length: count }, (_, n) => {
+      const angle = 90 + ((count - 1) / 2 - n) * step;
+      const round = (value) => Math.round(value * 100) / 100;
+      return {
+        seatId: `A-r${i + 1}-s${n + 1}`,
+        x: round(shape.cx + r * Math.cos((angle * Math.PI) / 180)),
+        y: round(shape.cy + r * Math.sin((angle * Math.PI) / 180)),
+        rotation: round(angle - 90),
+      };
+    });
+  });
+  const input = configuration();
+  input.layout = {
+    rows: 5,
+    columns: 10,
+    defaultCategoryId: 'standard',
+    overrides: [{ sectorId: 'A', row: 2, number: 3, categoryId: 'front', disabled: false }],
+    map: {
+      version: 1,
+      width: 800,
+      height: 500,
+      sectors: [{ id: 'A', label: '100', rows: 2, columns: 3, rowSeats, shape }],
+      seats,
+      features: [
+        {
+          id: 'stage',
+          kind: 'stage',
+          label: 'Palco',
+          x: 250,
+          y: 40,
+          width: 300,
+          height: 120,
+          shape: 'curved',
+        },
+      ],
+    },
+  };
+  return input;
+}
+test('curved sectors keep rows of different lengths and create each seat once', async () => {
+  const event = await draft();
+  const input = curvedConfiguration();
+  const saved = await fixture.request(event.path + '/configuration', event.actor, 'PUT', {
+    revision: 0,
+    configuration: input,
+  });
+  assert.equal(saved.status, 200, JSON.stringify(saved.body));
+  assert.deepEqual(saved.body.configuration, input);
+  const seats = materializeSeats(input);
+  assert.deepEqual(
+    seats.map((seat) => seat.seatId),
+    ['A-r1-s1', 'A-r1-s2', 'A-r2-s1', 'A-r2-s2', 'A-r2-s3'],
+  );
+  assert.equal(seats.at(-1).priceMinor, 2500);
+  assert.equal(seats[0].sectorName, '100');
+  const changes = [
+    // Posto 3 della prima fila: la fila ne ha solo 2.
+    (c) =>
+      c.layout.overrides.push({
+        sectorId: 'A',
+        row: 1,
+        number: 3,
+        categoryId: 'front',
+        disabled: false,
+      }),
+    (c) => {
+      c.layout.map.sectors[0].rowSeats = [3, 3];
+    },
+    (c) => {
+      c.layout.map.sectors[0].shape.end = 50;
+    },
+    (c) => {
+      c.layout.map.seats[0].y -= 200;
+    },
+  ];
+  for (const change of changes) {
+    const invalid = curvedConfiguration();
+    change(invalid);
+    const result = await fixture.request(event.path + '/configuration', event.actor, 'PUT', {
+      revision: saved.body.revision,
+      configuration: invalid,
+    });
+    assert.equal(result.status, 422, JSON.stringify(result.body));
+  }
+});
 test('invalid schedules, zones, prices and seat configurations leave the saved draft unchanged', async () => {
   const event = await draft();
   const changes = [

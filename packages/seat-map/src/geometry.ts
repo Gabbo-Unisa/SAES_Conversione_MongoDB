@@ -1,17 +1,26 @@
 import {
   MAX_LEGACY_VENUE_SEATS,
+  MAX_SECTOR_ARC_DEGREES,
   MAX_SEATS_PER_ROW,
   MAX_VENUE_MAP_DIMENSION,
   MAX_VENUE_ROWS,
+  MIN_SECTOR_ARC_RADIUS,
+  SECTOR_AISLE,
   SECTOR_LABEL_SPACE,
-  SECTOR_PADDING,
+  SECTOR_MARGIN,
+  arcEdgeOffset,
+  arcLastRowRadius,
+  arcPoint,
+  pointInOutline,
   seatRadius,
   seatSector,
   sectorBounds,
+  sectorOutlines,
   venueSeatId,
-  type SectorRect,
+  type SectorOutline,
   type VenueMap,
   type VenueSector,
+  type VenueSectorArc,
 } from '@eventflow/event-contracts';
 import type { Point, Rect, Viewport } from './types.js';
 
@@ -137,15 +146,9 @@ export function hitSeat(map: VenueMap, point: Point, focus?: string): string | u
   )?.seatId;
 }
 
-export function hitSector(bounds: Map<string, SectorRect>, point: Point): string | undefined {
-  for (const [id, rect] of bounds)
-    if (
-      point.x >= rect.x &&
-      point.x <= rect.x + rect.width &&
-      point.y >= rect.y &&
-      point.y <= rect.y + rect.height
-    )
-      return id;
+/** Settore sotto il punto: conta la sua forma (curva o rettangolare), non il riquadro. */
+export function hitSector(outlines: Map<string, SectorOutline>, point: Point): string | undefined {
+  for (const [id, outline] of outlines) if (pointInOutline(outline, point)) return id;
   return undefined;
 }
 
@@ -189,7 +192,6 @@ export function zoomViewport(view: Viewport, factor: number, anchor: Point): Vie
 /** Distanza tra due posti vicini quando un settore viene creato. */
 export const SEAT_SPACING = 40;
 const SECTOR_GAP = 40;
-const SECTOR_MARGIN = seatRadius + SECTOR_PADDING;
 const STAGE_BOTTOM = 70;
 const STAGE_SIDE = 30;
 const MAX_ROW_WIDTH = 8_000;
@@ -335,8 +337,25 @@ export function addSector(map: VenueMap, sector: VenueSector): VenueMap {
   });
 }
 
-/** Rifà la griglia di un settore (file, posti per fila, nome) nello stesso punto della piantina. */
+/**
+ * Rifà i posti di un settore (file, posti per fila, nome; per un settore curvo anche distanza
+ * dal palco e angoli) nello stesso punto della piantina.
+ */
 export function rebuildSector(map: VenueMap, sector: VenueSector): VenueMap {
+  if (sector.shape) {
+    if (!map.sectors?.some((s) => s.id === sector.id)) throw new RangeError('Settore non trovato.');
+    const built = arcSector({
+      id: sector.id,
+      label: sector.label,
+      rows: sector.rows,
+      shape: sector.shape,
+    });
+    return fitMap({
+      ...map,
+      sectors: map.sectors.map((s) => (s.id === sector.id ? built.sector : s)),
+      seats: [...map.seats.filter((seat) => seatSector(seat.seatId) !== sector.id), ...built.seats],
+    });
+  }
   checkSector(sector);
   const current = sectorBounds(map).get(sector.id);
   if (!current || !map.sectors?.some((s) => s.id === sector.id))
@@ -389,4 +408,218 @@ export function toSectorMap(map: VenueMap, sector: VenueSector): VenueMap {
     sectors: [sector],
     seats: map.seats.map((seat) => ({ ...seat, seatId: `${sector.id}-${seat.seatId}` })),
   };
+}
+
+/** Distanze dei settori curvi creati dall'editor e dalla sala ad anfiteatro. */
+export const ARC_ROW_SPACING = 40;
+export const ARC_SEAT_SPACING = 36;
+
+const round = (value: number) => Math.round(value * 100) / 100;
+const radians = (degrees: number) => (degrees * Math.PI) / 180;
+/** Angolo tra -180 (compreso) e 180. */
+const normalizeAngle = (degrees: number) => ((((degrees + 180) % 360) + 360) % 360) - 180;
+
+function checkArc(shape: VenueSectorArc, rows: number) {
+  if (!Number.isInteger(rows) || rows < 1 || rows > MAX_VENUE_ROWS)
+    throw new RangeError('Ogni settore ha da 1 a 50 file.');
+  if (
+    ![shape.cx, shape.cy, shape.radius, shape.start, shape.end].every(Number.isFinite) ||
+    shape.end <= shape.start ||
+    shape.end - shape.start > MAX_SECTOR_ARC_DEGREES
+  )
+    throw new RangeError(
+      `L’angolo finale deve essere maggiore di quello iniziale, al massimo di ${MAX_SECTOR_ARC_DEGREES} gradi.`,
+    );
+  if (shape.radius < MIN_SECTOR_ARC_RADIUS)
+    throw new RangeError(
+      `La prima fila deve stare ad almeno ${MIN_SECTOR_ARC_RADIUS} dal centro del palco.`,
+    );
+}
+
+/**
+ * Posti di ogni fila di un settore curvo. Le file lontane dal palco sono più lunghe e quindi
+ * contengono più posti; ai due bordi resta sempre mezzo corridoio.
+ */
+export function arcRowSeats(shape: VenueSectorArc, rows: number): number[] {
+  checkArc(shape, rows);
+  const edge = SECTOR_MARGIN + SECTOR_AISLE / 2;
+  return Array.from({ length: rows }, (_, i) => {
+    const r = shape.radius + i * shape.rowSpacing;
+    const span = shape.end - shape.start - 2 * arcEdgeOffset(edge, r);
+    const seats = span > 0 ? Math.floor((radians(span) * r) / shape.seatSpacing + 1e-9) + 1 : 0;
+    if (seats < 1)
+      throw new RangeError(
+        `La fila ${i + 1} non ha spazio: allarga il settore o allontanalo dal palco.`,
+      );
+    return Math.min(MAX_SEATS_PER_ROW, seats);
+  });
+}
+
+/**
+ * Settore curvo completo. Il posto 1 di ogni fila è quello più a sinistra guardando la piantina
+ * con il palco in alto; ogni posto è girato verso il centro del palco.
+ */
+export function arcSector(input: {
+  id: string;
+  label: string;
+  rows: number;
+  shape: VenueSectorArc;
+}): { sector: VenueSector; seats: VenueMap['seats'] } {
+  const rowSeats = arcRowSeats(input.shape, input.rows);
+  const { shape } = input;
+  const middle = (shape.start + shape.end) / 2;
+  const seats: VenueMap['seats'] = [];
+  rowSeats.forEach((count, i) => {
+    const r = shape.radius + i * shape.rowSpacing;
+    const step = (shape.seatSpacing / r) * (180 / Math.PI);
+    for (let n = 0; n < count; n++) {
+      const angle = middle + ((count - 1) / 2 - n) * step;
+      const point = arcPoint(shape, r, angle);
+      seats.push({
+        seatId: venueSeatId(input.id, i + 1, n + 1),
+        x: round(point.x),
+        y: round(point.y),
+        rotation: round(normalizeAngle(angle - 90)),
+      });
+    }
+  });
+  return {
+    sector: {
+      id: input.id,
+      label: input.label,
+      rows: input.rows,
+      columns: Math.max(...rowSeats),
+      rowSeats,
+      shape,
+    },
+    seats,
+  };
+}
+
+/** Aggiunge un settore curvo, per esempio una galleria dietro i settori che ci sono già. */
+export function addArcSector(
+  map: VenueMap,
+  input: { id: string; label: string; rows: number; shape: VenueSectorArc },
+): VenueMap {
+  if (map.sectors?.some((s) => s.id === input.id))
+    throw new RangeError('Esiste già un settore con questo codice.');
+  const built = arcSector(input);
+  return fitMap({
+    ...map,
+    sectors: [...(map.sectors ?? []), built.sector],
+    seats: [...map.seats, ...built.seats],
+  });
+}
+
+/**
+ * Dove mettere un settore curvo nuovo: stesso centro dei settori curvi che ci sono (o il centro
+ * del palco), subito dietro l'ultimo, con un corridoio in mezzo.
+ */
+export function nextArcShape(map: VenueMap): VenueSectorArc {
+  const arcs = (map.sectors ?? []).filter(
+    (s): s is VenueSector & { shape: VenueSectorArc } => !!s.shape,
+  );
+  const stage = map.features.find((feature) => feature.kind === 'stage');
+  const centre = arcs[0]?.shape ?? {
+    cx: stage ? stage.x + stage.width / 2 : map.width / 2,
+    cy: stage ? stage.y : 40,
+  };
+  const behind = arcs
+    .filter((s) => s.shape.cx === centre.cx && s.shape.cy === centre.cy)
+    .map((s) => arcLastRowRadius(s.shape, s.rows) + SECTOR_MARGIN * 2 + SECTOR_AISLE);
+  const stageDepth = stage ? stage.height + SECTOR_MARGIN * 2 + SECTOR_AISLE : 0;
+  const radius = Math.ceil(Math.max(300, stageDepth, ...behind) / 10) * 10;
+  return {
+    kind: 'arc',
+    cx: centre.cx,
+    cy: centre.cy,
+    radius,
+    start: 50,
+    end: 130,
+    rowSpacing: ARC_ROW_SPACING,
+    seatSpacing: ARC_SEAT_SPACING,
+  };
+}
+
+/**
+ * Sposta un settore (posti e forma). Il settore non esce a sinistra o in alto; a destra e in
+ * basso la piantina si allarga.
+ */
+export function moveSector(map: VenueMap, id: string, dx: number, dy: number): VenueMap {
+  if (![dx, dy].every(Number.isFinite)) throw new RangeError('Spostamento non valido.');
+  const outline = sectorOutlines(map).get(id);
+  if (!outline) throw new RangeError('Settore non trovato.');
+  // Interi, così gli arrotondamenti non portano la forma appena oltre il bordo.
+  const x = Math.max(dx, Math.min(0, -Math.floor(outline.bounds.x)));
+  const y = Math.max(dy, Math.min(0, -Math.floor(outline.bounds.y)));
+  if (!x && !y) return map;
+  return fitMap({
+    ...map,
+    sectors: (map.sectors ?? []).map((s) =>
+      s.id === id && s.shape
+        ? { ...s, shape: { ...s.shape, cx: round(s.shape.cx + x), cy: round(s.shape.cy + y) } }
+        : s,
+    ),
+    seats: map.seats.map((seat) =>
+      seatSector(seat.seatId) === id
+        ? { ...seat, x: round(seat.x + x), y: round(seat.y + y) }
+        : seat,
+    ),
+  });
+}
+
+/**
+ * Ruota un settore. Un settore curvo gira attorno al centro del palco, restando rivolto verso di
+ * esso; un settore a griglia gira attorno al proprio centro.
+ */
+export function rotateSector(map: VenueMap, id: string, degrees: number): VenueMap {
+  const sector = map.sectors?.find((s) => s.id === id);
+  if (!sector) throw new RangeError('Settore non trovato.');
+  if (!sector.shape) return rotateSeats(map, sectorSeatIds(map, id), degrees);
+  const turn = normalizeAngle(sector.shape.start + degrees) - sector.shape.start;
+  return rebuildSector(map, {
+    ...sector,
+    shape: { ...sector.shape, start: sector.shape.start + turn, end: sector.shape.end + turn },
+  });
+}
+
+/**
+ * Sala ad anfiteatro: palco curvo in alto e tre settori curvi attorno, a sinistra (100), al
+ * centro (200) e a destra (300). Le file sono archi attorno al palco.
+ */
+export function createTheaterMap(): VenueMap {
+  const centre = { cx: 820, cy: 40 };
+  const shape = (start: number, end: number): VenueSectorArc => ({
+    kind: 'arc',
+    ...centre,
+    radius: 300,
+    start,
+    end,
+    rowSpacing: ARC_ROW_SPACING,
+    seatSpacing: ARC_SEAT_SPACING,
+  });
+  const parts = [
+    arcSector({ id: 'A', label: '100', rows: 12, shape: shape(130, 170) }),
+    arcSector({ id: 'B', label: '200', rows: 12, shape: shape(50, 130) }),
+    arcSector({ id: 'C', label: '300', rows: 12, shape: shape(10, 50) }),
+  ];
+  return fitMap({
+    version: 1,
+    width: 240,
+    height: 240,
+    sectors: parts.map((part) => part.sector),
+    seats: parts.flatMap((part) => part.seats),
+    features: [
+      {
+        id: 'stage',
+        kind: 'stage',
+        label: 'Palco',
+        x: centre.cx - 230,
+        y: centre.cy,
+        width: 460,
+        height: 150,
+        shape: 'curved',
+      },
+    ],
+  });
 }

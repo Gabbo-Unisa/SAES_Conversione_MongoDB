@@ -86,10 +86,34 @@ Scritta da noi sopra l'editor della sala di EventFlow, che aveva una sola grigli
   (`geometry.ts`); vista generale con un riquadro per settore e vista del singolo settore
   (`draw.ts`, `renderer.ts`, `interactions.ts`, `view.tsx`, `presentation.ts`).
 - Organizzatore: `apps/organizer/src/venue/sectors.tsx` (nuovo), `editor.tsx`, `model.ts`,
-  `features.tsx`, `seat-grid.tsx` (pulsante "Passa alla mappa a settori"),
-  `event-configuration.tsx` (un evento nuovo parte con il settore A).
+  `features.tsx`, `seat-grid.tsx` (pulsanti "Passa alla mappa a settori" e "Usa la sala ad
+  anfiteatro"), `event-configuration.tsx` (un evento nuovo parte dalla sala ad anfiteatro).
 - Cliente: `apps/storefront/app/booking/sale-seats.tsx` (prima il settore, poi il posto),
   `order-details.tsx`, `tickets-panel.tsx` (nome del settore accanto a fila e posto).
+
+### Sala ad anfiteatro come nella slide (UC-EVT-05, UC-ACQ-02)
+
+Scritta da noi, a partire dalla slide del corso: palco curvo in alto, settori 100, 200 e 300
+curvi attorno al palco, posti colorati per categoria.
+
+- `packages/event-contracts/src/seat-map.ts`: settore curvo (`shape`: centro, raggio della prima
+  fila, angolo iniziale e finale) con file di lunghezza diversa (`rowSeats`); forma di ogni
+  settore (`sectorOutlines`: spicchio di corona circolare per i settori curvi, rettangolo per
+  quelli a griglia); sovrapposizioni tra forme (`outlinesOverlap`); controllo che ogni posto
+  stia dentro la forma del suo settore; palco curvo (`shape: 'curved'`, mezza ellisse).
+- `packages/seat-map/src/geometry.ts`: `createTheaterMap` (la sala della slide), `arcSector`,
+  `addArcSector`, `nextArcShape` (una galleria dietro i settori esistenti), `moveSector`,
+  `rotateSector` (il settore curvo gira attorno al palco).
+- `packages/seat-map/src/draw.ts`, `interactions.ts`, `view.tsx`, `presentation.ts`: forme dei
+  settori nella mappa generale; la forma sotto il mouse si illumina; posti come pallini colorati
+  per categoria (uno sprite per posto, con una sola texture); etichette con il nome del settore
+  e, al passaggio del mouse, i posti liberi; legenda con gli stessi colori.
+- Organizzatore: `apps/organizer/src/venue/theater.ts` (nuovo: sala e categorie Premium,
+  Standard, Economica, Accessibile), `sectors.tsx` (settori curvi: distanza dal palco e angoli).
+- Cliente: `apps/storefront/app/booking/seat-grid.tsx` (nuovo: griglia dei posti del settore
+  scelto, con «PALCO» e «Fila N»; le file curve sono centrate e la griglia si apre al centro).
+- Catalog: `events/configuration.ts` crea i posti fila per fila (`seatsInRow`), anche quando le
+  file hanno lunghezze diverse.
 - Servizi: catalog (`events/configuration.ts`, `publication/publication.service.ts`), booking
   (colonna `sectorName` nei posti e nelle righe d'ordine, migrazione `202612040001_venue_sectors`),
   tickets (colonna `sectorName`, migrazione `202612040001_ticket_sector`), file OpenAPI.

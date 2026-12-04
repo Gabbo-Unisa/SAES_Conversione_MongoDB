@@ -1,4 +1,4 @@
-import { Application, isWebGLSupported } from 'pixi.js';
+import { Application, Graphics, isWebGLSupported, type Texture } from 'pixi.js';
 import { createScene, type SceneState } from './draw.js';
 import { sectorBounds } from '@eventflow/event-contracts';
 import { fitRect, fitViewport, zoomViewport } from './geometry.js';
@@ -27,7 +27,15 @@ export async function createRenderer(
 ): Promise<MapRenderer> {
   if (!isWebGLSupported()) throw new Error('WebGL non disponibile');
   const app = new Application();
+  // Texture create da questo renderer: vanno distrutte con lui.
+  const textures: Texture[] = [];
   const dispose = () => {
+    for (const texture of textures.splice(0))
+      try {
+        texture.destroy(true);
+      } catch {
+        /* Texture of a renderer that never started. */
+      }
     // Initialization may fail before all plugins have been created.
     try {
       app.destroy(true, { children: true });
@@ -65,7 +73,12 @@ export async function createRenderer(
     props: initial,
     view: framing(initial, host.clientWidth, host.clientHeight),
   };
-  const paint = createScene(app.stage);
+  // Pallino bianco condiviso da tutti i posti della mappa generale: lo sprite lo colora.
+  const circle = new Graphics().circle(32, 32, 32).fill(0xffffff);
+  const dot = app.renderer.generateTexture({ target: circle, antialias: true });
+  textures.push(dot);
+  circle.destroy();
+  const paint = createScene(app.stage, dot);
   // Native host handlers own input; Pixi must not hit-test the same scene again.
   app.stage.eventMode = 'none';
   const draw = () => {
