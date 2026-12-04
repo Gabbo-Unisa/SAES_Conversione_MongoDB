@@ -14,6 +14,12 @@ import {
 } from './provider';
 
 const stripeCurrency = EVENT_CURRENCY.toLowerCase();
+/**
+ * Metodi offerti al cliente: carte (Visa, Mastercard, American Express…) e PayPal. Stripe propone
+ * solo quelli attivi sull'account: se PayPal non è attivato, il modulo mostra solo la carta.
+ */
+export const stripePaymentMethods = ['card', 'paypal'] as const;
+const allowedMethods = new Set<string>(stripePaymentMethods);
 
 export class StripePaymentProvider implements PaymentProvider {
   readonly name = 'stripe';
@@ -51,8 +57,8 @@ export class StripePaymentProvider implements PaymentProvider {
       ].includes(value.status) ||
       value.livemode ||
       value.currency !== stripeCurrency ||
-      value.payment_method_types.length !== 1 ||
-      value.payment_method_types[0] !== 'card' ||
+      value.payment_method_types.length === 0 ||
+      value.payment_method_types.some((method) => !allowedMethods.has(method)) ||
       value.capture_method !== 'automatic' ||
       value.status === 'requires_capture' ||
       (value.status === 'succeeded' && value.amount_received !== value.amount)
@@ -93,7 +99,7 @@ export class StripePaymentProvider implements PaymentProvider {
           {
             amount: input.amountMinor,
             currency: input.currency.toLowerCase(),
-            allowed_payment_method_types: ['card'],
+            allowed_payment_method_types: [...stripePaymentMethods],
             capture_method: 'automatic',
             metadata: {
               application: 'eventflow',

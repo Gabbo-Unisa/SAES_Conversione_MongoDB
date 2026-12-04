@@ -2,7 +2,13 @@ import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { clientConfigurations, realmConfiguration, realmName } from '../infra/keycloak/config.mjs';
+import {
+  clientConfigurations,
+  googleIdentityProvider,
+  italianLoginTexts,
+  realmConfiguration,
+  realmName,
+} from '../infra/keycloak/config.mjs';
 
 export async function seedKeycloak(env, directory = process.cwd()) {
   const base = new URL(env.KEYCLOAK_URL);
@@ -57,6 +63,21 @@ export async function seedKeycloak(env, directory = process.cwd()) {
   }
   const current = await admin(`/${realmName}`, 'GET', undefined, true);
   await admin(current ? `/${realmName}` : '', current ? 'PUT' : 'POST', realmConfiguration());
+  await admin(`/${realmName}/localization/it`, 'POST', italianLoginTexts);
+  // Accesso con Google: c'è solo se in .env ci sono le credenziali del progetto Google.
+  const providerPath = `/${realmName}/identity-provider/instances/google`;
+  const google = googleIdentityProvider(env);
+  const existingGoogle = await admin(providerPath, 'GET', undefined, true);
+  if (google)
+    await admin(
+      existingGoogle ? providerPath : `/${realmName}/identity-provider/instances`,
+      existingGoogle ? 'PUT' : 'POST',
+      google,
+    );
+  // Senza credenziali il pulsante sparisce, ma i collegamenti degli utenti a Google restano:
+  // cancellare il provider li perderebbe.
+  else if (existingGoogle?.enabled)
+    await admin(providerPath, 'PUT', { ...existingGoogle, enabled: false });
   const availableScopes = await admin(`/${realmName}/client-scopes`);
   for (const configuration of clientConfigurations(env)) {
     const [client] = await admin(`/${realmName}/clients?clientId=${configuration.clientId}`);

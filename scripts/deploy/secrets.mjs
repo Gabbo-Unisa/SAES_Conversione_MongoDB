@@ -54,6 +54,43 @@ for (const [key, generate] of Object.entries(generators)) {
   }
 }
 
+/** Copia le variabili facoltative che l'utente ha scritto nel file .env, solo se valorizzate. */
+function optional(...names) {
+  return Object.fromEntries(
+    names
+      .filter((name) => process.env[name]?.trim())
+      .map((name) => [name, process.env[name].trim()]),
+  );
+}
+
+/**
+ * Pagamenti con Stripe in modalità test: servono le due chiavi di test (dal file .env) e il segreto
+ * dei webhook, che il container stripe-secret chiede a Stripe a ogni avvio. Se manca qualcosa il
+ * sito usa il pagamento simulato. Le chiavi "live" sono rifiutate: niente soldi veri.
+ */
+function stripeConfiguration() {
+  const path = `${directory}/stripe-webhook-secret`;
+  const keys = {
+    STRIPE_SECRET_KEY: process.env.STRIPE_SECRET_KEY?.trim() ?? '',
+    STRIPE_PUBLISHABLE_KEY: process.env.STRIPE_PUBLISHABLE_KEY?.trim() ?? '',
+    STRIPE_WEBHOOK_SECRET: existsSync(path) ? readFileSync(path, 'utf8').trim() : '',
+  };
+  if (!keys.STRIPE_SECRET_KEY && !keys.STRIPE_PUBLISHABLE_KEY) return { PAYMENT_PROVIDER: 'fake' };
+  const problem = !/^sk_test_[A-Za-z0-9]+$/.test(keys.STRIPE_SECRET_KEY)
+    ? 'STRIPE_SECRET_KEY deve essere una chiave di test (sk_test_…)'
+    : !/^pk_test_[A-Za-z0-9]+$/.test(keys.STRIPE_PUBLISHABLE_KEY)
+      ? 'STRIPE_PUBLISHABLE_KEY deve essere una chiave di test (pk_test_…)'
+      : !/^whsec_[A-Za-z0-9]+$/.test(keys.STRIPE_WEBHOOK_SECRET)
+        ? 'manca il segreto dei webhook (guarda il log del container stripe-secret)'
+        : '';
+  if (problem) {
+    console.warn(`Stripe non attivo, uso il pagamento simulato: ${problem}.`);
+    return { PAYMENT_PROVIDER: 'fake' };
+  }
+  return { PAYMENT_PROVIDER: 'stripe', ...keys };
+}
+const stripe = stripeConfiguration();
+
 const database = (service) =>
   `postgresql://${service}:${secrets[`${service.toUpperCase()}_DB_PASSWORD`]}@postgres:5432/${service}`;
 
@@ -86,7 +123,6 @@ const services = {
   S3_SECRET_KEY: secrets.S3_SECRET_KEY,
   MAILPIT_SMTP_HOST: 'mailpit',
   MAILPIT_SMTP_PORT: '1025',
-  PAYMENT_PROVIDER: 'fake',
   KEYCLOAK_ADMIN_PASSWORD: secrets.KEYCLOAK_ADMIN_PASSWORD,
   OIDC_CLIENT_SECRET: secrets.OIDC_CLIENT_SECRET,
   POLICY_CLIENT_SECRET: secrets.POLICY_CLIENT_SECRET,
@@ -97,6 +133,9 @@ const services = {
   TICKET_QR_KEYS: secrets.TICKET_QR_KEYS,
   BOOKING_CONTACT_KEY: secrets.BOOKING_CONTACT_KEY,
   CATALOG_INVITATION_KEY: secrets.CATALOG_INVITATION_KEY,
+  // Facoltative, dal file .env accanto a compose.yaml: vedi docs/DEPLOY.md.
+  ...optional('GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET'),
+  ...stripe,
 };
 
 // Variabili lette dagli script di avvio delle immagini ufficiali di infrastruttura.
@@ -148,4 +187,6 @@ save(
 save('s3.json', JSON.stringify(s3, null, 2) + '\n', 0o644);
 console.log(
   `Configurazione pronta per ${origin} (${generated ? `${generated} segreti nuovi` : 'segreti già presenti'}).`,
+  `Pagamenti: ${stripe.PAYMENT_PROVIDER === 'stripe' ? 'Stripe in modalità test' : 'simulati'}.`,
+  `Accesso con Google: ${services.GOOGLE_CLIENT_ID ? 'attivo' : 'non configurato'}.`,
 );

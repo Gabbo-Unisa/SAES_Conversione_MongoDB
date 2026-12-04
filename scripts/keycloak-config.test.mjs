@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { clientConfigurations, realmConfiguration } from '../infra/keycloak/config.mjs';
+import {
+  clientConfigurations,
+  googleIdentityProvider,
+  realmConfiguration,
+} from '../infra/keycloak/config.mjs';
 
 test('web client restricts redirects and requires PKCE without password or implicit grants', () => {
   const clients = clientConfigurations({
@@ -22,4 +26,16 @@ test('web client restricts redirects and requires PKCE without password or impli
   assert.equal(realmConfiguration().verifyEmail, false);
   assert.equal(realmConfiguration().defaultLocale, 'it');
   assert.equal(realmConfiguration().revokeRefreshToken, true);
+});
+
+test('Google login appears only with both credentials and always asks which account to use', () => {
+  assert.equal(googleIdentityProvider({}), null);
+  assert.equal(googleIdentityProvider({ GOOGLE_CLIENT_ID: 'id' }), null);
+  const google = googleIdentityProvider({ GOOGLE_CLIENT_ID: 'id', GOOGLE_CLIENT_SECRET: 'secret' });
+  assert.equal(google.alias, 'google');
+  assert.equal(google.providerId, 'google');
+  assert.equal(google.enabled, true);
+  assert.equal(google.trustEmail, true);
+  assert.equal(google.config.prompt, 'select_account');
+  assert.equal(google.config.clientId, 'id');
 });

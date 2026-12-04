@@ -48,8 +48,8 @@ Ancora da togliere: console "operatore" (`ops`) e rimborsi (esclusi dalla tracci
 | File | Origine | Cosa fa |
 |---|---|---|
 | `Dockerfile` | da `infra/release/Dockerfile` di EventFlow, semplificato | un'immagine con tutto il codice compilato |
-| `compose.yaml` | nuovo; immagini e impostazioni da `infra/compose/compose.yaml` | 16 container (14 restano accesi), solo il gateway è esposto; più `test-concorrenza`, che si lancia a mano |
-| `scripts/deploy/secrets.mjs` | nuovo | genera password e chiavi e scrive la configurazione |
+| `compose.yaml` | nuovo; immagini e impostazioni da `infra/compose/compose.yaml` | 18 container, solo il gateway è esposto; più `test-concorrenza`, che si lancia a mano |
+| `scripts/deploy/secrets.mjs` | nuovo | genera password e chiavi e scrive la configurazione; passa ai servizi le credenziali di Google e Stripe, se ci sono |
 | `scripts/deploy/gateway.mjs` | nuovo, usa `scripts/gateway.mjs` di EventFlow | punto d'ingresso del sito |
 | `packages/service-runtime/src/identity-routing.ts` | nuovo | dentro i container manda le chiamate a Keycloak sulla rete interna |
 | `scripts/gateway.mjs` | EventFlow, modificato | rotte `/auth` (Keycloak) e `/mail` (Mailpit); rimanda a `SITE_URL` le pagine aperte da un altro indirizzo |
@@ -100,6 +100,30 @@ Scritta da noi sopra l'editor della sala di EventFlow, che aveva una sola grigli
   messa in vendita di una sala da 20.000 posti pesa circa 4 MB e veniva scartata.
 - Migrazione `202612040001_public_capacity` del catalogo: il vincolo `CHECK` sulla capienza degli
   eventi pubblici passa da 1.000 a 20.000 posti.
+
+### Accesso con Google e pagamenti con Stripe (UC-ACC-03, UC-ACQ-03)
+
+EventFlow aveva già il pagamento con Stripe (provider in `services/payments`, modulo di pagamento
+nel sito dei clienti, webhook firmati nel BFF), ma lo usava solo con la carta e senza un modo per
+ricevere i webhook in locale. Il nostro compose lo teneva spento (`PAYMENT_PROVIDER=fake`).
+
+- `infra/keycloak/config.mjs`: provider di identità `google` di Keycloak (OpenID Connect), creato
+  solo se ci sono `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET`; `prompt=select_account` fa
+  scegliere ogni volta l'account Google. Testi italiani della pagina di accesso che Keycloak non
+  traduce ("oppure", "Accedi con Google").
+- `scripts/keycloak-seed.mjs`: crea o aggiorna il provider `google` e i testi italiani; se le
+  credenziali spariscono, lo disattiva senza cancellarlo (gli utenti restano collegati).
+- `scripts/deploy/secrets.mjs`: con le chiavi di test di Stripe (`sk_test_`, `pk_test_`) e il
+  segreto dei webhook passa a `PAYMENT_PROVIDER=stripe`, altrimenti resta sul pagamento simulato.
+  Le chiavi "live" sono rifiutate.
+- `compose.yaml`: container `stripe-secret` (chiede a Stripe il segreto dei webhook con
+  `stripe listen --print-secret`) e `stripe` (Stripe CLI, `stripe listen --forward-to`, gira gli
+  eventi al gateway). Immagine ufficiale `stripe/stripe-cli`.
+- `services/payments/src/providers/stripe.ts`: il PaymentIntent ammette carta e PayPal
+  (`allowed_payment_method_types`) e rifiuta risposte con altri metodi.
+- `apps/storefront/app/booking/stripe-payment.tsx`: scritta del modulo di pagamento.
+- Test: `scripts/keycloak-config.test.mjs` (pulsante Google solo con le due credenziali),
+  `tests/payments/stripe-contract.integration.mjs` (carta e PayPal sì, altri metodi no).
 
 ### Lingua e nome
 

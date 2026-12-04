@@ -29,6 +29,33 @@ services:
     command: ['node', 'scripts/deploy/secrets.mjs']
     environment:
       SITE_URL: ${SITE_URL:-http://localhost:8080}
+      # Facoltative: accesso con Google e pagamenti con Stripe in modalità test (docs/DEPLOY.md).
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_PUBLISHABLE_KEY: ${STRIPE_PUBLISHABLE_KEY:-}
+    volumes:
+      - config:/config
+    depends_on:
+      stripe-secret: { condition: service_completed_successfully }
+    restart: 'no'
+
+  # Chiede a Stripe il segreto con cui firma i webhook e lo salva nel volume della configurazione.
+  # Senza chiave Stripe, o senza Internet, non fa nulla: il sito usa il pagamento simulato.
+  stripe-secret:
+    image: stripe/stripe-cli:v1.55.20
+    entrypoint: ['sh', '-c']
+    command:
+      - >-
+        umask 077; rm -f /config/stripe-webhook-secret;
+        if [ -z "$$STRIPE_API_KEY" ]; then echo 'Stripe non configurato: pagamento simulato.'; exit 0; fi;
+        stripe listen --print-secret --skip-update --device-name saes-ops | grep -o 'whsec_[A-Za-z0-9]*' > /tmp/secret
+        && [ -s /tmp/secret ] && mv /tmp/secret /config/stripe-webhook-secret
+        && echo 'Segreto dei webhook di Stripe pronto.'
+        || echo 'Stripe non raggiungibile: pagamento simulato.'
+    environment:
+      STRIPE_API_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_CLI_TELEMETRY_OPTOUT: '1'
     volumes:
       - config:/config
     restart: 'no'
@@ -302,6 +329,24 @@ services:
       interval: 10s
       timeout: 5s
       retries: 6
+
+  # Riceve da Stripe (modalità test) gli esiti dei pagamenti e li gira al gateway come webhook:
+  # così Stripe raggiunge il sito anche se non è esposto su Internet. Senza chiave si ferma subito.
+  stripe:
+    image: stripe/stripe-cli:v1.55.20
+    entrypoint: ['sh', '-c']
+    command:
+      - >-
+        if [ -z "$$STRIPE_API_KEY" ]; then echo 'Stripe non configurato.'; exit 0; fi;
+        exec stripe listen --skip-update --device-name saes-ops
+        --forward-to http://gateway:8080/api/v1/webhooks/stripe
+        --events payment_intent.succeeded,payment_intent.payment_failed,payment_intent.processing,payment_intent.canceled,refund.created,refund.updated,refund.failed
+    environment:
+      STRIPE_API_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_CLI_TELEMETRY_OPTOUT: '1'
+    depends_on:
+      gateway: { condition: service_healthy }
+    restart: on-failure
 
   # Test di concorrenza delle regole della traccia. Non parte con `up`: si lancia a mano con
   #   docker compose run --rm test-concorrenza

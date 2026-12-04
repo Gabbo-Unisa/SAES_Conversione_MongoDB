@@ -79,7 +79,10 @@ function Form({ id, amountMinor, refresh }: Pick<Props, 'id' | 'amountMinor' | '
   }
   return (
     <form className="payment-form" onSubmit={(event) => void submit(event)}>
-      <p className="payment-badge">Stripe in modalità test · solo carte di prova</p>
+      <p className="payment-badge">
+        Stripe in modalità test · carta (Visa, Mastercard…) o PayPal, con dati di prova: nessun
+        addebito reale
+      </p>
       <PaymentElement
         onReady={() => {
           setReady(true);

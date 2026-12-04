@@ -79,7 +79,7 @@ test('buyer payment status exposes only the sandbox publishable key and checks o
   );
 });
 
-test('Stripe request contract pins API version, card methods, authoritative price and stable keys', async () => {
+test('Stripe request contract pins API version, card and PayPal methods, authoritative price and stable keys', async () => {
   const first = await provider.create(fixture.input),
     second = await provider.create(fixture.input);
   assert.deepEqual(first, second);
@@ -93,10 +93,24 @@ test('Stripe request contract pins API version, card methods, authoritative pric
     Object.entries(requests[0].fields)
       .filter(([k]) => k.startsWith('allowed_payment_method_types'))
       .map(([, v]) => v),
-    ['card'],
+    ['card', 'paypal'],
   );
   assert.equal(requests[0].fields.capture_method, 'automatic');
   assert.equal(requests[0].fields['metadata[orderId]'], fixture.input.orderId);
+});
+
+test('a Stripe payment may offer card and PayPal, never other methods', async () => {
+  const payment = fixture.state.payment;
+  const methods = payment.payment_method_types;
+  payment.payment_method_types = ['card', 'paypal'];
+  assert.equal((await provider.retrieve(payment.id)).id, payment.id);
+  payment.payment_method_types = ['paypal'];
+  assert.equal((await provider.retrieve(payment.id)).id, payment.id);
+  payment.payment_method_types = ['card', 'klarna'];
+  await assert.rejects(provider.retrieve(payment.id), ProviderMismatch);
+  payment.payment_method_types = [];
+  await assert.rejects(provider.retrieve(payment.id), ProviderMismatch);
+  payment.payment_method_types = methods;
 });
 
 test('cancel race re-reads provider truth; invalid success, live mode and transport failure never become success', async () => {

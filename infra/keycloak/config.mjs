@@ -34,6 +34,42 @@ export function realmConfiguration() {
   };
 }
 
+/** Testi della pagina di accesso che il tema di Keycloak non ha in italiano. */
+export const italianLoginTexts = {
+  orLabel: 'oppure',
+  'identity-provider-login-label-divider': 'oppure accedi con',
+  signInWithProvider: 'Accedi con {0}',
+};
+
+/**
+ * Accesso con Google (UC-ACC-03). Keycloak fa da intermediario: l'utente sceglie il suo account
+ * Google e Keycloak crea (la prima volta) o ritrova il suo account sulla piattaforma, con il ruolo
+ * di cliente come chi si registra con email e password. Senza le credenziali di Google il pulsante
+ * non compare: la funzione restituisce null.
+ */
+export function googleIdentityProvider(env) {
+  if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET) return null;
+  return {
+    alias: 'google',
+    providerId: 'google',
+    displayName: 'Google',
+    enabled: true,
+    // Google ha già verificato l'email: non serve un'altra conferma, come in UC-ACC-01.
+    trustEmail: true,
+    storeToken: false,
+    firstBrokerLoginFlowAlias: 'first broker login',
+    config: {
+      clientId: env.GOOGLE_CLIENT_ID,
+      clientSecret: env.GOOGLE_CLIENT_SECRET,
+      defaultScope: 'openid profile email',
+      // Google chiede sempre quale account usare, anche se nel browser ce n'è uno solo.
+      prompt: 'select_account',
+      syncMode: 'IMPORT',
+      guiOrder: '1',
+    },
+  };
+}
+
 const audience = {
   name: 'catalog-audience',
   protocol: 'openid-connect',
