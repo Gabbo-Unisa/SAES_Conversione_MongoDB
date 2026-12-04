@@ -73,6 +73,34 @@ Istruzioni: `docs/DEPLOY.md`. Cosa funziona e cosa manca rispetto alla traccia: 
   nel database), una sola prenotazione attiva per cliente ed evento, richiesta ripetuta senza
   doppioni (chiave di idempotenza), riserva dei posti in un'unica transazione.
 
+### Mappa a settori (UC-EVT-05, UC-ACQ-02)
+
+Scritta da noi sopra l'editor della sala di EventFlow, che aveva una sola griglia da al massimo
+1.000 posti.
+
+- `packages/event-contracts/src/seat-map.ts`: settori nella mappa (`sectors`), codice del posto
+  con il settore (`A-r3-s12`), riquadro di ogni settore ricavato dai suoi posti, controllo delle
+  sovrapposizioni con una griglia di celle (veloce anche con 20.000 posti). Limiti: 20.000 posti
+  per sala, 40 settori, 50 file da 50 posti per settore. Le sale senza settori restano a 1.000.
+- `packages/seat-map`: funzioni per creare, aggiungere, rifare, rinominare ed eliminare i settori
+  (`geometry.ts`); vista generale con un riquadro per settore e vista del singolo settore
+  (`draw.ts`, `renderer.ts`, `interactions.ts`, `view.tsx`, `presentation.ts`).
+- Organizzatore: `apps/organizer/src/venue/sectors.tsx` (nuovo), `editor.tsx`, `model.ts`,
+  `features.tsx`, `seat-grid.tsx` (pulsante "Passa alla mappa a settori"),
+  `event-configuration.tsx` (un evento nuovo parte con il settore A).
+- Cliente: `apps/storefront/app/booking/sale-seats.tsx` (prima il settore, poi il posto),
+  `order-details.tsx`, `tickets-panel.tsx` (nome del settore accanto a fila e posto).
+- Servizi: catalog (`events/configuration.ts`, `publication/publication.service.ts`), booking
+  (colonna `sectorName` nei posti e nelle righe d'ordine, migrazione `202612040001_venue_sectors`),
+  tickets (colonna `sectorName`, migrazione `202612040001_ticket_sector`), file OpenAPI.
+- `packages/service-runtime/src/bootstrap.ts`: corpo JSON fino a 8 MB (variabile
+  `EVENTFLOW_JSON_BODY_LIMIT`), perché una mappa da 20.000 posti supera il limite di Express
+  (100 KB).
+- `packages/messaging/src/broker.ts`: messaggi RabbitMQ fino a 8 MB (erano 1 MB). La richiesta di
+  messa in vendita di una sala da 20.000 posti pesa circa 4 MB e veniva scartata.
+- Migrazione `202612040001_public_capacity` del catalogo: il vincolo `CHECK` sulla capienza degli
+  eventi pubblici passa da 1.000 a 20.000 posti.
+
 ### Lingua e nome
 
 - Testi dell'interfaccia e messaggi d'errore tradotti dal russo all'italiano: sito dei clienti,

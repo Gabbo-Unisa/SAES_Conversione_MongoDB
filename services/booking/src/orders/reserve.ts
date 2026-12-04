@@ -22,7 +22,7 @@ export const ORDER_HOLD_DURATION_MS = 10 * 60 * 1_000;
 export const reserveInput = z.strictObject({
   saleId: z.uuid().transform((value) => value.toLowerCase()),
   seatIds: z
-    .array(z.string().regex(/^r\d{1,2}-s\d{1,2}$/))
+    .array(z.string().regex(/^(?:[A-Z][A-Z0-9]{0,3}-)?r\d{1,2}-s\d{1,2}$/))
     .min(1)
     .max(MAX_SEATS_PER_ORDER)
     .refine((ids) => new Set(ids).size === ids.length, 'Scegli posti diversi.'),
@@ -134,16 +134,17 @@ export class Reserve {
         createdAt: now,
         expiresAt,
         items: {
-          create: selected.map(({ seatId, row, number, categoryName, priceMinor }) => ({
+          create: selected.map(({ seatId, row, number, sectorName, categoryName, priceMinor }) => ({
             seatId,
             row,
             number,
+            sectorName,
             categoryName,
             priceMinor,
           })),
         },
       },
-      include: { items: { orderBy: [{ row: 'asc' }, { number: 'asc' }] } },
+      include: { items: { orderBy: [{ sectorName: 'asc' }, { row: 'asc' }, { number: 'asc' }] } },
     });
     await tx.seatInventory.updateMany({
       where: { saleId: sale.id, seatId: { in: data.seatIds } },

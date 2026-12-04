@@ -895,6 +895,7 @@ export interface components {
         columns: number;
         defaultCategoryId: string;
         overrides: {
+          sectorId?: string;
           row: number;
           number: number;
           categoryId: string;
@@ -1007,6 +1008,13 @@ export interface components {
       version: 1;
       width: number;
       height: number;
+      /** @description Settori della sala: un riquadro nella mappa generale, con file e posti per fila. Assente nelle piantine create prima dei settori. */
+      sectors?: {
+        id: string;
+        label: string;
+        rows: number;
+        columns: number;
+      }[];
       seats: {
         seatId: string;
         x: number;
@@ -1035,6 +1043,8 @@ export interface components {
       commandVersion: number;
       seats: {
         seatId: string;
+        /** @description Nome del settore; vuoto nelle sale senza settori. */
+        sectorName: string;
         categoryId: string;
         categoryName: string;
         row: number;
@@ -1070,6 +1080,7 @@ export interface components {
       serverNow: string;
       items: {
         seatId: string;
+        sectorName: string;
         categoryName: string;
         row: number;
         number: number;
@@ -1339,6 +1350,7 @@ export interface components {
     OrderTicket: {
       /** Format: uuid */
       id: string;
+      sectorName: string;
       row: number;
       number: number;
       categoryName: string;

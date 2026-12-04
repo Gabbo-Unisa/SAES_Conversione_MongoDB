@@ -21,8 +21,8 @@ export class TicketController {
     const where = await this.ownedOrder(authorization, id);
     const tickets = await this.db.ticket.findMany({
       where,
-      select: { id: true, row: true, number: true, categoryName: true },
-      orderBy: [{ row: 'asc' }, { number: 'asc' }],
+      select: { id: true, sectorName: true, row: true, number: true, categoryName: true },
+      orderBy: [{ sectorName: 'asc' }, { row: 'asc' }, { number: 'asc' }],
     });
     if (!tickets.length) throw missingTicket();
     await this.assertActive(where.orderId);

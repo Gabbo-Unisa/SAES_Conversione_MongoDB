@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { LIVE_QUERY_RECHECK_INTERVAL_MS, ApiRequestError, unwrap } from '@eventflow/api-client';
+import { seatLabel } from '@eventflow/event-contracts';
 import { Alert, Button } from '@eventflow/ui';
 import { BookingProvider, orderLabels, SignIn, useBuyer } from './client';
 import { formatPrice } from '../format';
@@ -147,7 +148,7 @@ function Details({ id }: { id: string }) {
         {data.items.map((item) => (
           <li key={item.seatId}>
             <span>
-              Fila {item.row}, posto {item.number}
+              {seatLabel(item)}
               <small>{item.categoryName}</small>
             </span>
             <strong>{formatPrice(item.priceMinor)}</strong>

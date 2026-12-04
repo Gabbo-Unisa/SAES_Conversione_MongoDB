@@ -175,10 +175,13 @@ docker compose run --rm --no-deps secrets cat /config/demo-users.json
 
 1. L'organizzatore entra in `/organizer/`, crea un'organizzazione e un evento.
 2. In "Configura la vendita" imposta luogo, date, categorie di biglietto con i prezzi e la mappa
-   dei posti. Carica la locandina e scrive la descrizione.
+   dei posti. La sala è divisa in settori (fino a 40 settori e 20.000 posti): nella mappa
+   generale aggiunge e sposta i settori, poi apre un settore per assegnare le categorie ai posti.
+   Carica la locandina e scrive la descrizione.
 3. "Pubblica": l'evento compare nel catalogo quando i posti sono pronti per la vendita.
-4. Il cliente apre l'evento, sceglie da 1 a 4 posti sulla mappa e prenota. I posti restano
-   riservati per 10 minuti; nel frattempo nessun altro può prenderli.
+4. Il cliente apre l'evento e vede la mappa generale. Clicca su un settore, si apre la mappa del
+   settore, e sceglie da 1 a 4 posti. I posti restano riservati per 10 minuti; nel frattempo
+   nessun altro può prenderli.
 5. Il cliente paga con il pagamento simulato. L'ordine diventa confermato e arrivano i biglietti
    con il QR (anche per email, visibile in `/mail/`).
 6. L'organizzatore invita un addetto (ruolo "Addetto") e gli assegna l'evento. L'addetto, dal suo

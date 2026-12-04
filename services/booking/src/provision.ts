@@ -1,5 +1,10 @@
 import { createHash } from 'node:crypto';
-import { message, provisionSchema, type EventEnvelope } from '@eventflow/event-contracts';
+import {
+  message,
+  provisionSchema,
+  venueSeatId,
+  type EventEnvelope,
+} from '@eventflow/event-contracts';
 import { PermanentMessageError } from '@eventflow/messaging';
 import { Database } from './database';
 
@@ -23,8 +28,11 @@ export class ProvisionSale {
       admissionEnd = Date.parse(sale.admissionEndsAt);
     let valid = !(
       new Set(seats.map((s) => s.seatId)).size !== seats.length ||
-      new Set(seats.map((s) => `${s.row}:${s.number}`)).size !== seats.length ||
-      seats.some((s) => s.seatId !== `r${s.row}-s${s.number}`) ||
+      // Il codice del posto deve corrispondere a settore, fila e numero.
+      seats.some(
+        (s) =>
+          s.seatId !== venueSeatId(/^([A-Z][A-Z0-9]{0,3})-/.exec(s.seatId)?.[1], s.row, s.number),
+      ) ||
       !(
         salesStart < salesEnd &&
         salesEnd <= start &&
@@ -62,7 +70,11 @@ export class ProvisionSale {
           },
         });
         await tx.seatInventory.createMany({
-          data: seats.map((seat) => ({ saleId: event.aggregateId, ...seat })),
+          data: seats.map(({ sectorName, ...seat }) => ({
+            saleId: event.aggregateId,
+            ...seat,
+            sectorName: sectorName ?? '',
+          })),
         });
       }
       const ack = message(

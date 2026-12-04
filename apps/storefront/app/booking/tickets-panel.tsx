@@ -8,6 +8,7 @@ import {
   type createApiClient,
   type Schemas,
 } from '@eventflow/api-client';
+import { seatLabel } from '@eventflow/event-contracts';
 import { Alert, Button } from '@eventflow/ui';
 import { formatEventDateTime } from '../format';
 
@@ -81,7 +82,7 @@ function Ticket({
   const [showQr, setShowQr] = useState(false);
   const [imageFailed, setImageFailed] = useState(false);
   const [showCode, setShowCode] = useState(false);
-  const seat = `Fila ${ticket.row}, posto ${ticket.number}`;
+  const seat = seatLabel(ticket);
 
   return (
     <li className="buyer-ticket">

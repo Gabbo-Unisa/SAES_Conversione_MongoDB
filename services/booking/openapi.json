@@ -562,6 +562,7 @@
               "type": "object",
               "required": [
                 "seatId",
+                "sectorName",
                 "row",
                 "number",
                 "categoryId",
@@ -572,6 +573,11 @@
               "properties": {
                 "seatId": {
                   "type": "string"
+                },
+                "sectorName": {
+                  "type": "string",
+                  "maxLength": 40,
+                  "description": "Nome del settore; vuoto nelle sale senza settori."
                 },
                 "categoryId": {
                   "type": "string"
@@ -696,6 +702,10 @@
                 "seatId": {
                   "type": "string"
                 },
+                "sectorName": {
+                  "type": "string",
+                  "maxLength": 40
+                },
                 "categoryName": {
                   "type": "string"
                 },
@@ -712,7 +722,7 @@
                   "minimum": 1
                 }
               },
-              "required": ["seatId", "categoryName", "row", "number", "priceMinor"]
+              "required": ["seatId", "sectorName", "categoryName", "row", "number", "priceMinor"]
             }
           },
           "refund": {
@@ -780,7 +790,7 @@
             "uniqueItems": true,
             "items": {
               "type": "string",
-              "pattern": "^r\\d{1,2}-s\\d{1,2}$"
+              "pattern": "^(?:[A-Z][A-Z0-9]{0,3}-)?r\\d{1,2}-s\\d{1,2}$"
             }
           }
         }
@@ -926,33 +936,64 @@
           "width": {
             "type": "number",
             "minimum": 200,
-            "maximum": 10000
+            "maximum": 20000
           },
           "height": {
             "type": "number",
             "minimum": 200,
-            "maximum": 10000
+            "maximum": 20000
+          },
+          "sectors": {
+            "maxItems": 40,
+            "type": "array",
+            "description": "Settori della sala: un riquadro nella mappa generale, con file e posti per fila. Assente nelle piantine create prima dei settori.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[A-Z][A-Z0-9]{0,3}$"
+                },
+                "label": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 40
+                },
+                "rows": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 50
+                },
+                "columns": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 50
+                }
+              },
+              "required": ["id", "label", "rows", "columns"],
+              "additionalProperties": false
+            }
           },
           "seats": {
             "minItems": 1,
-            "maxItems": 1000,
+            "maxItems": 20000,
             "type": "array",
             "items": {
               "type": "object",
               "properties": {
                 "seatId": {
                   "type": "string",
-                  "pattern": "^r([1-9]|[1-4]\\d|50)-s([1-9]|[1-4]\\d|50)$"
+                  "pattern": "^(?:[A-Z][A-Z0-9]{0,3}-)?r([1-9]|[1-4]\\d|50)-s([1-9]|[1-4]\\d|50)$"
                 },
                 "x": {
                   "type": "number",
                   "minimum": 0,
-                  "maximum": 10000
+                  "maximum": 20000
                 },
                 "y": {
                   "type": "number",
                   "minimum": 0,
-                  "maximum": 10000
+                  "maximum": 20000
                 },
                 "rotation": {
                   "type": "number",
@@ -986,22 +1027,22 @@
                 "x": {
                   "type": "number",
                   "minimum": 0,
-                  "maximum": 10000
+                  "maximum": 20000
                 },
                 "y": {
                   "type": "number",
                   "minimum": 0,
-                  "maximum": 10000
+                  "maximum": 20000
                 },
                 "width": {
                   "type": "number",
                   "minimum": 20,
-                  "maximum": 10000
+                  "maximum": 20000
                 },
                 "height": {
                   "type": "number",
                   "minimum": 20,
-                  "maximum": 10000
+                  "maximum": 20000
                 }
               },
               "required": ["id", "kind", "label", "x", "y", "width", "height"],

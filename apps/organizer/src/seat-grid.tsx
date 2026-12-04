@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { Field, Select } from '@eventflow/ui';
 import type { Schemas } from './api';
-import { createGridMap } from '@eventflow/seat-map';
+import { createGridMap, createSectorMap, toSectorMap } from '@eventflow/seat-map';
 import { VenueEditor } from './venue/editor';
+import { SectorEditor } from './venue/sectors';
 
 type Layout = Schemas['EventConfiguration']['layout'];
 type Category = { id: string; name: string; price: string };
@@ -59,9 +60,38 @@ export function SeatGrid({
       ],
     });
   }
+  /** Trasforma la sala in una mappa a settori: i posti attuali diventano il settore A. */
+  function convertToSectors() {
+    const sector = { id: 'A', label: 'Settore A', rows: layout.rows, columns: layout.columns };
+    onChange({
+      ...layout,
+      map: layout.map ? toSectorMap(layout.map, sector) : createSectorMap([sector]),
+      overrides: layout.overrides.map((seat) => ({ ...seat, sectorId: 'A' })),
+    });
+  }
+  if (layout.map?.sectors?.length)
+    return (
+      <fieldset className="configuration-section">
+        <legend>Mappa dei posti</legend>
+        <SectorEditor
+          key={categories.map((category) => category.id).join(',')}
+          layout={layout}
+          categories={categories}
+          onChange={onChange}
+          disabled={disabled}
+        />
+      </fieldset>
+    );
   return (
     <fieldset className="configuration-section">
       <legend>Mappa dei posti</legend>
+      <p className="muted">
+        Questa sala non è divisa in settori ed è limitata a 1.000 posti. Con i settori arrivi a
+        20.000 posti e i clienti scelgono prima il settore, poi il posto.
+      </p>
+      <button type="button" onClick={convertToSectors} disabled={!validSize || disabled}>
+        Passa alla mappa a settori
+      </button>
       <button
         type="button"
         onClick={() => {

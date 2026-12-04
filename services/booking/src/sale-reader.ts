@@ -13,7 +13,7 @@ export class SaleReader {
     return this.db.$transaction(async (tx) => {
       const sale = await tx.sale.findUnique({
         where: { id },
-        include: { seats: { orderBy: [{ row: 'asc' }, { number: 'asc' }] } },
+        include: { seats: { orderBy: [{ sectorName: 'asc' }, { row: 'asc' }, { number: 'asc' }] } },
       });
       if (!sale) throw new ApiError(404, 'NOT_FOUND', 'Vendita non trovata.');
       const [clock] = await tx.$queryRaw<{ now: Date }[]>`SELECT clock_timestamp() AS now`;
@@ -29,10 +29,21 @@ export class SaleReader {
         paused: sale.paused,
         commandVersion: sale.commandVersion,
         seats: sale.seats.map(
-          ({ seatId, row, number, categoryId, categoryName, priceMinor, state, expiresAt }) => ({
+          ({
             seatId,
             row,
             number,
+            sectorName,
+            categoryId,
+            categoryName,
+            priceMinor,
+            state,
+            expiresAt,
+          }) => ({
+            seatId,
+            row,
+            number,
+            sectorName,
             categoryId,
             categoryName,
             priceMinor,

@@ -39,9 +39,10 @@ model SeatInventory {
   categoryId String @db.VarChar(32)
   categoryName String @db.VarChar(60)
   priceMinor Int
+  // Nome del settore; vuoto nelle sale senza settori. Fila e numero ricominciano in ogni settore.
+  sectorName String @default("") @db.VarChar(40)
   sale Sale @relation(fields: [saleId], references: [id], onDelete: Restrict)
   @@id([saleId, seatId])
-  @@unique([saleId, row, number])
 }
 
 enum OrderState {
@@ -103,6 +104,7 @@ model OrderItem {
   seatId String @db.VarChar(20)
   row Int
   number Int
+  sectorName String @default("") @db.VarChar(40)
   categoryName String @db.VarChar(60)
   priceMinor Int
   order Order @relation(fields: [orderId, saleId], references: [id, saleId], onDelete: Restrict)

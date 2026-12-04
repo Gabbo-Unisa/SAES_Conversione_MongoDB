@@ -1,7 +1,14 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { seatSector } from '@eventflow/event-contracts';
 import { attachAsync } from './lifecycle.js';
-import { canSelect, categoryColor, describeSeat } from './presentation.js';
+import {
+  canSelect,
+  categoryColor,
+  describeSeat,
+  describeSector,
+  sectorSummaries,
+} from './presentation.js';
 import type { MapRenderer } from './renderer.js';
 import type { VenueMapViewProps } from './types.js';
 
@@ -62,9 +69,22 @@ export function VenueMapView(props: VenueMapViewProps) {
     props.onMove,
     props.onBoxSelect,
     props.currency,
+    props.focus,
+    props.overview,
+    props.onSectorSelect,
   ]);
-  const ids = new Set(props.map.seats.map((seat) => seat.seatId));
-  const seats = props.seats.filter((seat) => ids.has(seat.seatId));
+  const seats = useMemo(() => {
+    const ids = new Set(props.map.seats.map((seat) => seat.seatId));
+    return props.seats.filter(
+      (seat) => ids.has(seat.seatId) && (!props.focus || seatSector(seat.seatId) === props.focus),
+    );
+  }, [props.map, props.seats, props.focus]);
+  const { overview, map, seats: allSeats, edit } = props;
+  const sectors = useMemo(
+    () => (overview ? sectorSummaries({ map, seats: allSeats, edit }) : []),
+    [overview, map, allSeats, edit],
+  );
+  useEffect(() => setPage(0), [props.focus, props.overview]);
   const categories = [
     ...new Map(
       seats.map((seat) => [seat.categoryId, { id: seat.categoryId, name: seat.categoryName }]),
@@ -100,7 +120,7 @@ export function VenueMapView(props: VenueMapViewProps) {
           disabled={fallback || !ready || showList}
           onClick={() => renderer.current?.fit()}
         >
-          Mostra tutta la sala
+          {props.focus ? 'Mostra tutto il settore' : 'Mostra tutta la sala'}
         </button>
         <button
           type="button"
@@ -108,11 +128,18 @@ export function VenueMapView(props: VenueMapViewProps) {
           disabled={fallback}
           onClick={() => setShowList((value) => !value)}
         >
-          {listVisible ? 'Piantina della sala' : 'Elenco dei posti'}
+          {listVisible
+            ? 'Piantina della sala'
+            : props.overview
+              ? 'Elenco dei settori'
+              : 'Elenco dei posti'}
         </button>
       </div>
       {fallback && (
-        <p role="status">Piantina grafica non disponibile. Scegli i posti dall’elenco.</p>
+        <p role="status">
+          Piantina grafica non disponibile. Scegli {props.overview ? 'il settore' : 'i posti'}{' '}
+          dall’elenco.
+        </p>
       )}
       {!fallback && !ready && <p role="status">Caricamento della piantina…</p>}
       <div
@@ -133,10 +160,40 @@ export function VenueMapView(props: VenueMapViewProps) {
       {!listVisible && (
         <p style={{ minHeight: '1.5em', fontSize: 14, margin: '6px 0' }}>
           {tooltip ||
-            'Clicca su un posto per sceglierlo. Rotellina o due dita: zoom; trascina per spostarti.'}
+            (props.overview
+              ? 'Clicca su un settore per vedere i suoi posti. Rotellina o due dita: zoom; trascina per spostarti.'
+              : 'Clicca su un posto per sceglierlo. Rotellina o due dita: zoom; trascina per spostarti.')}
         </p>
       )}
-      {listVisible && (
+      {listVisible && props.overview && (
+        <div
+          aria-label="Settori della sala"
+          style={{
+            marginTop: 12,
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))',
+            gap: 8,
+          }}
+        >
+          {sectors.map((sector) => (
+            <button
+              key={sector.id}
+              type="button"
+              disabled={!props.onSectorSelect}
+              onClick={() => props.onSectorSelect?.(sector.id)}
+              style={{
+                textAlign: 'left',
+                padding: 10,
+                borderRadius: 6,
+                border: '1px solid #94a3b8',
+              }}
+            >
+              {describeSector(sector, props.edit)}
+            </button>
+          ))}
+        </div>
+      )}
+      {listVisible && !props.overview && (
         <div aria-label="Posti disponibili" style={{ marginTop: 12 }}>
           <div
             style={{
@@ -202,25 +259,36 @@ export function VenueMapView(props: VenueMapViewProps) {
           fontSize: 14,
         }}
       >
-        {categories.map((category) => (
-          <li key={category.id}>
-            <span
-              aria-hidden="true"
-              style={{
-                display: 'inline-block',
-                width: 12,
-                height: 12,
-                borderRadius: '50%',
-                marginRight: 5,
-                background: `#${categoryColor(category.id).toString(16).padStart(6, '0')}`,
-              }}
-            />
-            {category.name}
-          </li>
-        ))}
-        <li>◌ Selezionato (bordo)</li>
-        <li>● Riservato (giallo)</li>
-        <li>× Venduto / non disponibile</li>
+        {props.overview && (
+          <>
+            <li>▭ Blu: settore con posti {props.edit ? 'attivi' : 'liberi'}</li>
+            {!props.edit && <li>▭ Grigio: settore esaurito</li>}
+          </>
+        )}
+        {!props.overview &&
+          categories.map((category) => (
+            <li key={category.id}>
+              <span
+                aria-hidden="true"
+                style={{
+                  display: 'inline-block',
+                  width: 12,
+                  height: 12,
+                  borderRadius: '50%',
+                  marginRight: 5,
+                  background: `#${categoryColor(category.id).toString(16).padStart(6, '0')}`,
+                }}
+              />
+              {category.name}
+            </li>
+          ))}
+        {!props.overview && (
+          <>
+            <li>◌ Selezionato (bordo)</li>
+            <li>● Riservato (giallo)</li>
+            <li>× Venduto / non disponibile</li>
+          </>
+        )}
       </ul>
     </section>
   );

@@ -1,6 +1,7 @@
 import { Application, isWebGLSupported } from 'pixi.js';
 import { createScene, type SceneState } from './draw.js';
-import { fitViewport, zoomViewport } from './geometry.js';
+import { sectorBounds } from '@eventflow/event-contracts';
+import { fitRect, fitViewport, zoomViewport } from './geometry.js';
 import { bindInteractions } from './interactions.js';
 import type { VenueMapViewProps } from './types.js';
 
@@ -10,6 +11,12 @@ export type MapRenderer = {
   zoom: (factor: number) => void;
   destroy: () => void;
 };
+
+/** Inquadra il settore scelto oppure tutta la sala. */
+function framing(props: VenueMapViewProps, width: number, height: number) {
+  const rect = props.focus ? sectorBounds(props.map).get(props.focus) : undefined;
+  return rect ? fitRect(rect, width, height) : fitViewport(props.map, width, height);
+}
 
 export async function createRenderer(
   host: HTMLElement,
@@ -56,7 +63,7 @@ export async function createRenderer(
     contextLost = false;
   const state: SceneState = {
     props: initial,
-    view: fitViewport(initial.map, host.clientWidth, host.clientHeight),
+    view: framing(initial, host.clientWidth, host.clientHeight),
   };
   const paint = createScene(app.stage);
   // Native host handlers own input; Pixi must not hit-test the same scene again.
@@ -84,7 +91,7 @@ export async function createRenderer(
     dispose();
   };
   const fit = () => {
-    state.view = fitViewport(state.props.map, host.clientWidth, host.clientHeight);
+    state.view = framing(state.props, host.clientWidth, host.clientHeight);
     draw();
   };
   try {
@@ -105,7 +112,10 @@ export async function createRenderer(
     return {
       update(props) {
         const resized =
-          props.map.width !== state.props.map.width || props.map.height !== state.props.map.height;
+          props.map.width !== state.props.map.width ||
+          props.map.height !== state.props.map.height ||
+          props.focus !== state.props.focus ||
+          props.overview !== state.props.overview;
         state.props = props;
         if (resized) fit();
         else draw();

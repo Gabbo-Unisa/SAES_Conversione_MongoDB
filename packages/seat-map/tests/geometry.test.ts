@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { venueMapSchema } from '@eventflow/event-contracts';
+import { sectorBounds, venueMapSchema } from '@eventflow/event-contracts';
 import {
+  addSector,
+  createSectorMap,
+  fitRect,
+  hitSector,
+  nextSectorId,
+  rebuildSector,
+  removeSector,
+  sectorSeatIds,
+  toSectorMap,
   createGridMap,
   fitViewport,
   hitSeat,
@@ -98,5 +107,61 @@ describe('venue map geometry', () => {
     expect(zoomViewport(small, 0.8, anchor).scale).toBeLessThan(small.scale);
     expect(zoomViewport(large, 1.25, anchor).scale).toBeGreaterThanOrEqual(large.scale);
     expect(worldToScreen({ x: 10000, y: 10000 }, small).x).toBeLessThanOrEqual(160);
+  });
+});
+
+describe('sectors', () => {
+  const sector = (id: string, rows = 3, columns = 4) => ({
+    id,
+    label: `Settore ${id}`,
+    rows,
+    columns,
+  });
+  it('creates a valid map with one block per sector and the stage above', () => {
+    const map = createSectorMap([sector('A'), sector('B', 2, 2)]);
+    expect(venueMapSchema.safeParse(map).success).toBe(true);
+    expect(sectorSeatIds(map, 'A')).toHaveLength(12);
+    expect(sectorSeatIds(map, 'B')).toEqual(['B-r1-s1', 'B-r1-s2', 'B-r2-s1', 'B-r2-s2']);
+    const stage = map.features[0]!;
+    for (const rect of sectorBounds(map).values())
+      expect(rect.y).toBeGreaterThanOrEqual(stage.y + stage.height);
+  });
+  it('reaches 20,000 seats by adding sectors in free space', () => {
+    let map = createSectorMap([sector('A', 50, 50)]);
+    while (map.seats.length < 20_000) map = addSector(map, sector(nextSectorId(map), 50, 50));
+    expect(map.sectors).toHaveLength(8);
+    expect(venueMapSchema.safeParse(map).success).toBe(true);
+    expect(() => addSector(map, sector('A'))).toThrow(RangeError);
+  });
+  it('widens the default stage with the map, but not a stage the organizer moved', () => {
+    const wide = addSector(createSectorMap([sector('A', 5, 10)]), sector('B', 50, 50));
+    expect(wide.features[0]).toMatchObject({ x: 30, width: wide.width - 60 });
+    const start = createSectorMap([sector('A', 5, 10)]);
+    const moved = { ...start, features: [{ ...start.features[0]!, x: 40, width: 100 }] };
+    expect(addSector(moved, sector('B', 50, 50)).features[0]).toMatchObject({ x: 40, width: 100 });
+  });
+  it('rebuilds, removes and converts sectors without touching the others', () => {
+    const map = createSectorMap([sector('A'), sector('B')]);
+    const rebuilt = rebuildSector(map, { ...sector('A'), rows: 5, label: 'Curva Nord' });
+    expect(sectorSeatIds(rebuilt, 'A')).toHaveLength(20);
+    expect(rebuilt.sectors?.[0]?.label).toBe('Curva Nord');
+    expect(sectorSeatIds(rebuilt, 'B')).toEqual(sectorSeatIds(map, 'B'));
+    expect(sectorBounds(rebuilt).get('A')?.x).toBe(sectorBounds(map).get('A')?.x);
+    const removed = removeSector(map, 'A');
+    expect(removed.sectors?.map((s) => s.id)).toEqual(['B']);
+    expect(() => removeSector(removed, 'B')).toThrow(RangeError);
+    const legacy = toSectorMap(createGridMap(2, 3), sector('A', 2, 3));
+    expect(legacy.seats[0]?.seatId).toBe('A-r1-s1');
+    expect(venueMapSchema.safeParse(legacy).success).toBe(true);
+  });
+  it('finds the clicked sector and frames it', () => {
+    const map = createSectorMap([sector('A'), sector('B')]);
+    const bounds = sectorBounds(map);
+    const b = bounds.get('B')!;
+    expect(hitSector(bounds, { x: b.x + 5, y: b.y + 5 })).toBe('B');
+    expect(hitSector(bounds, { x: 1, y: 1 })).toBeUndefined();
+    const view = fitRect(b, 800, 600);
+    expect(view.x + b.x * view.scale).toBeGreaterThanOrEqual(0);
+    expect(view.x + (b.x + b.width) * view.scale).toBeLessThanOrEqual(800 + 1e-9);
   });
 });

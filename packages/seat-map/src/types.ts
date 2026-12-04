@@ -5,6 +5,8 @@ export type Rect = Point & { width: number; height: number };
 export type Viewport = Point & { scale: number };
 export type MapSeat = {
   seatId: string;
+  /** Nome del settore, nelle piantine con i settori. */
+  sectorName?: string;
   row: number;
   number: number;
   categoryId: string;
@@ -24,4 +26,10 @@ export type VenueMapViewProps = {
   onBoxSelect?: (ids: string[], additive: boolean) => void;
   tool?: 'pan' | 'select';
   currency?: string;
+  /** Codice di un settore: mostra solo i suoi posti e inquadra il suo riquadro. */
+  focus?: string;
+  /** Mappa generale: disegna i settori al posto dei singoli posti. */
+  overview?: boolean;
+  /** Clic su un settore nella mappa generale. */
+  onSectorSelect?: (sectorId: string) => void;
 };

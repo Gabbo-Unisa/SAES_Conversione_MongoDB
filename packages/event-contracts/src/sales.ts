@@ -1,7 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { currentTraceparent } from '@eventflow/telemetry';
 import { z } from 'zod';
-import { MAX_SEATS_PER_ROW, MAX_VENUE_ROWS, MAX_VENUE_SEATS, venueMapSchema } from './seat-map.js';
+import {
+  MAX_SEATS_PER_ROW,
+  MAX_SECTOR_LABEL_LENGTH,
+  MAX_VENUE_ROWS,
+  MAX_VENUE_SEATS,
+  venueMapSchema,
+} from './seat-map.js';
 import { MAX_EVENT_TITLE_LENGTH } from './event-content.js';
 import { eventCurrencySchema, MAX_SEAT_PRICE_MINOR } from './purchase.js';
 import type { EventEnvelope } from './index.js';
@@ -21,9 +27,12 @@ export const provisionSchema = z
     seats: z
       .array(
         z.strictObject({
-          seatId: z.string().regex(/^r\d+-s\d+$/),
+          // Anche i vecchi codici senza piantina (per esempio "r050-s050") restano accettati.
+          seatId: z.string().regex(/^(?:[A-Z][A-Z0-9]{0,3}-)?r\d+-s\d+$/),
           row: z.number().int().min(1).max(MAX_VENUE_ROWS),
           number: z.number().int().min(1).max(MAX_SEATS_PER_ROW),
+          // Solo nelle piantine con i settori: fila e numero ricominciano in ogni settore.
+          sectorName: z.string().min(1).max(MAX_SECTOR_LABEL_LENGTH).optional(),
           categoryId: z.string().max(32),
           categoryName: z.string().min(1).max(60),
           priceMinor: z.number().int().positive().max(MAX_SEAT_PRICE_MINOR),

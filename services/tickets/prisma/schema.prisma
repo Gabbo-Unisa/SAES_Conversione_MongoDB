@@ -43,6 +43,8 @@ model Ticket {
   buyerSubject   String   @db.VarChar(255)
   row            Int
   number         Int
+  // Nome del settore; vuoto nelle sale senza settori.
+  sectorName     String   @default("") @db.VarChar(40)
   categoryName   String   @db.VarChar(60)
   qrHash         String   @unique @db.Char(64)
   qrKeyId        String   @db.VarChar(32)

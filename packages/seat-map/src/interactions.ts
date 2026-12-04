@@ -1,5 +1,13 @@
-import { hitSeat, normalizedRect, screenToWorld, seatsInRect, zoomViewport } from './geometry.js';
-import { canSelect, describeSeat } from './presentation.js';
+import { sectorBounds } from '@eventflow/event-contracts';
+import {
+  hitSeat,
+  hitSector,
+  normalizedRect,
+  screenToWorld,
+  seatsInRect,
+  zoomViewport,
+} from './geometry.js';
+import { canSelect, describeSeat, describeSector, sectorSummaries } from './presentation.js';
 import type { SceneState } from './draw.js';
 import type { Point } from './types.js';
 
@@ -7,7 +15,7 @@ type Gesture = {
   start: Point;
   last: Point;
   world: Point;
-  kind: 'pan' | 'box' | 'move' | 'click';
+  kind: 'pan' | 'box' | 'move' | 'click' | 'sector';
   id?: string;
   ids: string[];
   additive: boolean;
@@ -20,6 +28,19 @@ const midpoint = (a: Point, b: Point): Point => ({ x: (a.x + b.x) / 2, y: (a.y +
 export function bindInteractions(host: HTMLElement, control: Control): () => void {
   const pointers = new Map<number, Point>();
   let gesture: Gesture | undefined;
+  // Riquadri e riepiloghi dei settori cambiano solo con i dati: non ricalcolarli a ogni movimento.
+  let cached:
+    | {
+        props: SceneState['props'];
+        bounds: ReturnType<typeof sectorBounds>;
+        summaries: ReturnType<typeof sectorSummaries>;
+      }
+    | undefined;
+  const sectors = (props: SceneState['props']) => {
+    if (cached?.props !== props)
+      cached = { props, bounds: sectorBounds(props.map), summaries: sectorSummaries(props) };
+    return cached;
+  };
   let pinched = false;
   const position = (event: MouseEvent): Point => {
     const rect = host.getBoundingClientRect();
@@ -46,7 +67,22 @@ export function bindInteractions(host: HTMLElement, control: Control): () => voi
     }
     pinched = false;
     const world = screenToWorld(point, state.view);
-    const hit = hitSeat(props.map, world);
+    if (props.overview) {
+      // Mappa generale: un clic su un settore lo apre, altrove si trascina la mappa.
+      const sector = props.onSectorSelect ? hitSector(sectors(props).bounds, world) : undefined;
+      gesture = {
+        start: point,
+        last: point,
+        world,
+        kind: sector && props.tool !== 'pan' ? 'sector' : 'pan',
+        ids: [],
+        additive: false,
+        moved: false,
+        ...(sector ? { id: sector } : {}),
+      };
+      return;
+    }
+    const hit = hitSeat(props.map, world, props.focus);
     const seat = props.seats.find((s) => s.seatId === hit);
     const id = seat && canSelect(seat, props) ? hit : undefined;
     const additive = event.shiftKey || event.ctrlKey || event.metaKey;
@@ -95,7 +131,8 @@ export function bindInteractions(host: HTMLElement, control: Control): () => voi
     if (old) pointers.set(event.pointerId, point);
     if (gesture && old && !pinched) {
       gesture.moved ||= distance(point, gesture.start) > 4;
-      if (gesture.kind === 'click' && gesture.moved) gesture.kind = 'pan';
+      if ((gesture.kind === 'click' || gesture.kind === 'sector') && gesture.moved)
+        gesture.kind = 'pan';
       const world = screenToWorld(point, state.view);
       if (gesture.kind === 'pan') {
         state.view = {
@@ -114,7 +151,15 @@ export function bindInteractions(host: HTMLElement, control: Control): () => voi
       control.draw();
       return;
     }
-    const id = hitSeat(state.props.map, screenToWorld(point, state.view));
+    const world = screenToWorld(point, state.view);
+    if (state.props.overview) {
+      const { bounds, summaries } = sectors(state.props);
+      const id = hitSector(bounds, world);
+      const sector = id && summaries.find((s) => s.id === id);
+      control.hover(sector ? describeSector(sector, state.props.edit) : '');
+      return;
+    }
+    const id = hitSeat(state.props.map, world, state.props.focus);
     const seat = state.props.seats.find((s) => s.seatId === id);
     control.hover(seat ? describeSeat(seat, state.props.currency) : '');
   };
@@ -128,7 +173,9 @@ export function bindInteractions(host: HTMLElement, control: Control): () => voi
           props.onSelect(gesture.id, gesture.additive);
         props.onMove?.(gesture.ids, state.preview.delta.x, state.preview.delta.y);
       } else if (gesture.moved && gesture.kind === 'box' && state.box && !props.disabled) {
-        props.onBoxSelect?.(seatsInRect(props.map, state.box), gesture.additive);
+        props.onBoxSelect?.(seatsInRect(props.map, state.box, props.focus), gesture.additive);
+      } else if (!gesture.moved && gesture.kind === 'sector' && gesture.id) {
+        props.onSectorSelect?.(gesture.id);
       } else if (!gesture.moved && gesture.id && gesture.kind !== 'pan') {
         const seat = props.seats.find((s) => s.seatId === gesture!.id);
         if (seat && canSelect(seat, props)) props.onSelect(gesture.id, gesture.additive);

@@ -10,7 +10,10 @@ export class OrderReader {
     return this.db.$transaction(async (tx) => {
       const order = await tx.order.findFirst({
         where: { id, buyerSubject: buyer },
-        include: { items: { orderBy: [{ row: 'asc' }, { number: 'asc' }] }, refund: true },
+        include: {
+          items: { orderBy: [{ sectorName: 'asc' }, { row: 'asc' }, { number: 'asc' }] },
+          refund: true,
+        },
       });
       if (!order) throw new ApiError(404, 'NOT_FOUND', 'Ordine non trovato.');
       return orderView(order, await decisionTime(tx));
@@ -25,7 +28,10 @@ export class OrderReader {
           take: ORDER_PAGE_SIZE,
           skip: (page - 1) * ORDER_PAGE_SIZE,
           orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-          include: { items: { orderBy: [{ row: 'asc' }, { number: 'asc' }] }, refund: true },
+          include: {
+            items: { orderBy: [{ sectorName: 'asc' }, { row: 'asc' }, { number: 'asc' }] },
+            refund: true,
+          },
         });
         const now = await decisionTime(tx);
         return {

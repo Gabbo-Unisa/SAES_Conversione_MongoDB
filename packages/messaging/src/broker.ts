@@ -22,7 +22,8 @@ const brokerConnectTimeoutMs = 5_000;
 const publishConfirmTimeoutMs = 5_000;
 const queueMessageLimit = 10_000;
 const consumerPrefetch = 4;
-const maximumMessageBytes = 1024 * 1024;
+// La pubblicazione di una sala da 20.000 posti pesa circa 4 MB: con 1 MB finiva tra gli scarti.
+const maximumMessageBytes = 8 * 1024 * 1024;
 const retryJitterRatio = 0.2;
 export type BrokerConfig = {
   url: string;

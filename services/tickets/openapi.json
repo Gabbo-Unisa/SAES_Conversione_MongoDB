@@ -210,11 +210,14 @@
       "OrderTicket": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["id", "row", "number", "categoryName"],
+        "required": ["id", "sectorName", "row", "number", "categoryName"],
         "properties": {
           "id": {
             "type": "string",
             "format": "uuid"
+          },
+          "sectorName": {
+            "type": "string"
           },
           "row": {
             "type": "integer"

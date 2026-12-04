@@ -5,6 +5,7 @@ import { statisticsEventTypes } from './statistics.js';
 import { refundRoutes } from './refunds.js';
 import { realtimeEventTypes } from './realtime.js';
 import { MAX_EVENT_TITLE_LENGTH } from './event-content.js';
+import { MAX_SECTOR_LABEL_LENGTH } from './seat-map.js';
 import { eventCurrencySchema, MAX_ORDER_TOTAL_MINOR, MAX_SEATS_PER_ORDER } from './purchase.js';
 
 export const paymentOrderSchema = z.strictObject({
@@ -53,6 +54,7 @@ export const orderConfirmedSchema = z.strictObject({
         seatId: z.string().max(20),
         row: z.number().int().positive(),
         number: z.number().int().positive(),
+        sectorName: z.string().max(MAX_SECTOR_LABEL_LENGTH).optional(),
         categoryName: z.string().max(60),
         priceMinor: z.number().int().positive(),
       }),

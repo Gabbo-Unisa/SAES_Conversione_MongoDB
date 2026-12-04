@@ -94,10 +94,12 @@ async function confirmOrder(
     totalMinor: order.totalMinor,
     currency: order.currency,
     confirmedAt: now.toISOString(),
-    items: items.map(({ seatId, row, number, categoryName, priceMinor }) => ({
+    items: items.map(({ seatId, row, number, sectorName, categoryName, priceMinor }) => ({
       seatId,
       row,
       number,
+      // Solo se c'è: il messaggio delle sale senza settori resta identico a prima.
+      ...(sectorName ? { sectorName } : {}),
       categoryName,
       priceMinor,
     })),

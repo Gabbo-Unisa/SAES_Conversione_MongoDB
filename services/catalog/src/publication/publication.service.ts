@@ -1,10 +1,14 @@
 import { createHash } from 'node:crypto';
 import { ApiError, parseInput, type UserIdentity } from '@eventflow/service-runtime';
-import { message, provisionSchema } from '@eventflow/event-contracts';
+import { message, provisionSchema, type EventEnvelope } from '@eventflow/event-contracts';
 import { Database } from '../database';
 import { lockOrganization, requireMembership } from '../organizations/access';
 import { configurationSchema, materializeSeats } from '../events/configuration';
 import { publicationSelect } from './view';
+
+// Il messaggio viaggia come JSON: i campi facoltativi non valorizzati (per esempio il settore
+// nelle sale senza settori) spariscono, come farebbe comunque la serializzazione.
+const messageData = (value: object) => JSON.parse(JSON.stringify(value)) as EventEnvelope['data'];
 
 export class PublicationService {
   constructor(private readonly db: Database) {}
@@ -60,7 +64,7 @@ export class PublicationService {
         'SaleProvisionRequested.v1',
         eventId,
         1,
-        seatMap ? { ...fields, seatMap } : fields,
+        messageData(seatMap ? { ...fields, seatMap } : fields),
       );
       const publication = await tx.publication.create({
         data: { eventId, snapshot, snapshotHash, requestId: envelope.eventId },
@@ -119,7 +123,7 @@ export class PublicationService {
         'SaleProvisionRequested.v1',
         eventId,
         publication.version,
-        seatMap ? { ...fields, seatMap } : fields,
+        messageData(seatMap ? { ...fields, seatMap } : fields),
       );
       await tx.publicationRetry.create({
         data: { eventId, idempotencyKey, attempt: expectedAttempt + 1 },

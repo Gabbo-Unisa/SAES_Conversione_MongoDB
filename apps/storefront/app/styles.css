@@ -317,6 +317,32 @@ summary:focus-visible {
 .seat-selection {
   padding: 0;
 }
+/* Sala con i settori: titolo del settore aperto e posti scelti. */
+.sector-header {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+  min-height: 40px;
+  margin-bottom: 4px;
+}
+.sector-header p {
+  margin: 0;
+}
+.sector-header button {
+  font: inherit;
+  padding: 6px 12px;
+  border-radius: 6px;
+  border: 1px solid #638b72;
+  background: #edf4e7;
+  color: #214c38;
+  cursor: pointer;
+}
+.chosen-seats {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  font-size: 14px;
+}
 .stage {
   background: #edf1e8;
   text-align: center;

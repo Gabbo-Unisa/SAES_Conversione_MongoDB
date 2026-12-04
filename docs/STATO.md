@@ -1,7 +1,7 @@
 # Stato del sistema rispetto alla traccia
 
 Cosa fa oggi il sito avviato con `docs/DEPLOY.md`, come l'abbiamo verificato e cosa manca.
-Aggiornato al 03/12/2026 (fine della Fase 0, ramo `fase-0`).
+Aggiornato al 04/12/2026 (ramo `fase-0`).
 
 ## Cosa funziona
 
@@ -15,6 +15,7 @@ gestore dell'organizzazione, addetto). Tutti i testi sono in italiano.
 | Evento: luogo, date, categorie di biglietto, mappa dei posti, locandina | UC-EVT-01, UC-EVT-03 | Bozza salvata e configurata |
 | Pubblicazione | UC-EVT-04 | Catalog avvisa booking con RabbitMQ; l'evento compare nel catalogo |
 | Prenotazione dei posti sulla mappa | UC-ACQ-01, UC-ACQ-02 | Posti riservati per 10 minuti, con il conto alla rovescia; al massimo 4 posti |
+| Mappa a settori: prima la mappa generale, poi quella del settore, poi il posto | UC-EVT-05, UC-ACQ-02 | Fino a 40 settori e 20.000 posti per sala; il settore compare nell'ordine e sul biglietto |
 | Pagamento simulato | UC-ACQ-03 | Ordine confermato |
 | Biglietti con QR e codice | UC-ACQ-05 | Visibili nell'account del cliente e arrivati per email (`/mail/`) |
 | Addetto invitato e assegnato all'evento | UC-STF-02, UC-ACS-01 | L'addetto vede solo l'evento assegnato |

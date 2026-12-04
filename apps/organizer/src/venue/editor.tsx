@@ -1,6 +1,12 @@
-import { useState, type KeyboardEvent } from 'react';
+import { useMemo, useState, type KeyboardEvent } from 'react';
 import { Alert, Button, Field, Select } from '@eventflow/ui';
-import { createGridMap, moveSeats, rotateSeats, VenueMapView } from '@eventflow/seat-map';
+import {
+  createGridMap,
+  moveSeats,
+  rotateSeats,
+  sectorSeatIds,
+  VenueMapView,
+} from '@eventflow/seat-map';
 import { venueMapSchema, type VenueMap } from '@eventflow/event-contracts';
 import {
   changeSeats,
@@ -18,13 +24,18 @@ export function VenueEditor({
   categories,
   onChange,
   disabled = false,
+  focus,
 }: {
   layout: Layout;
   categories: Category[];
   onChange: (layout: Layout) => void;
   disabled?: boolean;
+  /** Settore aperto: si vedono e si modificano solo i suoi posti. */
+  focus?: string;
 }) {
   const map = layout.map!;
+  const sector = focus ? map.sectors?.find((item) => item.id === focus) : undefined;
+  const seats = useMemo(() => editorSeats(layout, categories), [layout, categories]);
   const [selected, setSelected] = useState<string[]>([]),
     [history, setHistory] = useState(emptyHistory);
   const [error, setError] = useState(''),
@@ -103,8 +114,13 @@ export function VenueEditor({
           <option value="select">Seleziona e sposta i posti</option>
           <option value="pan">Sposta la piantina</option>
         </Select>
-        <Button type="button" onClick={() => setSelected(map.seats.map((s) => s.seatId))}>
-          Seleziona tutto
+        <Button
+          type="button"
+          onClick={() =>
+            setSelected(focus ? sectorSeatIds(map, focus) : map.seats.map((s) => s.seatId))
+          }
+        >
+          {focus ? 'Seleziona tutto il settore' : 'Seleziona tutto'}
         </Button>
         <Button type="button" onClick={() => setSelected([])}>
           Deseleziona
@@ -115,7 +131,7 @@ export function VenueEditor({
           label="Fila da selezionare"
           type="number"
           min={1}
-          max={layout.rows}
+          max={sector?.rows ?? layout.rows}
           value={row}
           onChange={(e) => setRow(Number(e.target.value))}
         />
@@ -123,7 +139,9 @@ export function VenueEditor({
           type="button"
           onClick={() =>
             setSelected(
-              map.seats.filter((s) => s.seatId.startsWith(`r${row}-`)).map((s) => s.seatId),
+              map.seats
+                .filter((s) => s.seatId.startsWith(`${focus ? `${focus}-` : ''}r${row}-`))
+                .map((s) => s.seatId),
             )
           }
         >
@@ -134,10 +152,11 @@ export function VenueEditor({
       {error && <Alert>{error}</Alert>}
       <VenueMapView
         map={map}
-        seats={editorSeats(layout, categories)}
+        seats={seats}
         selectedIds={selected}
         onSelect={select}
         edit
+        {...(focus ? { focus } : {})}
         disabled={disabled}
         tool={tool}
         onMove={(ids, dx, dy) => changeMap(moveSeats(map, ids, dx, dy))}
@@ -203,52 +222,57 @@ export function VenueEditor({
           </Button>
         </div>
       </fieldset>
-      <MapDimensions key={`${map.width}:${map.height}`} map={map} onChange={changeMap} />
-      <VenueFeatures map={map} onChange={changeMap} />
-      <fieldset className="configuration-section">
-        <legend>Ricostruisci le file</legend>
-        <p className="muted">
-          Sostituisce la disposizione e gli oggetti della piantina. Le categorie dei posti salvati
-          restano. L’azione si può annullare.
-        </p>
-        <div className="grid-tools">
-          <Field
-            label="File nella nuova piantina"
-            type="number"
-            min={1}
-            max={50}
-            value={rows}
-            onChange={(e) => setRows(Number(e.target.value))}
-          />
-          <Field
-            label="Posti per fila nella nuova piantina"
-            type="number"
-            min={1}
-            max={50}
-            value={columns}
-            onChange={(e) => setColumns(Number(e.target.value))}
-          />
-          <Button
-            type="button"
-            disabled={!validGrid}
-            onClick={() => {
-              commit({
-                ...layout,
-                rows,
-                columns,
-                map: createGridMap(rows, columns),
-                overrides: layout.overrides.filter((s) => s.row <= rows && s.number <= columns),
-              });
-              setSelected([]);
-            }}
-          >
-            Crea le file
-          </Button>
-        </div>
-        {!validGrid && (
-          <p role="alert">Da 1 a 50 file e posti, per un totale di al massimo 1.000.</p>
-        )}
-      </fieldset>
+      {/* Con i settori, dimensioni, oggetti e griglie si cambiano dalla mappa generale. */}
+      {!focus && (
+        <MapDimensions key={`${map.width}:${map.height}`} map={map} onChange={changeMap} />
+      )}
+      {!focus && <VenueFeatures map={map} onChange={changeMap} />}
+      {!focus && (
+        <fieldset className="configuration-section">
+          <legend>Ricostruisci le file</legend>
+          <p className="muted">
+            Sostituisce la disposizione e gli oggetti della piantina. Le categorie dei posti salvati
+            restano. L’azione si può annullare.
+          </p>
+          <div className="grid-tools">
+            <Field
+              label="File nella nuova piantina"
+              type="number"
+              min={1}
+              max={50}
+              value={rows}
+              onChange={(e) => setRows(Number(e.target.value))}
+            />
+            <Field
+              label="Posti per fila nella nuova piantina"
+              type="number"
+              min={1}
+              max={50}
+              value={columns}
+              onChange={(e) => setColumns(Number(e.target.value))}
+            />
+            <Button
+              type="button"
+              disabled={!validGrid}
+              onClick={() => {
+                commit({
+                  ...layout,
+                  rows,
+                  columns,
+                  map: createGridMap(rows, columns),
+                  overrides: layout.overrides.filter((s) => s.row <= rows && s.number <= columns),
+                });
+                setSelected([]);
+              }}
+            >
+              Crea le file
+            </Button>
+          </div>
+          {!validGrid && (
+            <p role="alert">Da 1 a 50 file e posti, per un totale di al massimo 1.000.</p>
+          )}
+        </fieldset>
+      )}
     </section>
   );
 }

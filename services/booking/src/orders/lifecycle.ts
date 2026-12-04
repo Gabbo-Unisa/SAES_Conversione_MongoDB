@@ -30,7 +30,7 @@ export class OrderLifecycle {
       const order = await lockOrder(tx, id);
       const items = await tx.orderItem.findMany({
         where: { orderId: id },
-        orderBy: [{ row: 'asc' }, { number: 'asc' }],
+        orderBy: [{ sectorName: 'asc' }, { row: 'asc' }, { number: 'asc' }],
       });
       await lockSeats(
         tx,

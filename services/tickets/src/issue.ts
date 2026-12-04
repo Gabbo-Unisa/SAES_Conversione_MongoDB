@@ -44,7 +44,7 @@ export class IssueTickets {
       // The order is issued atomically. A replay with a new event ID keeps the original tickets.
       if (await tx.ticket.findFirst({ where: { orderId }, select: { id: true } })) return;
       await tx.ticket.createMany({
-        data: items.map(({ seatId, row, number, categoryName }) => {
+        data: items.map(({ seatId, row, number, sectorName, categoryName }) => {
           const id = randomUUID();
           return {
             id,
@@ -55,6 +55,7 @@ export class IssueTickets {
             seatId,
             row,
             number,
+            sectorName: sectorName ?? '',
             categoryName,
             ...this.credentials.issue(id),
           };

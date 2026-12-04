@@ -44,7 +44,10 @@ export class OrganizerRefunds {
           take: ORDER_PAGE_SIZE,
           skip: (page - 1) * ORDER_PAGE_SIZE,
           orderBy: [{ confirmedAt: 'desc' }, { id: 'desc' }],
-          include: { items: { orderBy: [{ row: 'asc' }, { number: 'asc' }] }, refund: true },
+          include: {
+            items: { orderBy: [{ sectorName: 'asc' }, { row: 'asc' }, { number: 'asc' }] },
+            refund: true,
+          },
         });
         const now = await decisionTime(tx);
         const total = await tx.order.count({ where });

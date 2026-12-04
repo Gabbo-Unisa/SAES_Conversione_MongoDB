@@ -1,5 +1,6 @@
 import type { Schemas } from '../api';
 import type { MapSeat } from '@eventflow/seat-map';
+import { parseVenueSeatId, venueSeatId } from '@eventflow/event-contracts';
 
 export type Layout = Schemas['EventConfiguration']['layout'];
 export type Category = { id: string; name: string; price: string };
@@ -20,21 +21,29 @@ export function travel(history: History, current: Layout, direction: 'undo' | 'r
         : { past: [...history.past, current], future: source.slice(0, -1) },
   };
 }
+/** Limiti di file e posti per fila del settore del posto (o della sala senza settori). */
+function gridOf(layout: Layout, sectorId: string | undefined) {
+  const sectors = layout.map?.sectors ?? [];
+  if (!sectors.length) return sectorId ? undefined : { rows: layout.rows, columns: layout.columns };
+  return sectorId ? sectors.find((sector) => sector.id === sectorId) : undefined;
+}
 export function changeSeats(
   layout: Layout,
   ids: string[],
   patch: { categoryId?: string; disabled?: boolean },
 ): Layout {
-  const changes = new Map(layout.overrides.map((seat) => [`r${seat.row}-s${seat.number}`, seat]));
+  const changes = new Map(
+    layout.overrides.map((seat) => [venueSeatId(seat.sectorId, seat.row, seat.number), seat]),
+  );
   for (const id of ids) {
-    const match = /^r(\d+)-s(\d+)$/.exec(id);
-    if (!match) continue;
-    const row = Number(match[1]),
-      number = Number(match[2]);
-    if (row < 1 || row > layout.rows || number < 1 || number > layout.columns) continue;
+    const position = parseVenueSeatId(id);
+    if (!position) continue;
+    const grid = gridOf(layout, position.sectorId);
+    if (!grid || position.row > grid.rows || position.number > grid.columns) continue;
     changes.set(id, {
-      row,
-      number,
+      ...(position.sectorId ? { sectorId: position.sectorId } : {}),
+      row: position.row,
+      number: position.number,
       categoryId: layout.defaultCategoryId,
       disabled: false,
       ...changes.get(id),
@@ -44,20 +53,33 @@ export function changeSeats(
   return { ...layout, overrides: [...changes.values()] };
 }
 export function editorSeats(layout: Layout, categories: Category[]): MapSeat[] {
-  const changes = new Map(layout.overrides.map((seat) => [`r${seat.row}-s${seat.number}`, seat]));
+  const changes = new Map(
+    layout.overrides.map((seat) => [venueSeatId(seat.sectorId, seat.row, seat.number), seat]),
+  );
+  const prices = new Map(
+    categories.map((category) => {
+      const price = Number(category.price.replace(',', '.'));
+      return [
+        category.id,
+        { name: category.name, priceMinor: Number.isFinite(price) ? Math.round(price * 100) : 0 },
+      ];
+    }),
+  );
+  const sectorNames = new Map(layout.map?.sectors?.map((sector) => [sector.id, sector.label]));
   return (layout.map?.seats ?? []).map((position) => {
     const change = changes.get(position.seatId);
-    const [row, number] = position.seatId.slice(1).split('-s').map(Number);
+    const place = parseVenueSeatId(position.seatId);
     const categoryId = change?.categoryId ?? layout.defaultCategoryId;
-    const category = categories.find((c) => c.id === categoryId);
-    const price = Number(category?.price.replace(',', '.'));
+    const category = prices.get(categoryId);
+    const sectorName = place?.sectorId ? sectorNames.get(place.sectorId) : undefined;
     return {
       seatId: position.seatId,
-      row: row!,
-      number: number!,
+      ...(sectorName ? { sectorName } : {}),
+      row: place?.row ?? 0,
+      number: place?.number ?? 0,
       categoryId,
       categoryName: category?.name ?? 'Senza categoria',
-      priceMinor: Number.isFinite(price) ? Math.round(price * 100) : 0,
+      priceMinor: category?.priceMinor ?? 0,
       state: change?.disabled ? 'DISABLED' : 'AVAILABLE',
     };
   });

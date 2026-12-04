@@ -1,12 +1,15 @@
 import { z } from 'zod';
 import {
   eventCurrencySchema,
+  MAX_LEGACY_VENUE_SEATS,
   MAX_SEAT_PRICE_MINOR,
   MAX_SEATS_PER_ROW,
   MAX_VENUE_ROWS,
   MAX_VENUE_SEATS,
   parseVenueSeatId,
+  sectorIdPattern,
   venueMapSchema,
+  venueSeatId,
 } from '@eventflow/event-contracts';
 
 const instant = z.iso.datetime();
@@ -45,6 +48,8 @@ export const configurationSchema = z
       .min(1)
       .max(20),
     layout: z.strictObject({
+      // Con i settori, file e posti per fila stanno in ogni settore della mappa;
+      // rows e columns servono solo alle sale senza settori.
       map: venueMapSchema.optional(),
       rows: z.number().int().min(1).max(MAX_VENUE_ROWS),
       columns: z.number().int().min(1).max(MAX_SEATS_PER_ROW),
@@ -52,6 +57,7 @@ export const configurationSchema = z
       overrides: z
         .array(
           z.strictObject({
+            sectorId: z.string().regex(sectorIdPattern).optional(),
             row: z.number().int().min(1),
             number: z.number().int().min(1),
             categoryId,
@@ -94,34 +100,47 @@ export const configurationSchema = z
     if (categories.size !== value.categories.length)
       issue(['categories'], 'Gli identificativi delle categorie devono essere unici.');
     const { rows, columns, defaultCategoryId, overrides } = value.layout;
-    const gridSeatCount = rows * columns;
+    if (!categories.has(defaultCategoryId))
+      issue(['layout', 'defaultCategoryId'], 'Categoria non trovata.');
+    const sectors = new Map((value.layout.map?.sectors ?? []).map((sector) => [sector.id, sector]));
+    // Posti della sala: con i settori, la somma delle griglie di ogni settore.
+    const gridSeatCount = sectors.size
+      ? [...sectors.values()].reduce((sum, sector) => sum + sector.rows * sector.columns, 0)
+      : rows * columns;
+    const limit = sectors.size ? MAX_VENUE_SEATS : MAX_LEGACY_VENUE_SEATS;
+    if (gridSeatCount > limit)
+      issue(
+        ['layout', sectors.size ? 'map' : 'rows'],
+        `Al massimo ${limit.toLocaleString('it-IT')} posti nella mappa.`,
+      );
+    const inGrid = (sectorId: string | undefined, row: number, number: number) => {
+      if (!sectors.size) return !sectorId && row <= rows && number <= columns;
+      const sector = sectorId ? sectors.get(sectorId) : undefined;
+      return !!sector && row <= sector.rows && number <= sector.columns;
+    };
     if (value.layout.map) {
+      // Il contratto della mappa esclude i doppioni: contare e controllare basta.
       const positions = value.layout.map.seats;
       if (
         positions.length !== gridSeatCount ||
         positions.some((seat) => {
           const position = parseVenueSeatId(seat.seatId);
-          return !position || position.row > rows || position.number > columns;
+          return !position || !inGrid(position.sectorId, position.row, position.number);
         })
       )
         issue(
           ['layout', 'map', 'seats'],
-          'La mappa deve contenere tutti i posti della griglia con gli identificativi originali.',
+          sectors.size
+            ? 'La mappa deve contenere tutti i posti di ogni settore.'
+            : 'La mappa deve contenere tutti i posti della griglia con gli identificativi originali.',
         );
     }
-    if (gridSeatCount > MAX_VENUE_SEATS)
-      issue(
-        ['layout', 'rows'],
-        `Al massimo ${MAX_VENUE_SEATS.toLocaleString('it-IT')} posti nella mappa.`,
-      );
-    if (!categories.has(defaultCategoryId))
-      issue(['layout', 'defaultCategoryId'], 'Categoria non trovata.');
     const seats = new Set<string>();
     overrides.forEach((seat, index) => {
-      const key = `${seat.row}:${seat.number}`;
+      const key = venueSeatId(seat.sectorId, seat.row, seat.number);
       if (seats.has(key)) issue(['layout', 'overrides', index], 'Posto indicato due volte.');
       seats.add(key);
-      if (seat.row > rows || seat.number > columns)
+      if (!inGrid(seat.sectorId, seat.row, seat.number))
         issue(['layout', 'overrides', index], 'Il posto è fuori dalla mappa.');
       if (!categories.has(seat.categoryId))
         issue(['layout', 'overrides', index, 'categoryId'], 'Categoria non trovata.');
@@ -133,23 +152,31 @@ export type EventConfiguration = z.infer<typeof configurationSchema>;
 
 export function materializeSeats(configuration: EventConfiguration) {
   const { rows, columns, defaultCategoryId, overrides } = configuration.layout;
-  const changes = new Map(overrides.map((seat) => [`${seat.row}:${seat.number}`, seat]));
+  const changes = new Map(
+    overrides.map((seat) => [venueSeatId(seat.sectorId, seat.row, seat.number), seat]),
+  );
   const categories = new Map(configuration.categories.map((category) => [category.id, category]));
+  const sectors = configuration.layout.map?.sectors?.length
+    ? configuration.layout.map.sectors
+    : [{ id: undefined, label: undefined, rows, columns }];
   const seats = [];
-  for (let row = 1; row <= rows; row++)
-    for (let number = 1; number <= columns; number++) {
-      const override = changes.get(`${row}:${number}`);
-      if (override?.disabled) continue;
-      const category = categories.get(override?.categoryId ?? defaultCategoryId);
-      if (!category) throw new Error('Validated seat category is missing');
-      seats.push({
-        seatId: `r${row}-s${number}`,
-        row,
-        number,
-        categoryId: category.id,
-        categoryName: category.name,
-        priceMinor: category.priceMinor,
-      });
-    }
+  for (const sector of sectors)
+    for (let row = 1; row <= sector.rows; row++)
+      for (let number = 1; number <= sector.columns; number++) {
+        const seatId = venueSeatId(sector.id, row, number);
+        const override = changes.get(seatId);
+        if (override?.disabled) continue;
+        const category = categories.get(override?.categoryId ?? defaultCategoryId);
+        if (!category) throw new Error('Validated seat category is missing');
+        seats.push({
+          seatId,
+          row,
+          number,
+          ...(sector.label ? { sectorName: sector.label } : {}),
+          categoryId: category.id,
+          categoryName: category.name,
+          priceMinor: category.priceMinor,
+        });
+      }
   return seats;
 }

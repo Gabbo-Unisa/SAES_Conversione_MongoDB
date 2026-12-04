@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { venueMapSchema, venueSeatIdSchema, type VenueMap } from '../src/seat-map';
+import { sectorBounds, venueMapSchema, venueSeatIdSchema, type VenueMap } from '../src/seat-map';
 
 const map = (): VenueMap => ({
   version: 1,
@@ -38,20 +38,33 @@ describe('venue map transport validation', () => {
     if (kind === 'version') Object.assign(value, { version: 2 });
     expect(venueMapSchema.safeParse(value).success).toBe(false);
   });
-  it('accepts all 1,000 distinct grid positions and rejects one additional valid position', () => {
+  it('accepts 20,000 seats split into sectors and rejects one more, quickly', () => {
+    const sectors = 'ABCDEFGH'
+      .split('')
+      .map((id) => ({ id, label: `Settore ${id}`, rows: 50, columns: 50 }));
     const value: VenueMap = {
       version: 1,
-      width: 1_500,
-      height: 630,
-      seats: Array.from({ length: 1_000 }, (_, index) => {
-        const row = Math.floor(index / 50) + 1;
-        const number = (index % 50) + 1;
-        return { seatId: `r${row}-s${number}`, x: number * 30 - 15, y: row * 30 - 15, rotation: 0 };
-      }),
+      width: 6_900,
+      height: 3_500,
+      sectors,
+      seats: sectors.flatMap(({ id }, index) =>
+        Array.from({ length: 2_500 }, (_, seat) => {
+          const row = Math.floor(seat / 50) + 1;
+          const number = (seat % 50) + 1;
+          return {
+            seatId: `${id}-r${row}-s${number}`,
+            x: (index % 4) * 1_700 + 60 + number * 30,
+            y: Math.floor(index / 4) * 1_700 + 80 + row * 30,
+            rotation: 0,
+          };
+        }),
+      ),
       features: [],
     };
-    expect(venueMapSchema.parse(value).seats).toHaveLength(1_000);
-    value.seats.push({ seatId: 'r21-s1', x: 15, y: 615, rotation: 0 });
+    const started = performance.now();
+    expect(venueMapSchema.parse(value).seats).toHaveLength(20_000);
+    expect(performance.now() - started).toBeLessThan(2_000);
+    value.seats.push({ seatId: 'A-r1-s1', x: 15, y: 15, rotation: 0 });
     const result = venueMapSchema.safeParse(value);
     expect(result.error?.issues).toMatchObject([{ code: 'too_big', path: ['seats'] }]);
   });
@@ -73,5 +86,47 @@ describe('venue map transport validation', () => {
       height: 100,
     });
     expect(venueMapSchema.safeParse(value).success).toBe(true);
+  });
+  describe('sectors', () => {
+    const sectorMap = (): VenueMap => ({
+      version: 1,
+      width: 600,
+      height: 300,
+      sectors: [
+        { id: 'A', label: 'Tribuna Est', rows: 1, columns: 2 },
+        { id: 'B', label: 'Tribuna Ovest', rows: 1, columns: 2 },
+      ],
+      seats: [
+        { seatId: 'A-r1-s1', x: 80, y: 160, rotation: 0 },
+        { seatId: 'A-r1-s2', x: 120, y: 160, rotation: 0 },
+        { seatId: 'B-r1-s1', x: 400, y: 160, rotation: 0 },
+        { seatId: 'B-r1-s2', x: 440, y: 160, rotation: 0 },
+      ],
+      features: [],
+    });
+    it('accepts seats that belong to their sector and derives each sector box', () => {
+      const value = sectorMap();
+      expect(venueMapSchema.parse(value)).toEqual(value);
+      const bounds = sectorBounds(value);
+      expect([...bounds.keys()]).toEqual(['A', 'B']);
+      expect(bounds.get('A')).toMatchObject({ x: 42, width: 116 });
+    });
+    it.each([
+      'no-sector',
+      'unknown',
+      'outside-grid',
+      'overlap',
+      'duplicate-sector',
+      'legacy-with-sector',
+    ])('rejects %s', (kind) => {
+      const value = sectorMap();
+      if (kind === 'no-sector') value.seats[0]!.seatId = 'r1-s1';
+      if (kind === 'unknown') value.seats[0]!.seatId = 'C-r1-s1';
+      if (kind === 'outside-grid') value.seats[0]!.seatId = 'A-r2-s1';
+      if (kind === 'overlap') value.seats[2]!.x = 160;
+      if (kind === 'duplicate-sector') value.sectors!.push({ ...value.sectors![0]! });
+      if (kind === 'legacy-with-sector') delete value.sectors;
+      expect(venueMapSchema.safeParse(value).success).toBe(false);
+    });
   });
 });

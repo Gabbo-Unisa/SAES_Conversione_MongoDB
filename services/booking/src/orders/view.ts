@@ -17,10 +17,11 @@ export function orderView(
     createdAt: order.createdAt.toISOString(),
     expiresAt: order.expiresAt.toISOString(),
     serverNow: now.toISOString(),
-    items: order.items.map(({ seatId, row, number, categoryName, priceMinor }) => ({
+    items: order.items.map(({ seatId, row, number, sectorName, categoryName, priceMinor }) => ({
       seatId,
       row,
       number,
+      sectorName,
       categoryName,
       priceMinor,
     })),

@@ -2,6 +2,7 @@ import 'reflect-metadata';
 import { Module, type Type, type DynamicModule } from '@nestjs/common';
 import { initializeTelemetry, instrumentFetch } from '@eventflow/telemetry';
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Request, Response, NextFunction } from 'express';
 import type { ServiceConfig } from './config';
 import { ApiExceptionFilter, requestContext } from './http';
@@ -25,7 +26,7 @@ export async function createApplication(
   const telemetry = initializeTelemetry(name);
   if (telemetry.config.enabled) instrumentFetch();
   const admission = new HttpAdmission(httpConcurrency);
-  const app = await NestFactory.create(
+  const app = await NestFactory.create<NestExpressApplication>(
     {
       module: RuntimeModule,
       imports: [
@@ -46,6 +47,8 @@ export async function createApplication(
       ...nestOptions,
     },
   );
+  // Il limite predefinito di Express (100 KB) non basta a una piantina con 20.000 posti.
+  app.useBodyParser('json', { limit: process.env.EVENTFLOW_JSON_BODY_LIMIT ?? '8mb' });
   app.enableShutdownHooks();
   app.use((request: Request, response: Response, next: NextFunction) =>
     requestContext(request, response, next, telemetry),

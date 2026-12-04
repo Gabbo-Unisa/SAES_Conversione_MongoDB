@@ -2339,6 +2339,7 @@
                 "items": {
                   "type": "object",
                   "properties": {
+                    "sectorId": { "type": "string", "pattern": "^[A-Z][A-Z0-9]{0,3}$" },
                     "row": { "type": "integer", "minimum": 1, "maximum": 50 },
                     "number": { "type": "integer", "minimum": 1, "maximum": 50 },
                     "categoryId": { "type": "string", "maxLength": 32 },
@@ -2347,7 +2348,7 @@
                   "required": ["row", "number", "categoryId", "disabled"],
                   "additionalProperties": false
                 },
-                "maxItems": 1000
+                "maxItems": 20000
               },
               "map": { "$ref": "#/components/schemas/VenueMap" }
             },
@@ -2560,21 +2561,37 @@
         "type": "object",
         "properties": {
           "version": { "type": "number", "const": 1 },
-          "width": { "type": "number", "minimum": 200, "maximum": 10000 },
-          "height": { "type": "number", "minimum": 200, "maximum": 10000 },
+          "width": { "type": "number", "minimum": 200, "maximum": 20000 },
+          "height": { "type": "number", "minimum": 200, "maximum": 20000 },
+          "sectors": {
+            "maxItems": 40,
+            "type": "array",
+            "description": "Settori della sala: un riquadro nella mappa generale, con file e posti per fila. Assente nelle piantine create prima dei settori.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": { "type": "string", "pattern": "^[A-Z][A-Z0-9]{0,3}$" },
+                "label": { "type": "string", "minLength": 1, "maxLength": 40 },
+                "rows": { "type": "integer", "minimum": 1, "maximum": 50 },
+                "columns": { "type": "integer", "minimum": 1, "maximum": 50 }
+              },
+              "required": ["id", "label", "rows", "columns"],
+              "additionalProperties": false
+            }
+          },
           "seats": {
             "minItems": 1,
-            "maxItems": 1000,
+            "maxItems": 20000,
             "type": "array",
             "items": {
               "type": "object",
               "properties": {
                 "seatId": {
                   "type": "string",
-                  "pattern": "^r([1-9]|[1-4]\\d|50)-s([1-9]|[1-4]\\d|50)$"
+                  "pattern": "^(?:[A-Z][A-Z0-9]{0,3}-)?r([1-9]|[1-4]\\d|50)-s([1-9]|[1-4]\\d|50)$"
                 },
-                "x": { "type": "number", "minimum": 0, "maximum": 10000 },
-                "y": { "type": "number", "minimum": 0, "maximum": 10000 },
+                "x": { "type": "number", "minimum": 0, "maximum": 20000 },
+                "y": { "type": "number", "minimum": 0, "maximum": 20000 },
                 "rotation": { "type": "number", "minimum": -180, "maximum": 180 }
               },
               "required": ["seatId", "x", "y", "rotation"],
@@ -2590,10 +2607,10 @@
                 "id": { "type": "string", "pattern": "^[a-zA-Z0-9_-]{1,40}$" },
                 "kind": { "type": "string", "enum": ["stage", "sector", "aisle"] },
                 "label": { "type": "string", "minLength": 1, "maxLength": 60 },
-                "x": { "type": "number", "minimum": 0, "maximum": 10000 },
-                "y": { "type": "number", "minimum": 0, "maximum": 10000 },
-                "width": { "type": "number", "minimum": 20, "maximum": 10000 },
-                "height": { "type": "number", "minimum": 20, "maximum": 10000 }
+                "x": { "type": "number", "minimum": 0, "maximum": 20000 },
+                "y": { "type": "number", "minimum": 0, "maximum": 20000 },
+                "width": { "type": "number", "minimum": 20, "maximum": 20000 },
+                "height": { "type": "number", "minimum": 20, "maximum": 20000 }
               },
               "required": ["id", "kind", "label", "x", "y", "width", "height"],
               "additionalProperties": false
@@ -2628,6 +2645,7 @@
               "type": "object",
               "required": [
                 "seatId",
+                "sectorName",
                 "row",
                 "number",
                 "categoryId",
@@ -2637,6 +2655,11 @@
               ],
               "properties": {
                 "seatId": { "type": "string" },
+                "sectorName": {
+                  "type": "string",
+                  "maxLength": 40,
+                  "description": "Nome del settore; vuoto nelle sale senza settori."
+                },
                 "categoryId": { "type": "string" },
                 "categoryName": { "type": "string" },
                 "row": { "type": "integer", "minimum": 1 },
@@ -2673,12 +2696,13 @@
               "type": "object",
               "properties": {
                 "seatId": { "type": "string" },
+                "sectorName": { "type": "string", "maxLength": 40 },
                 "categoryName": { "type": "string" },
                 "row": { "type": "integer", "minimum": 1 },
                 "number": { "type": "integer", "minimum": 1 },
                 "priceMinor": { "type": "integer", "minimum": 1 }
               },
-              "required": ["seatId", "categoryName", "row", "number", "priceMinor"]
+              "required": ["seatId", "sectorName", "categoryName", "row", "number", "priceMinor"]
             }
           },
           "refund": {
@@ -2720,7 +2744,10 @@
             "minItems": 1,
             "maxItems": 4,
             "uniqueItems": true,
-            "items": { "type": "string", "pattern": "^r\\d{1,2}-s\\d{1,2}$" }
+            "items": {
+              "type": "string",
+              "pattern": "^(?:[A-Z][A-Z0-9]{0,3}-)?r\\d{1,2}-s\\d{1,2}$"
+            }
           }
         }
       },
@@ -3194,9 +3221,10 @@
       "OrderTicket": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["id", "row", "number", "categoryName"],
+        "required": ["id", "sectorName", "row", "number", "categoryName"],
         "properties": {
           "id": { "type": "string", "format": "uuid" },
+          "sectorName": { "type": "string" },
           "row": { "type": "integer" },
           "number": { "type": "integer" },
           "categoryName": { "type": "string" }

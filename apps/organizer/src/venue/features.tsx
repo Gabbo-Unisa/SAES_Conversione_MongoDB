@@ -1,6 +1,10 @@
 import { useState } from 'react';
 import { Button, Field, Select } from '@eventflow/ui';
-import type { VenueMap } from '@eventflow/event-contracts';
+import {
+  MAX_VENUE_MAP_COORDINATE,
+  MAX_VENUE_MAP_DIMENSION,
+  type VenueMap,
+} from '@eventflow/event-contracts';
 type Feature = VenueMap['features'][number];
 
 export function MapDimensions({
@@ -20,7 +24,7 @@ export function MapDimensions({
           label="Larghezza della piantina"
           type="number"
           min={200}
-          max={10000}
+          max={MAX_VENUE_MAP_DIMENSION}
           value={width}
           onChange={(e) => setWidth(Number(e.target.value))}
         />
@@ -28,7 +32,7 @@ export function MapDimensions({
           label="Altezza della piantina"
           type="number"
           min={200}
-          max={10000}
+          max={MAX_VENUE_MAP_DIMENSION}
           value={height}
           onChange={(e) => setHeight(Number(e.target.value))}
         />
@@ -42,15 +46,20 @@ export function MapDimensions({
 export function VenueFeatures({
   map,
   onChange,
+  sectorMode = false,
 }: {
   map: VenueMap;
   onChange: (map: VenueMap) => void;
+  /** Con i settori veri, il tipo "settore" degli oggetti è solo un disegno: lo chiamo "zona". */
+  sectorMode?: boolean;
 }) {
   const [editing, setEditing] = useState('new');
   const current = map.features.find((f) => f.id === editing);
   return (
     <fieldset className="configuration-section">
-      <legend>Palco, settori e corridoi</legend>
+      <legend>
+        {sectorMode ? 'Palco, corridoi e zone disegnate' : 'Palco, settori e corridoi'}
+      </legend>
       <div className="grid-tools">
         <Select
           label="Oggetto della piantina"
@@ -79,6 +88,7 @@ export function VenueFeatures({
       <FeatureFields
         key={JSON.stringify(current) ?? 'new'}
         initial={current}
+        sectorMode={sectorMode}
         onApply={(feature) => {
           onChange({
             ...map,
@@ -93,9 +103,11 @@ export function VenueFeatures({
 function FeatureFields({
   initial,
   onApply,
+  sectorMode,
 }: {
   initial: Feature | undefined;
   onApply: (feature: Feature) => void;
+  sectorMode: boolean;
 }) {
   const [feature, setFeature] = useState<Feature>(
     () =>
@@ -124,7 +136,7 @@ function FeatureFields({
           onChange={(e) => setFeature({ ...feature, kind: e.target.value as Feature['kind'] })}
         >
           <option value="stage">Palco</option>
-          <option value="sector">Settore</option>
+          <option value="sector">{sectorMode ? 'Zona (solo disegno)' : 'Settore'}</option>
           <option value="aisle">Corridoio</option>
         </Select>
         {(['x', 'y', 'width', 'height'] as const).map((field, i) => (
@@ -140,7 +152,7 @@ function FeatureFields({
             }
             type="number"
             min={field === 'width' || field === 'height' ? 20 : 0}
-            max={10000}
+            max={MAX_VENUE_MAP_COORDINATE}
             value={feature[field]}
             onChange={(e) => setFeature({ ...feature, [field]: Number(e.target.value) })}
           />
