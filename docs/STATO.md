@@ -12,13 +12,13 @@ gestore dell'organizzazione, addetto). Tutti i testi sono in italiano.
 |---|---|---|
 | Registrazione del cliente | UC-ACC-01 | Email e password, senza verifica dell'email |
 | Accesso | UC-ACC-02 | Pagine di Keycloak sotto `/auth` |
-| Accesso con Google | UC-ACC-03 | Pulsante «Accedi con Google» se in `.env` ci sono le credenziali del client OAuth (sezione 6 di `docs/DEPLOY.md`). Provato solo fino alla pagina di Google, con credenziali finte |
+| Accesso con Google | UC-ACC-03 | Pulsante «Accedi con Google» quando chi installa ha registrato il sito presso Google, una volta sola (`docs/GOOGLE.md`). Provato solo fino alla pagina di Google, con credenziali finte |
 | Evento: luogo, date, categorie di biglietto, mappa dei posti, locandina | UC-EVT-01, UC-EVT-03 | Bozza salvata e configurata |
 | Pubblicazione | UC-EVT-04 | Catalog avvisa booking con RabbitMQ; l'evento compare nel catalogo |
 | Prenotazione dei posti sulla mappa | UC-ACQ-01, UC-ACQ-02 | Posti riservati per 10 minuti, con il conto alla rovescia; al massimo 4 posti |
 | Mappa a settori: prima la mappa generale, poi quella del settore, poi il posto | UC-EVT-05, UC-ACQ-02 | Fino a 40 settori e 20.000 posti per sala; il settore compare nell'ordine e sul biglietto |
 | Pagamento simulato | UC-ACQ-03 | Ordine confermato |
-| Pagamento con Stripe in modalità test: carta (Visa, Mastercard…) o PayPal | UC-ACQ-03 | Attivo se in `.env` ci sono le chiavi `sk_test_`/`pk_test_`; webhook tramite il container `stripe` (Stripe CLI). Test di contratto superati contro un finto Stripe; la prova con le chiavi vere è ancora da fare |
+| Pagamento con Stripe in modalità test: carta (Visa, Mastercard…) o PayPal | UC-ACQ-03 | Attivo quando chi installa ha messo le chiavi di test in `.env` (`docs/STRIPE.md`); webhook tramite il container `stripe` (Stripe CLI). Test di contratto superati contro un finto Stripe; la prova con le chiavi vere è ancora da fare |
 | Biglietti con QR e codice | UC-ACQ-05 | Visibili nell'account del cliente e arrivati per email (`/mail/`) |
 | Addetto invitato e assegnato all'evento | UC-STF-02, UC-ACS-01 | L'addetto vede solo l'evento assegnato |
 | Verifica e ingresso al varco | UC-ACS-02, UC-ACS-03 | "Ingresso consentito"; la seconda volta "Biglietto già utilizzato" |

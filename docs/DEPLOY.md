@@ -189,93 +189,32 @@ docker compose run --rm --no-deps secrets cat /config/demo-users.json
 6. L'organizzatore invita un addetto (ruolo "Addetto") e gli assegna l'evento. L'addetto, dal suo
    account, apre "Controllo ingressi" e verifica i biglietti col codice o con la fotocamera.
 
-## 6. Accesso con Google e pagamenti con Stripe (facoltativi)
+## 6. Accesso con Google e pagamenti con Stripe
 
-Tutte e due le cose funzionano solo con credenziali tue, che vanno nel file `.env` accanto a
-`compose.yaml` (lo stesso di `SITE_URL`). Il file `.env` non va mai nel repository. Senza
-credenziali il sito funziona lo stesso: niente pulsante Google e pagamento simulato.
+Tutte e due si configurano **una volta sola**, da chi installa il sistema: gli utenti vedono solo
+il pulsante «Accedi con Google» e il modulo di pagamento. Servono credenziali del gruppo, da
+scrivere nel file `.env` accanto a `compose.yaml` (lo stesso di `SITE_URL`). Il file `.env` non va
+mai nel repository.
 
-### Accesso con Google (UC-ACC-03)
+| Cosa | Guida passo passo | Righe da aggiungere in `.env` | Senza queste righe |
+|---|---|---|---|
+| Accesso con Google (UC-ACC-03) | [`docs/GOOGLE.md`](GOOGLE.md) | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | il pulsante Google non compare |
+| Pagamenti con Stripe in modalità test, carta e PayPal (UC-ACQ-03) | [`docs/STRIPE.md`](STRIPE.md) | `STRIPE_SECRET_KEY`, `STRIPE_PUBLISHABLE_KEY` | il pagamento resta simulato |
 
-Keycloak fa da intermediario con Google (OpenID Connect): nella pagina di accesso compare
-«Accedi con Google», l'utente sceglie il suo account Google e la prima volta viene creato il suo
-account di cliente.
-
-1. Apri la [console di Google Cloud](https://console.cloud.google.com/) e crea un progetto (per
-   esempio "SAES-OPS").
-2. In "Google Auth Platform" (prima si chiamava "Schermata di consenso OAuth") imposta nome
-   dell'app ed email di supporto, con pubblico **Esterno**. Finché l'app è "In test", possono
-   entrare solo gli account che aggiungi come **utenti di prova**: aggiungi il tuo e quelli dei
-   colleghi (fino a 100).
-3. In "Client" crea un client di tipo **Applicazione web**. In "URI di reindirizzamento
-   autorizzati" aggiungi, per ogni indirizzo da cui si usa il sito:
-
-   ```
-   http://localhost:8080/auth/realms/eventflow/broker/google/endpoint
-   https://<indirizzo-del-tunnel>/auth/realms/eventflow/broker/google/endpoint
-   ```
-
-   Google accetta solo indirizzi HTTPS con un nome, oppure `http://localhost`: con
-   `http://192.168.1.38:8080` l'accesso con Google non funziona. Il tunnel rapido di Cloudflare
-   cambia indirizzo a ogni avvio: ogni volta va aggiornato qui (e in `SITE_URL`).
-4. Copia ID client e segreto client nel file `.env`:
-
-   ```
-   GOOGLE_CLIENT_ID=...apps.googleusercontent.com
-   GOOGLE_CLIENT_SECRET=...
-   ```
-
-5. Riavvia con `docker compose up -d --force-recreate`. Nel log di `secrets` deve comparire
-   "Accesso con Google: attivo".
-
-Se togli le due righe, il pulsante sparisce ma gli utenti già collegati a Google restano.
-
-### Pagamenti con Stripe in modalità test (UC-ACQ-03)
-
-Il pagamento passa per le API vere di Stripe (PaymentIntent, webhook firmati), ma in modalità test:
-si usano carte e conti di prova e nessun soldo si muove. Visa e Mastercard non hanno API per i
-siti: un negozio online passa sempre da un gestore di pagamenti come Stripe. Lo stesso modulo
-offre anche PayPal, se lo attivi sul tuo account Stripe.
-
-1. Crea un account gratuito su [Stripe](https://dashboard.stripe.com/register). Per la modalità
-   test non serve attivare l'azienda né inserire dati bancari.
-2. In modalità test (o in una "sandbox"), apri "Sviluppatori" → "Chiavi API" e copia la chiave
-   pubblicabile (`pk_test_…`) e la chiave segreta (`sk_test_…`).
-3. Per PayPal: "Impostazioni" → "Metodi di pagamento", attiva **PayPal** in modalità test. Se non
-   lo attivi, il modulo mostra solo la carta.
-4. Copia le due chiavi nel file `.env`:
-
-   ```
-   STRIPE_SECRET_KEY=sk_test_...
-   STRIPE_PUBLISHABLE_KEY=pk_test_...
-   ```
-
-   Le chiavi "live" (`sk_live_…`) sono rifiutate: il sito resta sul pagamento simulato.
-5. Riavvia con `docker compose up -d --force-recreate`. Nel log di `secrets` deve comparire
-   "Pagamenti: Stripe in modalità test".
-
-Il segreto dei webhook non serve copiarlo: lo chiede a Stripe il container `stripe-secret` a ogni
-avvio. Il container `stripe` (Stripe CLI) riceve gli eventi da Stripe e li gira al gateway: per
-questo i webhook arrivano anche se il sito non è raggiungibile da Internet.
-
-Dati di prova (data di scadenza futura qualsiasi, CVC di tre cifre qualsiasi):
-
-| Cosa provare | Dati |
-|---|---|
-| Visa, pagamento riuscito | `4242 4242 4242 4242` |
-| Mastercard, pagamento riuscito | `5555 5555 5555 4444` |
-| Carta rifiutata | `4000 0000 0000 0002` |
-| Carta con verifica 3D Secure | `4000 0027 6000 3184` |
-| PayPal | scegli PayPal: si apre una pagina di prova di Stripe con "Autorizza" e "Rifiuta" |
-
-I pagamenti di prova si vedono nella dashboard di Stripe, in "Pagamenti".
+Dopo aver cambiato `.env`:
 
 ```powershell
-docker compose logs stripe-secret secrets stripe
+docker compose up -d --force-recreate
 ```
 
-- `logs` stampa i messaggi dei container indicati: dice se Stripe e Google sono attivi e se i
-  webhook arrivano.
+- Ricrea i container, che così leggono le nuove righe di `.env`.
+
+```powershell
+docker compose logs secrets
+```
+
+- Mostra i messaggi del container che legge `.env`. L'ultima riga dice se Stripe e Google sono
+  attivi.
 
 ## Provare le regole di concorrenza
 
