@@ -9,7 +9,7 @@ export async function paymentReplica(fixture) {
       ...process.env,
       PAYMENTS_DATABASE_URL: fixture.databaseUrl,
       BOOKING_URL: fixture.booking.origin,
-      OIDC_ISSUER: fixture.identity.issuer,
+      IDENTITY_ISSUER: fixture.identity.issuer,
       PAYMENTS_CLIENT_SECRET: fixture.identity.serviceSecret,
     },
   });

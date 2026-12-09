@@ -15,6 +15,9 @@ const extendedApiRoutes = [
   },
 ];
 
+/** Indirizzo di Identity (Better Auth), uguale dietro al gateway e dentro la rete interna. */
+const identityPath = '/api/v1/identity';
+
 function isUnder(path, prefix) {
   return path === prefix || path.startsWith(`${prefix}/`);
 }
@@ -27,12 +30,13 @@ export function createGateway({
   bff = localServiceOrigin('bff'),
   organizer = localServiceOrigin('organizer'),
   storefront = localServiceOrigin('storefront'),
-  // Solo nel deploy con docker compose: Keycloak sotto /auth e la posta di prova sotto /mail.
-  identity,
+  // Identity (Better Auth) sotto /api/v1/identity e, solo nel deploy con docker compose, la posta
+  // di prova sotto /mail.
+  identity = localServiceOrigin('identity'),
   mail,
   // Solo nel deploy: l'indirizzo ufficiale del sito (SITE_URL). Le pagine aperte da un altro
   // indirizzo (per esempio localhost) vengono rimandate qui, altrimenti i cookie del login
-  // restano su un indirizzo e il ritorno da Keycloak arriva sull'altro.
+  // restano su un indirizzo e il ritorno da Google arriva sull'altro.
   canonicalOrigin,
   observe,
   limits,
@@ -47,14 +51,20 @@ export function createGateway({
     extendedApiMs <= standardMs
   )
     throw new Error('Invalid gateway proxy timeouts');
-  function proxy(target, { timeoutMs = standardMs, stream = false, frames = false } = {}) {
+  function proxy(
+    target,
+    { timeoutMs = standardMs, stream = false, frames = false, clientAddress = false } = {},
+  ) {
     return createProxyMiddleware({
       target,
       changeOrigin: false,
       proxyTimeout: stream ? 0 : timeoutMs,
       on: {
-        proxyReq: (upstream, _request, response) => {
+        proxyReq: (upstream, request, response) => {
           if (stream) response.once('close', () => upstream.destroy());
+          // L'indirizzo vero di chi chiama, scritto dal gateway (quello mandato dal browser si
+          // ignora): Identity lo usa per i limiti sui tentativi di accesso.
+          if (clientAddress) upstream.setHeader('x-real-ip', request.socket.remoteAddress ?? '');
         },
         error: (_error, _request, response) => {
           if ('writeHead' in response && !response.headersSent) {
@@ -86,13 +96,13 @@ export function createGateway({
     updates = proxy(bff, { stream: true }),
     workspace = proxy(organizer),
     publicSite = proxy(storefront),
-    identityPages = identity && proxy(identity),
+    identityApi = proxy(identity, { clientAddress: true }),
     mailbox = mail && proxy(mail, { frames: true });
   function passthrough(path) {
-    return (identityPages && isUnder(path, '/auth')) || (mailbox && isUnder(path, '/mail'));
+    return mailbox && isUnder(path, '/mail');
   }
   function route(path, method) {
-    if (identityPages && isUnder(path, '/auth')) return identityPages;
+    if (isUnder(path, identityPath)) return identityApi;
     if (mailbox && isUnder(path, '/mail')) return mailbox;
     if (updatesPath.test(path)) return updates;
     if (path.startsWith('/api/v1/'))
@@ -131,9 +141,8 @@ export function createGateway({
       response.end();
       return;
     }
-    // La console di amministrazione di Keycloak non è esposta: la configurazione la fa lo script
-    // di setup, dentro la rete dei container.
-    if (request.url.startsWith('/internal/') || (identity && isUnder(path, '/auth/admin'))) {
+    // I token dei servizi si chiedono solo dalla rete interna dei container.
+    if (request.url.startsWith('/internal/') || isUnder(path, `${identityPath}/service-token`)) {
       response.writeHead(404);
       response.end();
       return;

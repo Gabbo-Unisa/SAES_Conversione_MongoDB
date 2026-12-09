@@ -14,7 +14,7 @@ test(
     try {
       const token = await fixture.identity.token('viewer', {
           aud: 'eventflow-payments',
-          realm_access: { roles: ['ops-view'] },
+          roles: ['ops-view'],
         }),
         at = new Date(Date.now() - 60000);
       const ids = [];
@@ -133,7 +133,7 @@ test('BFF overview isolates unavailable or malformed sources and keeps bearer id
       servers.push(server);
     }
     fixture = await realtimeFixture({
-      OIDC_ISSUER: identity.issuer,
+      IDENTITY_ISSUER: identity.issuer,
       PAYMENTS_URL: `http://127.0.0.1:${servers[0].address().port}`,
       CATALOG_URL: `http://127.0.0.1:${servers[1].address().port}`,
       TICKETS_URL: `http://127.0.0.1:${servers[2].address().port}`,
@@ -141,7 +141,7 @@ test('BFF overview isolates unavailable or malformed sources and keeps bearer id
     const replica = await fixture.start(),
       accessToken = await identity.token('viewer', {
         aud: 'eventflow-payments',
-        realm_access: { roles: ['ops-view'] },
+        roles: ['ops-view'],
       });
     const id = await replica.store.create({
       user: { sub: 'viewer', email: 'viewer@eventflow.test', emailVerified: true, name: 'Viewer' },

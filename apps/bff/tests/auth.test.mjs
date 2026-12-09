@@ -2,12 +2,11 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readAuthConfig, safeReturnTo } from '../dist/auth/config.js';
 import { AuthService } from '../dist/auth/auth.service.js';
+import { csrfToken } from '../dist/auth/identity-client.js';
 
 const config = {
   PUBLIC_ORIGIN: 'http://127.0.0.1:18000',
-  OIDC_ISSUER: 'http://127.0.0.1:18080/realms/eventflow',
-  OIDC_CLIENT_ID: 'client',
-  OIDC_CLIENT_SECRET: 'x'.repeat(32),
+  IDENTITY_ISSUER: 'http://127.0.0.1:18000/api/v1/identity',
   REDIS_URL: 'redis://localhost:6379',
   CATALOG_URL: 'http://127.0.0.1:4001',
 };
@@ -31,6 +30,7 @@ test('returnTo permits internal pages and rejects external, encoded and API redi
 });
 test('configuration forbids cleartext nonlocal identity and production origins', () => {
   assert.equal(readAuthConfig(config).secure, false);
+  assert.equal(readAuthConfig(config).IDENTITY_URL, 'http://127.0.0.1:4005');
   assert.throws(() => readAuthConfig({ ...config, PUBLIC_ORIGIN: 'http://example.test' }));
   assert.throws(() => readAuthConfig({ ...config, NODE_ENV: 'production' }));
   assert.throws(() => readAuthConfig({ ...config, PUBLIC_ORIGIN: 'http://127.0.0.1:18000/extra' }));
@@ -54,10 +54,27 @@ test('mutations require both the session token and exact Origin', () => {
     );
   }
 });
-test('HTTPS sessions use host-only Secure HttpOnly cookies', () => {
+test('the CSRF token depends on the session and does not reveal it', () => {
+  const first = csrfToken('sessione-uno.firma');
+  assert.equal(first, csrfToken('sessione-uno.firma'));
+  assert.notEqual(first, csrfToken('sessione-due.firma'));
+  assert.ok(!first.includes('sessione'));
+  assert.equal(first.length, 43);
+});
+test('the session cookie is read verbatim and only under its own name', () => {
+  const service = new AuthService(readAuthConfig(config), null, null);
+  const read = (cookie) => service.readSessionCookie({ headers: { cookie } });
+  assert.equal(read('a=1; saes.session_token=abc.def%3D; b=2'), 'abc.def%3D');
+  assert.equal(read('xsaes.session_token=abc'), undefined);
+  assert.equal(read('saes.session_token=bad value'), undefined);
+  assert.equal(read(`saes.session_token=${'x'.repeat(2000)}`), undefined);
+  assert.equal(read(undefined), undefined);
+});
+test('HTTPS sessions use the Secure cookie name and are cleared with a host-only cookie', () => {
   const service = new AuthService({ ...readAuthConfig(config), secure: true }, null, null);
-  const cookie = service.cookie('session', 'a'.repeat(43), 1800);
-  for (const part of ['__Host-eventflow_session=', 'Path=/', 'HttpOnly', 'Secure', 'SameSite=Lax'])
+  assert.equal(service.sessionCookieName(), '__Secure-saes.session_token');
+  const cookie = service.expiredSessionCookie();
+  for (const part of ['__Secure-saes.session_token=', 'Path=/', 'HttpOnly', 'Secure', 'Max-Age=0'])
     assert.ok(cookie.includes(part));
   assert.ok(!cookie.includes('Domain='));
 });

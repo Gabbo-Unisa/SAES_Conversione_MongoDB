@@ -11,7 +11,7 @@ gestore dell'organizzazione, addetto). Tutti i testi sono in italiano.
 | Passo | Casi d'uso | Risultato |
 |---|---|---|
 | Registrazione del cliente | UC-ACC-01 | Email e password, senza verifica dell'email |
-| Accesso | UC-ACC-02 | Pagine di Keycloak sotto `/auth` |
+| Accesso | UC-ACC-02 | Pagine nostre in React (`/accedi`, `/registrati`); il servizio Identity usa Better Auth su MongoDB |
 | Accesso con Google | UC-ACC-03 | Pulsante «Accedi con Google» quando chi installa ha registrato il sito presso Google, una volta sola (`docs/GOOGLE.md`). Provato solo fino alla pagina di Google, con credenziali finte |
 | Evento: luogo, date, categorie di biglietto, mappa dei posti, locandina | UC-EVT-01, UC-EVT-03 | Bozza salvata e configurata |
 | Pubblicazione | UC-EVT-04 | Catalog avvisa booking con RabbitMQ; l'evento compare nel catalogo |

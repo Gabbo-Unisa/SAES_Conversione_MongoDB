@@ -5,7 +5,7 @@ pnpm env:postgres-port PORT  Change a reserved PostgreSQL host port while preser
 pnpm infra:up          Start local dependencies and wait for health checks
 pnpm infra:down        Stop dependencies; preserve project data volumes
 pnpm infra:status      Show dependency status
-pnpm identity:seed     Configure local Keycloak and demo accounts
+pnpm identity:seed     Create the demo accounts in Identity (Better Auth)
 pnpm db:migrate        Apply service database migrations
 pnpm dev               Start applications behind the shared local origin
 pnpm check             Boundaries, API contract, format, lint, types and unit tests
@@ -19,7 +19,7 @@ pnpm test:payments     Test payments, refunds, identity, webhooks and crash reco
 pnpm test:tickets      Test ticket issuance, redelivery and admission locally
 pnpm test:operators    Test human roles, safe recovery, audit and worker crashes
 pnpm payments:reconcile --list  List payments and refunds that require operator review
-pnpm test:identity     Test real Keycloak login, sessions, CSRF and token validation
+pnpm test:identity     Test real Identity login, sessions, CSRF and token validation
 pnpm test:e2e          Run the full browser journey against built applications
 pnpm browser:install   Install the Chromium browser used by identity and E2E tests
 pnpm audit:runtime     Audit production dependencies; reject high/critical findings
@@ -28,5 +28,5 @@ Runtime: Node.js 24.22.1, pnpm 10.34.9
 Storefront: http://127.0.0.1:18000
 Organizer: http://127.0.0.1:18000/organizer/
 Local demo credentials: work/local/demo-users.json (never committed)
-Backend health: http://127.0.0.1:4000/health/ready (services: 4001–4004)
+Backend health: http://127.0.0.1:4000/health/ready (services: 4001–4005)
 `);

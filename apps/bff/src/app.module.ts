@@ -41,7 +41,7 @@ export class AppModule {
       providers: [
         {
           provide: TokenVerifier,
-          useFactory: () => new TokenVerifier(config.OIDC_ISSUER, 'eventflow-payments'),
+          useFactory: () => new TokenVerifier(config.IDENTITY_ISSUER, 'eventflow-payments'),
         },
         {
           provide: RealtimeBus,
@@ -74,7 +74,7 @@ export class AppModule {
           inject: [Readiness, SessionStore],
           useFactory: (readiness: Readiness, store: SessionStore) => {
             readiness.register('redis', () => store.execute(() => store.client.ping()));
-            readiness.register('identity', () => probeIdentity(config.OIDC_ISSUER));
+            readiness.register('identity', () => probeIdentity(config.IDENTITY_ISSUER));
             return readiness;
           },
         },

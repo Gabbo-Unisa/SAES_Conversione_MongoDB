@@ -19,8 +19,10 @@ Dalla cartella della copia:
 
     docker compose up -d --build
     docker compose run --rm test-mongo
+    docker compose run --rm test-identity
 
-Il primo comando costruisce l'immagine e avvia tutto. Il secondo lancia i test di MongoDB.
+Il primo comando costruisce l'immagine e avvia tutto. Il secondo lancia i test di MongoDB, il terzo
+quelli di Identity e del login nel BFF.
 
 ## Decisioni
 
@@ -76,11 +78,63 @@ Verifica del 09/12/2026: 16 test di MongoDB superati. Superati anche i 9 test di
 c'erano già (PostgreSQL), i test unitari, il lint, la formattazione e il controllo dei confini tra
 pacchetti. Il sito della copia funziona su http://localhost:8081.
 
+## Passo 2a: Identity con Better Auth (fatto)
+
+Keycloak non c'è più. Il nuovo servizio `identity` usa Better Auth con il suo database su MongoDB.
+
+Come funziona l'accesso:
+
+1. Il pulsante «Accedi» porta alla pagina `/accedi` del sito dei clienti (React).
+2. La pagina manda email e password a Identity (`/api/v1/identity/sign-in/email`, attraverso il
+   gateway). Identity risponde con un cookie di sessione, valido 8 ore.
+3. A ogni richiesta il BFF gira il cookie a Identity e riceve chi è l'utente e un token di 5
+   minuti. Tiene la risposta in memoria al massimo un minuto.
+4. Il BFF manda il token ai servizi, come prima. I servizi controllano la firma con le chiavi
+   pubbliche di Identity (`/api/v1/identity/jwks`).
+
+Scelte:
+
+- **Token uguali a prima.** Stessa firma (RS256), stessi destinatari, stessi dati (email, nome,
+  cognome, ruoli). Nei servizi è cambiato solo l'indirizzo delle chiavi e il nome del campo dei
+  ruoli (`roles` al posto di `realm_access.roles`).
+- **Token dei servizi** con un piccolo plugin nostro (`/service-token`): un servizio presenta nome
+  e segreto, riceve un token con un solo permesso. Il gateway non espone questo indirizzo.
+- **Pagine di accesso nostre**, in italiano. Il pulsante di Google sta sotto email e password e
+  compare solo se l'installazione ha le credenziali di Google.
+- **Nome, cognome ed email da Google.** Se Google non manda il cognome (account Google senza
+  cognome), il sito chiede nome e cognome nella pagina `/completa-profilo`, come faceva Keycloak. La
+  sessione del BFF dice `profileComplete: false` e i due siti rimandano a quella pagina finché il
+  profilo non è completo. Un profilo incompleto non resta in memoria nel BFF, così il cognome
+  salvato arriva subito nel token.
+- **Limiti sui tentativi** salvati su MongoDB, quindi validi per tutte le copie di Identity: al
+  massimo 10 accessi e 5 registrazioni al minuto per indirizzo. L'indirizzo vero lo scrive il
+  gateway (`x-real-ip`): quello mandato dal browser viene ignorato.
+- **Sessione di durata fissa** (8 ore, come il massimo di Keycloak). Con Keycloak c'era anche una
+  scadenza dopo 30 minuti senza uso: la traccia non la chiede e qui non c'è.
+- Il servizio `identity` è CommonJS come gli altri. Better Auth è solo ESM: lo carica Node 24, e
+  TypeScript ne legge i tipi con `"module": "NodeNext"`.
+
+Test (`docker compose run --rm test-identity`): registrazione con ingresso immediato, email in
+minuscolo e nome e cognome nel token; nessuno si dà da solo un ruolo; profilo senza cognome che si
+completa, senza poter cambiare ruolo o email, e che il BFF vede subito; 8 registrazioni insieme con la
+stessa email creano un solo account; password di almeno 8 caratteri; password sbagliata e limite
+dopo 10 tentativi; accesso da un altro sito rifiutato; ruoli degli operatori nel token; token dei
+servizi con un solo permesso e un solo destinatario; segreti sbagliati rifiutati; token d'utente e
+di servizio non scambiabili; `/service-token` chiuso dal gateway; nel BFF: dati pubblici della
+sessione senza token, CSRF per uscire, sessione chiusa che non torna valida, header falsi del
+browser sostituiti dal token vero.
+
+Verifica del 10/12/2026: 21 test di Identity e del BFF superati; ancora superati i 16 test di
+MongoDB, i 9 di concorrenza, i test unitari, il lint, la formattazione, i confini tra pacchetti e il
+controllo delle API. Nel browser: registrazione, uscita, password sbagliata (messaggio in italiano),
+accesso, «I miei ordini», area organizzatori, accesso con Google con un account vero, pagina
+«Completa il profilo» per un account senza cognome.
+
 ## Prossimi passi
 
-2. **Identity con Better Auth**: registrazione, accesso, Google, organizzatori, staff (credenziali
-   temporanee, codice dell'addetto, disattivazione), token tra servizi. Pagine di accesso nostre in
-   React. Poi via Keycloak.
+2b. **Organizzatori e staff (Fase 2)**: amministratore creato all'installazione, registrazione degli
+   organizzatori con l'account del gestore, account dello staff con credenziali temporanee, cambio
+   della password al primo accesso, codice dell'addetto, disattivazione e riattivazione.
 3. **Gateway senza Redis**: sessioni di Better Auth, una coda RabbitMQ per ogni copia del gateway,
    contatori su MongoDB con scadenza automatica.
 4. **Servizi uno alla volta**: `tickets`, `catalog`, `payments`, `booking`. Per ognuno prima i test
@@ -92,4 +146,11 @@ pacchetti. Il sito della copia funziona su http://localhost:8081.
   VM del dipartimento va controllato con `grep -c avx /proc/cpuinfo`: se il risultato è 0, MongoDB
   non parte.
 - **Sviluppo senza Docker.** `infra/compose/compose.yaml` e `scripts/local-env.mjs` (per
-  `pnpm dev`) non hanno ancora MongoDB. Si aggiornano quando il primo servizio passa a MongoDB.
+  `pnpm dev`) non hanno ancora MongoDB, e Keycloak non c'è più: senza Docker il login non funziona.
+  Si sistemano aggiungendo MongoDB all'infrastruttura di sviluppo.
+- **Google.** L'indirizzo di ritorno da registrare nella console di Google è cambiato: ora è
+  `<SITE_URL>/api/v1/identity/callback/google` (vedi `docs/GOOGLE.md`). Va aggiunto per ogni
+  indirizzo da cui si apre il sito (VM, tunnel).
+- **End-to-end con il browser** (`tests/e2e`). Erano già fermi prima della migrazione: cercano i
+  testi russi di EventFlow, tradotti in Fase 0. Ora usano anche la pagina di Keycloak. Vanno
+  riscritti per i testi italiani e per la pagina `/accedi`.

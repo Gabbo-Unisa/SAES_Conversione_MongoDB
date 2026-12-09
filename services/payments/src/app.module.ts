@@ -60,7 +60,7 @@ export class AppModule {
         },
         {
           provide: TokenVerifier,
-          useFactory: () => new TokenVerifier(config.OIDC_ISSUER, 'eventflow-payments'),
+          useFactory: () => new TokenVerifier(config.IDENTITY_ISSUER, 'eventflow-payments'),
         },
         { provide: BookingClient, useFactory: () => new BookingClient(config) },
         {

@@ -18,7 +18,7 @@ const reserve = (token, saleId, seatIds) =>
   request('/api/v1/orders', token, 'POST', { saleId, seatIds }, randomUUID());
 before(async () => {
   identity = await testIdentity();
-  fixture = await bookingFixture(namespace, 0, { OIDC_ISSUER: identity.issuer });
+  fixture = await bookingFixture(namespace, 0, { IDENTITY_ISSUER: identity.issuer });
   buyer = await identity.token();
   sweeper = fixture.app.get(OrderSweeper);
   await sweeper.stop();

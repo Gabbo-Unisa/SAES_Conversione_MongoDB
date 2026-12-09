@@ -16,15 +16,13 @@ export class ClientCredentials {
 
   async token() {
     if (this.cached && this.cached.refreshAt > Date.now()) return this.cached.token;
-    const response = await fetch(`${this.issuer}/protocol/openid-connect/token`, {
+    // Il servizio si presenta a Identity con il suo nome e il suo segreto e riceve un token.
+    const response = await fetch(`${this.issuer}/service-token`, {
       method: 'POST',
       redirect: 'error',
       signal: AbortSignal.timeout(3000),
-      body: new URLSearchParams({
-        client_id: this.clientId,
-        grant_type: 'client_credentials',
-        client_secret: this.secret,
-      }),
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ clientId: this.clientId, clientSecret: this.secret }),
     });
     if (!response.ok) {
       await response.body?.cancel();

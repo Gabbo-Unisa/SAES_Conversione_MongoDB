@@ -18,7 +18,7 @@ let fixture,
   allowed = true;
 before(async () => {
   identity = await testIdentity();
-  fixture = await bookingFixture(namespace, 0, { OIDC_ISSUER: identity.issuer });
+  fixture = await bookingFixture(namespace, 0, { IDENTITY_ISSUER: identity.issuer });
   buyer = await identity.token();
   mock.method(fixture.app.get(RefundAccess), 'check', async (actor) => {
     if (!allowed || !['owner', 'manager'].includes(actor))

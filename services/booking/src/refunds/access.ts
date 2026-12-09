@@ -5,7 +5,7 @@ export class RefundAccess {
   private readonly identity: ClientCredentials;
   constructor(private readonly config: BookingConfig) {
     this.identity = new ClientCredentials(
-      config.OIDC_ISSUER,
+      config.IDENTITY_ISSUER,
       'eventflow-policy',
       config.POLICY_CLIENT_SECRET,
     );

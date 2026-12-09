@@ -158,7 +158,7 @@ test('staff access is limited to assignments; removal is visible on the next pol
   const machine = await fixture.token({
     sub: 'service',
     azp: 'eventflow-policy',
-    realm_access: { roles: ['policy-check'] },
+    roles: ['policy-check'],
   });
   const query = {
     actorSubject: 'staff',

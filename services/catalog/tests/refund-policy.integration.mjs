@@ -26,7 +26,7 @@ test('refund policy admits current owners and managers while excluding assigned 
     const token = await fixture.token({
       sub: 'policy',
       azp: 'eventflow-policy',
-      realm_access: { roles: ['policy-check'] },
+      roles: ['policy-check'],
     });
     const scope = { organizationId: org.id, eventId: event.id, action: 'orders:refund' };
     const check = (actorSubject, extra = {}) =>

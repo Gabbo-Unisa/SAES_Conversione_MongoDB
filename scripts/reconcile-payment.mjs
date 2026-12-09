@@ -21,7 +21,7 @@ if (
     'Use --list or --kind payment|refund --id UUID --key UUID --reason "Reason for reconciliation"',
   );
 if (!process.env.PAYMENTS_OPERATOR_SECRET) throw new Error('PAYMENTS_OPERATOR_SECRET is required');
-const identity = new URL(process.env.OIDC_ISSUER),
+const identity = new URL(process.env.IDENTITY_ISSUER),
   payments = new URL(process.env.PAYMENTS_URL);
 for (const url of [identity, payments])
   if (
@@ -29,19 +29,16 @@ for (const url of [identity, payments])
     !(url.protocol === 'http:' && ['127.0.0.1', 'localhost'].includes(url.hostname))
   )
     throw new Error('Operator endpoints require HTTPS outside loopback');
-const tokenResponse = await fetch(
-  `${identity.href.replace(/\/$/, '')}/protocol/openid-connect/token`,
-  {
-    method: 'POST',
-    redirect: 'error',
-    signal: AbortSignal.timeout(5000),
-    body: new URLSearchParams({
-      client_id: 'eventflow-operator',
-      client_secret: process.env.PAYMENTS_OPERATOR_SECRET,
-      grant_type: 'client_credentials',
-    }),
-  },
-);
+const tokenResponse = await fetch(`${identity.href.replace(/\/$/, '')}/service-token`, {
+  method: 'POST',
+  redirect: 'error',
+  signal: AbortSignal.timeout(5000),
+  headers: { 'content-type': 'application/json' },
+  body: JSON.stringify({
+    clientId: 'eventflow-operator',
+    clientSecret: process.env.PAYMENTS_OPERATOR_SECRET,
+  }),
+});
 if (!tokenResponse.ok)
   throw new Error(`Operator authentication failed: HTTP ${tokenResponse.status}`);
 const { access_token: token } = await tokenResponse.json();

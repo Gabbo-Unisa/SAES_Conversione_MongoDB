@@ -9,6 +9,8 @@ test('session boundary accepts guest and authenticated identity, rejects malform
     csrfToken: 'csrf',
   };
   assert.deepEqual(sessionSchema.parse(session), session);
+  const incomplete = { ...session, user: { ...session.user, profileComplete: false } };
+  assert.deepEqual(sessionSchema.parse(incomplete), incomplete);
   for (const invalid of [
     {},
     { user: session.user },

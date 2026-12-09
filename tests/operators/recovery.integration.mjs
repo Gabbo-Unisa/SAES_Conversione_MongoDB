@@ -26,7 +26,7 @@ test(
         data: { state: 'REQUIRES_REVIEW', reviewCode: 'RETRY_LIMIT' },
       });
       bff = await realtimeFixture({
-        OIDC_ISSUER: fixture.identity.issuer,
+        IDENTITY_ISSUER: fixture.identity.issuer,
         PAYMENTS_URL: fixture.origin,
         BOOKING_URL: fixture.booking.origin,
       });
@@ -101,7 +101,7 @@ test(
     try {
       const token = await fixture.identity.token('operator', {
           aud: 'eventflow-payments',
-          realm_access: { roles: ['ops-view', 'ops-recover'] },
+          roles: ['ops-view', 'ops-recover'],
         }),
         id = randomUUID();
       await fixture.db.paymentAttempt.create({
@@ -163,12 +163,12 @@ test(
     let fixture;
     try {
       fixture = await ticketsService(namespace, {
-        OIDC_ISSUER: identity.issuer,
+        IDENTITY_ISSUER: identity.issuer,
         MAIL_DELIVERY_DISABLED: 'true',
       });
       const token = await identity.token('mail-operator', {
           aud: 'eventflow-tickets',
-          realm_access: { roles: ['ops-view', 'ops-recover'] },
+          roles: ['ops-view', 'ops-recover'],
         }),
         id = randomUUID(),
         at = new Date(Date.now() - 60000);

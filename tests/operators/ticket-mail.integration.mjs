@@ -10,7 +10,7 @@ test('ticket mail issues use the ticket service audience and bounded pages', asy
   let fixture;
   try {
     fixture = await ticketsService(namespace, {
-      OIDC_ISSUER: identity.issuer,
+      IDENTITY_ISSUER: identity.issuer,
       MAIL_DELIVERY_DISABLED: 'true',
     });
     const id = randomUUID();
@@ -27,7 +27,7 @@ test('ticket mail issues use the ticket service audience and bounded pages', asy
     });
     const viewer = await identity.token('viewer', {
       aud: 'eventflow-tickets',
-      realm_access: { roles: ['ops-view'] },
+      roles: ['ops-view'],
     });
     const result = await jsonRequest(fixture.origin, '/internal/ops/issues?limit=1', viewer);
     assert.equal(result.status, 200);

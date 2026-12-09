@@ -29,13 +29,12 @@ const generators = {
   BOOKING_DB_PASSWORD: () => hex(24),
   PAYMENTS_DB_PASSWORD: () => hex(24),
   TICKETS_DB_PASSWORD: () => hex(24),
-  KEYCLOAK_DB_PASSWORD: () => hex(24),
-  KEYCLOAK_ADMIN_PASSWORD: () => hex(24),
   REDIS_PASSWORD: () => hex(24),
   RABBITMQ_PASSWORD: () => hex(24),
   S3_ACCESS_KEY: () => hex(24),
   S3_SECRET_KEY: () => hex(24),
-  OIDC_CLIENT_SECRET: () => hex(32),
+  // Better Auth (Identity): cifra le chiavi private dei token e firma i cookie di sessione.
+  BETTER_AUTH_SECRET: () => hex(32),
   POLICY_CLIENT_SECRET: () => hex(32),
   PAYMENTS_CLIENT_SECRET: () => hex(32),
   PAYMENTS_OPERATOR_SECRET: () => hex(32),
@@ -114,12 +113,13 @@ const mongo = (service) =>
 
 // Impostazioni dei servizi Node. Gli indirizzi interni usano i nomi dei servizi di compose.
 const services = {
-  // Indirizzo pubblico del sito e del login (Keycloak risponde sotto /auth, dietro al gateway).
+  // Indirizzo pubblico del sito. Identity (Better Auth) risponde sotto /api/v1/identity, dietro al
+  // gateway: quell'indirizzo è anche l'emittente dei token. Dentro la rete dei container i servizi
+  // raggiungono Identity all'indirizzo interno.
   PUBLIC_ORIGIN: origin,
-  OIDC_ISSUER: `${origin}/auth/realms/eventflow`,
-  OIDC_INTERNAL_URL: 'http://keycloak:8080/auth',
-  OIDC_CLIENT_ID: 'eventflow-bff',
-  KEYCLOAK_URL: 'http://keycloak:8080/auth',
+  IDENTITY_ISSUER: `${origin}/api/v1/identity`,
+  IDENTITY_INTERNAL_URL: 'http://identity:4005/api/v1/identity',
+  IDENTITY_URL: 'http://identity:4005',
   // HTTP semplice fuori da localhost: va bene solo in una rete di laboratorio.
   ALLOW_INSECURE_HTTP: site.protocol === 'http:' && !loopback ? 'true' : 'false',
   DEPLOY_MODE: 'compose',
@@ -148,8 +148,7 @@ const services = {
   S3_SECRET_KEY: secrets.S3_SECRET_KEY,
   MAILPIT_SMTP_HOST: 'mailpit',
   MAILPIT_SMTP_PORT: '1025',
-  KEYCLOAK_ADMIN_PASSWORD: secrets.KEYCLOAK_ADMIN_PASSWORD,
-  OIDC_CLIENT_SECRET: secrets.OIDC_CLIENT_SECRET,
+  BETTER_AUTH_SECRET: secrets.BETTER_AUTH_SECRET,
   POLICY_CLIENT_SECRET: secrets.POLICY_CLIENT_SECRET,
   PAYMENTS_CLIENT_SECRET: secrets.PAYMENTS_CLIENT_SECRET,
   PAYMENTS_OPERATOR_SECRET: secrets.PAYMENTS_OPERATOR_SECRET,
@@ -170,10 +169,6 @@ const infrastructure = {
   BOOKING_DB_PASSWORD: secrets.BOOKING_DB_PASSWORD,
   PAYMENTS_DB_PASSWORD: secrets.PAYMENTS_DB_PASSWORD,
   TICKETS_DB_PASSWORD: secrets.TICKETS_DB_PASSWORD,
-  KEYCLOAK_DB_PASSWORD: secrets.KEYCLOAK_DB_PASSWORD,
-  KC_DB_PASSWORD: secrets.KEYCLOAK_DB_PASSWORD,
-  KC_BOOTSTRAP_ADMIN_PASSWORD: secrets.KEYCLOAK_ADMIN_PASSWORD,
-  KC_HOSTNAME: `${origin}/auth`,
   REDIS_PASSWORD: secrets.REDIS_PASSWORD,
   RABBITMQ_DEFAULT_PASS: secrets.RABBITMQ_PASSWORD,
   // Letta solo da mongo1, che crea l'amministratore al primo avvio.

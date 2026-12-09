@@ -202,3 +202,25 @@ parte dalla simulazione dell'ultimo posto (cartella `simulazioni/ultimo-posto-mo
 | `compose.yaml` | nostro (Fase 0) | Servizi `mongo1`, `mongo2`, `mongo3` e `test-mongo`; nome dell'immagine da `SAES_IMAGE` |
 | `infra/tests/mongodb.integration.mjs` | nostro, sul modello di `infra/tests/dependencies.test.mjs` di EventFlow | Replica set, accesso con credenziali, isolamento dei database |
 | `packages/mongo/tests/*` | nostri | Transazioni in conflitto, outbox, inbox, `MessageWorker` con RabbitMQ, modulo NestJS |
+
+### Passo 2a: Identity con Better Auth al posto di Keycloak
+
+Better Auth 1.7.30 (<https://github.com/better-auth/better-auth>, licenza MIT) è una libreria: il
+servizio che la usa è nostro. Le righe sopra su Keycloak (`infra/keycloak`, `keycloak-seed.mjs`,
+pagine sotto `/auth`) descrivono la Fase 0 e valgono solo per `brutta_SAES`: in questa copia quei
+file non ci sono più.
+
+| File | Origine | Note |
+|---|---|---|
+| `services/identity/src/auth.ts` | nostro, configura Better Auth | Email e password, Google, sessioni su MongoDB, token RS256 con gli stessi dati di quelli di Keycloak, ruoli (plugin `admin`), limiti sui tentativi |
+| `services/identity/src/service-tokens.ts` | nostro, plugin di Better Auth | Token dei servizi (prende il posto dei service account di Keycloak) |
+| `services/identity/src/mongo-schema.ts` | nostro | Validatori e indici delle raccolte di Better Auth (email unica, scadenza delle sessioni) |
+| `services/identity/src/seed.ts` | nostro, riscrive la parte utenti di `scripts/keycloak-seed.mjs` di EventFlow | Stessi account di prova, stesso file delle password |
+| `services/identity/src/main.ts`, `app.module.ts`, `config.ts` | nostri, sul modello degli altri servizi di EventFlow | Better Auth montato prima del parser JSON di Express |
+| `apps/bff/src/auth/identity-client.ts` | nostro | Il BFF chiede a Identity utente e token della sessione; token CSRF derivato dal cookie |
+| `apps/bff/src/auth/auth.service.ts`, `auth.controller.ts`, `session-store.ts` | EventFlow, riscritti | Via il giro OpenID Connect e le sessioni su Redis; Redis resta per i limiti e il tempo reale |
+| `apps/storefront/app/accedi`, `registrati`, `auth-form.tsx`, `identity-api.ts` | nostri | Pagine di accesso e registrazione in React, pulsante Google sotto email e password |
+| `apps/storefront/app/completa-profilo`, `profile-form.tsx` | nostri | Chiede nome e cognome se Google non li manda (prima lo faceva Keycloak) |
+| `packages/service-runtime/src/identity.ts`, `client-credentials.ts`, `identity-routing.ts`, `health.module.ts` | EventFlow, modificati | Chiavi pubbliche da `/jwks`, ruoli nel campo `roles`, token dei servizi da `/service-token` |
+| `scripts/gateway.mjs` | EventFlow, modificato | `/api/v1/identity` va a Identity con l'indirizzo vero di chi chiama; `/service-token` non è raggiungibile da fuori |
+| `services/identity/tests/*`, `apps/bff/tests/auth.*`, `tests/helpers/identity-live.mjs` | nostri; `auth.*` riscrivono i test di EventFlow | Registrazione, doppioni, limiti, Origin, ruoli, token dei servizi, CSRF, uscita, inoltro del token |

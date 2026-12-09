@@ -27,7 +27,7 @@ before(async () => {
   fixture = await paymentsFixture();
   mock.method(fixture.booking.app.get(RefundAccess), 'check', async () => {});
   tickets = await ticketsService(fixture.namespace, {
-    OIDC_ISSUER: fixture.identity.issuer,
+    IDENTITY_ISSUER: fixture.identity.issuer,
     MAIL_DELIVERY_DISABLED: 'true',
   });
   refunds = fixture.app.get(ProcessRefund);
@@ -207,7 +207,7 @@ test('refund notification survives SMTP failure with one durable job and private
   const queue = new MailQueue((sql, ...values) => tickets.db.$queryRawUnsafe(sql, ...values));
   const delivery = new DeliverTickets({
     ...process.env,
-    OIDC_ISSUER: fixture.identity.issuer,
+    IDENTITY_ISSUER: fixture.identity.issuer,
     TICKET_DELIVERY_CLIENT_SECRET: fixture.identity.serviceSecret,
     BOOKING_URL: fixture.booking.origin,
     PUBLIC_ORIGIN: 'http://127.0.0.1:3000/',
@@ -277,7 +277,7 @@ test('review keeps all tickets fenced until an audited operator retry reconciles
   const operator = await fixture.identity.token('operator', {
     aud: 'eventflow-payments',
     azp: 'eventflow-operator',
-    realm_access: { roles: ['payments-reconcile'] },
+    roles: ['payments-reconcile'],
   });
   const key = randomUUID(),
     input = {

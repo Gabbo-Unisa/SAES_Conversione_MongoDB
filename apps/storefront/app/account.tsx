@@ -1,9 +1,10 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { QueryClient, QueryClientProvider, useMutation, useQuery } from '@tanstack/react-query';
 import { AUTH_SESSION_POLL_INTERVAL_MS, createApiClient, unwrap } from '@eventflow/api-client';
 import { Alert, Button } from '@eventflow/ui';
+import { profilePage } from './identity-api';
 
 function AccountControls({ returnTo }: { returnTo: string }) {
   const [api] = useState(createApiClient);
@@ -16,6 +17,11 @@ function AccountControls({ returnTo }: { returnTo: string }) {
     },
     refetchInterval: AUTH_SESSION_POLL_INTERVAL_MS,
   });
+  // Senza nome e cognome non si va avanti: servono negli ordini (UC-ACC-03).
+  const incomplete = session.data?.user?.profileComplete === false;
+  useEffect(() => {
+    if (incomplete) location.replace(profilePage(location.pathname + location.search));
+  }, [incomplete]);
   const logout = useMutation({
     mutationFn: async () => {
       const data = unwrap(await api.client.POST('/api/v1/auth/logout'));

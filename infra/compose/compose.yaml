@@ -10,7 +10,6 @@ services:
       BOOKING_DB_PASSWORD: ${BOOKING_DB_PASSWORD:?Run pnpm env:init}
       PAYMENTS_DB_PASSWORD: ${PAYMENTS_DB_PASSWORD:?Run pnpm env:init}
       TICKETS_DB_PASSWORD: ${TICKETS_DB_PASSWORD:?Run pnpm env:init}
-      KEYCLOAK_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?Run pnpm env:init}
     ports: ['127.0.0.1:${POSTGRES_PORT:-15432}:5432']
     volumes:
       - postgres-data:/var/lib/postgresql
@@ -45,34 +44,6 @@ services:
       test: ['CMD', 'rabbitmq-diagnostics', '-q', 'ping']
       interval: 10s
       timeout: 10s
-      retries: 18
-
-  keycloak:
-    image: quay.io/keycloak/keycloak:26.8.1@sha256:a78d6b79572168cb25886b80a8b5b8d4ed4390743e3eecb810538683e209dd6b
-    command: ['start-dev']
-    environment:
-      KC_DB: postgres
-      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
-      KC_DB_USERNAME: keycloak
-      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?Run pnpm env:init}
-      KC_BOOTSTRAP_ADMIN_USERNAME: admin
-      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?Run pnpm env:init}
-      KC_HEALTH_ENABLED: 'true'
-      KC_METRICS_ENABLED: 'true'
-    ports: ['127.0.0.1:18080:8080']
-    depends_on:
-      postgres: { condition: service_healthy }
-    healthcheck:
-      test:
-        [
-          'CMD',
-          'bash',
-          '-c',
-          "{ printf 'HEAD /health/ready HTTP/1.0\\r\\n\\r\\n' >&0; grep 'HTTP/1.0 200'; } 0<>/dev/tcp/localhost/9000",
-        ]
-      interval: 10s
-      timeout: 5s
-      start_period: 40s
       retries: 18
 
   s3:

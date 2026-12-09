@@ -463,22 +463,6 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  '/api/v1/auth/callback': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get: operations['loginCallback'];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
   '/api/v1/sales/{id}/updates': {
     parameters: {
       query?: never;
@@ -1176,6 +1160,8 @@ export interface components {
       email: string;
       emailVerified: boolean;
       name: string;
+      /** @description False se mancano nome o cognome: il sito li chiede in /completa-profilo. */
+      profileComplete?: boolean;
     };
     Session:
       | {
@@ -2652,35 +2638,8 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
-      /** @description Redirect to Keycloak */
+      /** @description Redirect to the sign-in page (/accedi) */
       302: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-      /** @description Request failed */
-      default: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['ApiError'];
-        };
-      };
-    };
-  };
-  loginCallback: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Redirect to application */
-      303: {
         headers: {
           [name: string]: unknown;
         };

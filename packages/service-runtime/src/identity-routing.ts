@@ -1,25 +1,25 @@
 /**
- * Instradamento delle chiamate verso Keycloak dentro i container.
+ * Instradamento delle chiamate verso Identity dentro i container.
  *
- * Il browser raggiunge Keycloak all'indirizzo pubblico del sito, per esempio
- * http://localhost:8080/auth. Quell'indirizzo è anche l'emittente dei token (OIDC_ISSUER), quindi
- * i servizi lo devono usare per controllare i token. Dentro un container però "localhost" indica il
- * container stesso, e il nome pubblico del server può non essere raggiungibile.
+ * Il browser raggiunge Identity all'indirizzo pubblico del sito, per esempio
+ * http://localhost:8080/api/v1/identity. Quell'indirizzo è anche l'emittente dei token
+ * (IDENTITY_ISSUER), quindi i servizi lo devono usare per controllare i token. Dentro un container
+ * però "localhost" indica il container stesso, e il nome pubblico del server può non essere
+ * raggiungibile.
  *
- * Se OIDC_INTERNAL_URL è impostato (per esempio http://keycloak:8080/auth), le richieste del
- * servizio che iniziano con l'indirizzo pubblico di Keycloak vengono mandate all'indirizzo interno.
- * Le altre richieste non cambiano. Senza OIDC_INTERNAL_URL la funzione non fa niente: in sviluppo
- * locale tutto gira su 127.0.0.1 e non serve.
+ * Se IDENTITY_INTERNAL_URL è impostato (per esempio http://identity:4005/api/v1/identity), le
+ * richieste del servizio che iniziano con l'emittente vengono mandate all'indirizzo interno. Le altre
+ * richieste non cambiano. Senza IDENTITY_INTERNAL_URL la funzione non fa niente: in sviluppo locale
+ * tutto gira su 127.0.0.1 e non serve.
  */
 let installed = false;
 
 export function routeIdentityRequests(env: NodeJS.ProcessEnv = process.env) {
-  const issuer = env['OIDC_ISSUER'];
-  const internal = env['OIDC_INTERNAL_URL'];
+  const issuer = env['IDENTITY_ISSUER'];
+  const internal = env['IDENTITY_INTERNAL_URL'];
   if (installed || !issuer || !internal) return;
   installed = true;
-  // L'emittente è <base>/realms/<nome>: la base è l'indirizzo pubblico di Keycloak.
-  const publicBase = issuer.replace(/\/realms\/[^/]+\/?$/, '');
+  const publicBase = issuer.replace(/\/$/, '');
   const internalBase = internal.replace(/\/$/, '');
   const send = globalThis.fetch;
   globalThis.fetch = ((input: string | URL | Request, init?: RequestInit) => {

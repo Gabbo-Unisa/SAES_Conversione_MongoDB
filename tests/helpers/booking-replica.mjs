@@ -7,7 +7,7 @@ export async function bookingReplica(databaseUrl, namespace, issuer, poolSize) {
       ...process.env,
       BOOKING_DATABASE_URL: databaseUrl,
       MESSAGE_NAMESPACE: namespace,
-      OIDC_ISSUER: issuer,
+      IDENTITY_ISSUER: issuer,
       EVENTFLOW_LOG_REQUESTS: '0',
       ...(poolSize ? { DATABASE_POOL_SIZE: String(poolSize) } : {}),
     },

@@ -11,7 +11,7 @@ export function readCatalogConfig(env: NodeJS.ProcessEnv) {
       ...mailConfig,
       CATALOG_INVITATION_KEY: z.string().regex(/^[a-f0-9]{64}$/),
       CATALOG_DATABASE_URL: z.url().startsWith('postgresql:'),
-      OIDC_ISSUER: z.url(),
+      IDENTITY_ISSUER: z.url(),
       AMQP_URL: z.url().startsWith('amqp'),
       MESSAGE_NAMESPACE: messageNamespaceSchema,
       MAXIMUM_PRICE_MINOR: z.coerce

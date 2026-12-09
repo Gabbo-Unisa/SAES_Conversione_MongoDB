@@ -244,7 +244,7 @@ test(
         data: { status: 'succeeded' },
       });
       const token = await new ClientCredentials(
-        process.env.OIDC_ISSUER,
+        process.env.IDENTITY_ISSUER,
         'eventflow-operator',
         process.env.PAYMENTS_OPERATOR_SECRET,
       ).token();

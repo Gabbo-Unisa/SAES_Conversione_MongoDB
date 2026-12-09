@@ -64,7 +64,7 @@ export class AppModule {
         },
         {
           provide: TokenVerifier,
-          useFactory: () => new TokenVerifier(config.OIDC_ISSUER, 'eventflow-booking'),
+          useFactory: () => new TokenVerifier(config.IDENTITY_ISSUER, 'eventflow-booking'),
         },
         { provide: SecretBox, useFactory: () => new SecretBox(config.BOOKING_CONTACT_KEY) },
         {

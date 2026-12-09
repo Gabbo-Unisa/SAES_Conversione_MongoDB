@@ -33,7 +33,7 @@ test(
         },
       });
       bff = await realtimeFixture({
-        OIDC_ISSUER: fixture.identity.issuer,
+        IDENTITY_ISSUER: fixture.identity.issuer,
         BOOKING_URL: fixture.booking.origin,
         PAYMENTS_URL: fixture.origin,
       });

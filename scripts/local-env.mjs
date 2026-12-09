@@ -7,8 +7,7 @@ import { localServiceOrigin } from './local-services.mjs';
 
 const secretKeys = [
   'POSTGRES_ADMIN_PASSWORD',
-  ...['CATALOG', 'BOOKING', 'PAYMENTS', 'TICKETS', 'KEYCLOAK'].map((name) => `${name}_DB_PASSWORD`),
-  'KEYCLOAK_ADMIN_PASSWORD',
+  ...['CATALOG', 'BOOKING', 'PAYMENTS', 'TICKETS'].map((name) => `${name}_DB_PASSWORD`),
   'REDIS_PASSWORD',
   'RABBITMQ_PASSWORD',
   'S3_ACCESS_KEY',
@@ -28,7 +27,6 @@ export function initializeEnvironment(directory) {
     values.REDIS_URL = `redis://:${values.REDIS_PASSWORD}@127.0.0.1:16379`;
     values.AMQP_URL = `amqp://eventflow:${values.RABBITMQ_PASSWORD}@127.0.0.1:15673`;
     values.S3_ENDPOINT = 'http://127.0.0.1:18333';
-    values.KEYCLOAK_URL = 'http://127.0.0.1:18080';
     values.MAILPIT_URL = 'http://127.0.0.1:18025';
     writeFileSync(
       path,
@@ -49,9 +47,9 @@ export function initializeEnvironment(directory) {
   }
   const additions = {
     PUBLIC_ORIGIN: localServiceOrigin('gateway'),
-    OIDC_ISSUER: `${values.KEYCLOAK_URL}/realms/eventflow`,
-    OIDC_CLIENT_ID: 'eventflow-bff',
-    OIDC_CLIENT_SECRET: randomBytes(32).toString('hex'),
+    // Identity (Better Auth) risponde dietro al gateway locale.
+    IDENTITY_ISSUER: `${localServiceOrigin('gateway')}/api/v1/identity`,
+    BETTER_AUTH_SECRET: randomBytes(32).toString('hex'),
     POLICY_CLIENT_SECRET: randomBytes(32).toString('hex'),
     PAYMENTS_CLIENT_SECRET: randomBytes(32).toString('hex'),
     PAYMENTS_OPERATOR_SECRET: randomBytes(32).toString('hex'),

@@ -18,11 +18,10 @@ export class Readiness {
       );
   }
 }
+/** Identity è pronto se pubblica le sue chiavi pubbliche. */
 export async function probeIdentity(issuer: string) {
-  const response = await fetch(`${issuer}/.well-known/openid-configuration`, {
-    signal: AbortSignal.timeout(2000),
-  });
-  if (!response.ok || (await response.json()).issuer !== issuer)
+  const response = await fetch(`${issuer}/jwks`, { signal: AbortSignal.timeout(2000) });
+  if (!response.ok || !Array.isArray((await response.json()).keys))
     throw new Error('Identity unavailable');
 }
 

@@ -21,7 +21,7 @@ export async function paymentsFixture() {
     await cleanBroker(namespace);
   }
   try {
-    booking = await bookingFixture(namespace, 0, { OIDC_ISSUER: identity.issuer });
+    booking = await bookingFixture(namespace, 0, { IDENTITY_ISSUER: identity.issuer });
     persistence = await paymentsDatabase();
     app = await createApplication(
       AppModule.configure({
@@ -29,7 +29,7 @@ export async function paymentsFixture() {
         BOOKING_URL: booking.origin,
         AMQP_URL: process.env.AMQP_URL,
         MESSAGE_NAMESPACE: namespace,
-        OIDC_ISSUER: identity.issuer,
+        IDENTITY_ISSUER: identity.issuer,
         PAYMENTS_CLIENT_SECRET: identity.serviceSecret,
         PAYMENT_PROVIDER: 'fake',
       }),

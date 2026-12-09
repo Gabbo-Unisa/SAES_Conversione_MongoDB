@@ -7,7 +7,7 @@ export class AdmissionPolicy {
 
   constructor(private readonly config: TicketsConfig) {
     this.identity = new ClientCredentials(
-      config.OIDC_ISSUER,
+      config.IDENTITY_ISSUER,
       'eventflow-policy',
       config.POLICY_CLIENT_SECRET,
     );

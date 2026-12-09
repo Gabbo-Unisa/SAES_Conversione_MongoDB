@@ -36,7 +36,7 @@ export class AppModule {
         },
         {
           provide: TokenVerifier,
-          useFactory: () => new TokenVerifier(config.OIDC_ISSUER, 'eventflow-tickets'),
+          useFactory: () => new TokenVerifier(config.IDENTITY_ISSUER, 'eventflow-tickets'),
         },
         { provide: QrCredentials, useFactory: () => new QrCredentials(config.TICKET_QR_KEYS) },
         IssueTickets,

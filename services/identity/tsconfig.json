@@ -1,0 +1,14 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    // Better Auth è solo ESM: con "nodenext" TypeScript legge i suoi tipi, e Node 24 lo carica
+    // anche da un servizio CommonJS come gli altri (require di un modulo ESM).
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "experimentalDecorators": true,
+    "emitDecoratorMetadata": true,
+    "outDir": "dist",
+    "rootDir": "src"
+  },
+  "include": ["src/**/*.ts"]
+}

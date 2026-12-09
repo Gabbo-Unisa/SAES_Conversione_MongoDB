@@ -10,7 +10,7 @@ import { ProcessRefund } from '../../services/payments/dist/refunds/process.js';
 async function human(fixture, subject) {
   return fixture.identity.token(subject, {
     aud: 'eventflow-payments',
-    realm_access: { roles: ['ops-view', 'ops-recover'] },
+    roles: ['ops-view', 'ops-recover'],
   });
 }
 

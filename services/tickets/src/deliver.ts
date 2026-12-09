@@ -10,7 +10,7 @@ export class DeliverTickets {
 
   constructor(private readonly config: TicketsConfig) {
     this.identity = new ClientCredentials(
-      config.OIDC_ISSUER,
+      config.IDENTITY_ISSUER,
       'eventflow-ticket-delivery',
       config.TICKET_DELIVERY_CLIENT_SECRET,
     );

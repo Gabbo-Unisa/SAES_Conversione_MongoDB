@@ -151,7 +151,7 @@ test(
       const authorization =
         'Bearer ' +
         (await new ClientCredentials(
-          process.env.OIDC_ISSUER,
+          process.env.IDENTITY_ISSUER,
           'eventflow-mail-operator',
           process.env.MAIL_OPERATOR_SECRET,
         ).token());

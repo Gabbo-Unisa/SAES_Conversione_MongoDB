@@ -105,7 +105,7 @@ Non serve compilare altro:
 
 - in **Branding**, logo, home page, informativa sulla privacy e domini autorizzati servono solo
   per la verifica del marchio (Parte 5);
-- in **Accesso ai dati** non va aggiunto niente: Keycloak chiede solo nome, cognome ed email
+- in **Accesso ai dati** non va aggiunto niente: Identity chiede solo nome, cognome ed email
   (`openid`, `email`, `profile`), che Google concede sempre.
 
 ## Parte 3 — Creare il client OAuth
@@ -120,7 +120,7 @@ Il client è la "carta d'identità" del nostro sito presso Google.
    | Campo | Cosa scrivere |
    |---|---|
    | Tipo di applicazione (Application type) | **Applicazione web** (Web application) |
-   | Nome (Name) | `SAES-OPS Keycloak`: lo vedi solo tu, nella console |
+   | Nome (Name) | `SAES-OPS`: lo vedi solo tu, nella console |
    | Origini JavaScript autorizzate (Authorized JavaScript origins) | lascia vuoto |
    | URI di reindirizzamento autorizzati (Authorized redirect URIs) | vedi il passo 4 |
 
@@ -130,7 +130,7 @@ Il client è la "carta d'identità" del nostro sito presso Google.
    esattamente questo indirizzo:
 
    ```
-   http://localhost:8080/auth/realms/eventflow/broker/google/endpoint
+   http://localhost:8080/api/v1/identity/callback/google
    ```
 
    È l'indirizzo a cui Google rimanda l'utente dopo che ha scelto l'account. Deve essere identico,
@@ -141,7 +141,7 @@ Il client è la "carta d'identità" del nostro sito presso Google.
    esempio:
 
    ```
-   https://parole-a-caso.trycloudflare.com/auth/realms/eventflow/broker/google/endpoint
+   https://parole-a-caso.trycloudflare.com/api/v1/identity/callback/google
    ```
 
    Regole di Google:
@@ -219,14 +219,15 @@ Apri **Pubblico** (Audience). In «Stato di pubblicazione» (Publishing status) 
 ## Parte 6 — Provare
 
 1. Apri <http://localhost:8080> e clicca **Accedi** in alto a destra.
-2. Sotto email e password compare «oppure accedi con» e il pulsante **Google**. Cliccalo.
+2. Sotto email e password compare «oppure» e il pulsante **Accedi con Google**. Cliccalo.
 3. Google mostra «Scegli un account» con gli account del browser. Scegli il tuo.
 4. La prima volta Google può chiedere di confermare che SAES-OPS riceva nome, email e foto del
    profilo. Clicca **Continua**.
 5. Torni su SAES-OPS già dentro, con il tuo nome. Casi particolari:
-   - se l'email era già registrata con una password, Keycloak chiede prima di collegare i due
-     account: inserisci la password di SAES-OPS;
-   - se a Google manca il cognome, Keycloak lo chiede in una pagina «Aggiorna le informazioni».
+   - se l'email era già registrata con una password, ritrovi lo stesso account: Google ha già
+     verificato che l'email è tua, quindi Identity collega i due modi di accesso;
+   - se a Google manca il cognome (succede quando nell'account Google non è compilato), il sito
+     mostra «Completa il profilo» e chiede nome e cognome prima di proseguire.
 
 ## Problemi frequenti
 

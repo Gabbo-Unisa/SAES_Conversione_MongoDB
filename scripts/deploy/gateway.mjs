@@ -4,7 +4,7 @@
  * Smista le richieste che arrivano sulla porta del sito:
  *   /api/...       → BFF (API Gateway dell'architettura, controlla sessione e ruoli)
  *   /organizer/... → area degli organizzatori e dello staff
- *   /auth/...      → Keycloak (pagine di accesso e registrazione)
+ *   /api/v1/identity/... → Identity (Better Auth: accesso, registrazione, Google)
  *   /mail/...      → Mailpit (casella delle email di prova)
  *   tutto il resto → sito pubblico per i clienti
  */
@@ -15,7 +15,7 @@ const gateway = createGateway({
   bff: process.env.BFF_URL ?? 'http://bff:4000',
   storefront: process.env.STOREFRONT_URL ?? 'http://storefront:3000',
   organizer: process.env.ORGANIZER_URL ?? 'http://organizer:3001',
-  identity: process.env.IDENTITY_UPSTREAM ?? 'http://keycloak:8080',
+  identity: process.env.IDENTITY_UPSTREAM ?? 'http://identity:4005',
   mail: process.env.MAIL_UPSTREAM ?? 'http://mailpit:8025',
   canonicalOrigin: process.env.PUBLIC_ORIGIN,
 });

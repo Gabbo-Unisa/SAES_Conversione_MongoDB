@@ -9,7 +9,7 @@ export async function operatorSession(
 ) {
   const accessToken = await identity.token(subject, {
       aud: ['eventflow-payments', 'eventflow-booking', 'eventflow-catalog', 'eventflow-tickets'],
-      realm_access: { roles },
+      roles,
     }),
     csrf = 'x'.repeat(43);
   const id = await replica.store.create({

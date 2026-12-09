@@ -46,7 +46,7 @@ export async function catalogFixture(overrides = {}) {
     const issuer = `http://127.0.0.1:${jwks.address().port}`;
     app = await createApplication(
       AppModule.configure({
-        OIDC_ISSUER: issuer,
+        IDENTITY_ISSUER: issuer,
         CATALOG_DATABASE_URL: url.href,
         CATALOG_INVITATION_KEY: process.env.CATALOG_INVITATION_KEY,
         PUBLIC_ORIGIN: process.env.PUBLIC_ORIGIN,

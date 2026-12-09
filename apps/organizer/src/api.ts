@@ -12,6 +12,11 @@ export type { Schemas } from '@eventflow/api-client';
 export async function loadSession() {
   const session = await api.getSession();
   api.setCsrfToken(session.user ? session.csrfToken : '');
+  // Account Google senza cognome: il sito dei clienti chiede nome e cognome, poi si torna qui.
+  if (session.user?.profileComplete === false)
+    location.replace(
+      `/completa-profilo?returnTo=${encodeURIComponent(location.pathname + location.search)}`,
+    );
   if (!session.user) {
     clearOperatorRequests();
     queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== 'session' });

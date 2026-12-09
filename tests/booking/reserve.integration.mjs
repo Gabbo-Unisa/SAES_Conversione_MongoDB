@@ -18,7 +18,7 @@ const reserve = (token, saleId, seatIds, key = randomUUID()) =>
   request('/api/v1/orders', token, 'POST', { saleId, seatIds }, key);
 before(async () => {
   identity = await testIdentity();
-  fixture = await bookingFixture(namespace, 0, { OIDC_ISSUER: identity.issuer });
+  fixture = await bookingFixture(namespace, 0, { IDENTITY_ISSUER: identity.issuer });
   buyer = await identity.token();
 });
 after(async () => {

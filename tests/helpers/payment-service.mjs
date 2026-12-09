@@ -21,7 +21,7 @@ export async function paymentService(namespace, bookingUrl, overrides = {}) {
         BOOKING_URL: bookingUrl,
         AMQP_URL: process.env.AMQP_URL,
         MESSAGE_NAMESPACE: namespace,
-        OIDC_ISSUER: process.env.OIDC_ISSUER,
+        IDENTITY_ISSUER: process.env.IDENTITY_ISSUER,
         PAYMENTS_CLIENT_SECRET: process.env.PAYMENTS_CLIENT_SECRET,
         PAYMENT_PROVIDER: 'fake',
         ...overrides,

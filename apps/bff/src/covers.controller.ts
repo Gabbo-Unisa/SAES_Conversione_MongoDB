@@ -21,7 +21,7 @@ import {
 } from '@eventflow/event-contracts';
 import { ApiError } from '@eventflow/service-runtime';
 import { AuthService } from './auth/auth.service';
-import type { Session } from './auth/session-store';
+import type { Session } from './auth/identity-client';
 
 const COVER_UPLOAD_RATE_LIMIT = 8;
 const COVER_PROXY_TIMEOUT_MS = 20_000;

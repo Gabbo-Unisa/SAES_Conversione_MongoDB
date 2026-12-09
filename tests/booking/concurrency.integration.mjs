@@ -31,7 +31,7 @@ async function startReplica() {
 }
 before(async () => {
   identity = await testIdentity();
-  fixture = await bookingFixture(namespace, 0, { OIDC_ISSUER: identity.issuer });
+  fixture = await bookingFixture(namespace, 0, { IDENTITY_ISSUER: identity.issuer });
   await fixture.app.get(OrderSweeper).stop();
   await startReplica();
 });

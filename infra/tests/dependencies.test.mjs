@@ -112,13 +112,7 @@ test('S3 requires authentication and stores an object through its signed API', a
   }
 });
 
-test('Keycloak publishes OIDC discovery and Mailpit accepts API requests', async () => {
-  const oidc = await fetch(
-    `${process.env.KEYCLOAK_URL}/realms/master/.well-known/openid-configuration`,
-    { signal: AbortSignal.timeout(10000) },
-  );
-  assert.equal(oidc.status, 200);
-  assert.equal((await oidc.json()).issuer, `${process.env.KEYCLOAK_URL}/realms/master`);
+test('Mailpit accepts API requests', async () => {
   const mail = await fetch(`${process.env.MAILPIT_URL}/api/v1/messages`, {
     signal: AbortSignal.timeout(5000),
   });

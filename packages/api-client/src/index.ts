@@ -16,6 +16,7 @@ export const sessionSchema = z.union([
       email: z.email(),
       emailVerified: z.boolean(),
       name: z.string(),
+      profileComplete: z.boolean().exactOptional(),
     }),
     csrfToken: z.string().min(1),
   }),

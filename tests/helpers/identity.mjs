@@ -7,17 +7,18 @@ export async function testIdentity() {
   const serviceSecret = 'isolated-test-client-secret-32-characters';
   const server = createServer(async (req, res) => {
     res.setHeader('content-type', 'application/json');
-    if (req.method === 'POST' && req.url.endsWith('/protocol/openid-connect/token')) {
+    // Finto Identity: token dei servizi su /service-token, chiavi pubbliche su ogni altro indirizzo.
+    if (req.method === 'POST' && req.url.endsWith('/service-token')) {
       const chunks = [];
       for await (const chunk of req) chunks.push(chunk);
-      const fields = new URLSearchParams(Buffer.concat(chunks).toString());
-      const client = fields.get('client_id');
+      const fields = JSON.parse(Buffer.concat(chunks).toString() || '{}');
+      const client = fields.clientId;
       const roles = {
         'eventflow-payments': 'booking-payments',
         'eventflow-ticket-delivery': 'booking-ticket-delivery',
         'eventflow-policy': 'policy-check',
       };
-      if (!Object.hasOwn(roles, client) || fields.get('client_secret') !== serviceSecret) {
+      if (!Object.hasOwn(roles, client) || fields.clientSecret !== serviceSecret) {
         res.writeHead(401);
         res.end('{}');
         return;
@@ -27,7 +28,7 @@ export async function testIdentity() {
         iss: issuer,
         aud: 'eventflow-booking',
         azp: client,
-        realm_access: { roles: [roles[client]] },
+        roles: [roles[client]],
       })
         .setProtectedHeader({ alg: 'RS256', kid: 'test-key' })
         .setIssuedAt()

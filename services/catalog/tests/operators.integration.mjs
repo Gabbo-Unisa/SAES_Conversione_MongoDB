@@ -5,7 +5,7 @@ import { catalogFixture } from './fixture.mjs';
 test('catalog operator mail listing is role protected, paginated and contains no invitation credentials', async () => {
   const fixture = await catalogFixture({ MAIL_DELIVERY_DISABLED: 'true' });
   try {
-    const viewer = await fixture.token({ realm_access: { roles: ['ops-view'] } });
+    const viewer = await fixture.token({ roles: ['ops-view'] });
     for (let i = 0; i < 3; i++)
       await fixture.db.deliveryJob.create({
         data: {
@@ -48,7 +48,7 @@ test('catalog operator mail listing is role protected, paginated and contains no
     assert.equal(completed.body.actions.length, 1);
     const retryId = randomUUID();
     await fixture.db.deliveryJob.create({ data: { id: retryId, state: 'DEAD', attempts: 4 } });
-    const operator = await fixture.token({ realm_access: { roles: ['ops-view', 'ops-recover'] } }),
+    const operator = await fixture.token({ roles: ['ops-view', 'ops-recover'] }),
       snapshot = (await fixture.request(`/internal/ops/issues/mail/${retryId}`, operator)).body;
     const key = randomUUID(),
       retried = await fixture.request(

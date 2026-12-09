@@ -117,13 +117,13 @@ export class AppModule {
             readiness.register('postgres', () =>
               db.eventDraft.count({ where: { id: '00000000-0000-0000-0000-000000000000' } }),
             );
-            readiness.register('identity', () => probeIdentity(config.OIDC_ISSUER));
+            readiness.register('identity', () => probeIdentity(config.IDENTITY_ISSUER));
             return readiness;
           },
         },
         {
           provide: TokenVerifier,
-          useFactory: () => new TokenVerifier(config.OIDC_ISSUER, 'eventflow-catalog'),
+          useFactory: () => new TokenVerifier(config.IDENTITY_ISSUER, 'eventflow-catalog'),
         },
         {
           provide: OrganizationService,

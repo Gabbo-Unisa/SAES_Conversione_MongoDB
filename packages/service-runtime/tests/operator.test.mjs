@@ -9,7 +9,7 @@ test('operator permissions require a verified human, correct audience and indepe
   const token = (claims) =>
     identity.token('human-operator', { aud: 'eventflow-payments', ...claims });
   try {
-    const viewer = await token({ realm_access: { roles: ['ops-view'] } });
+    const viewer = await token({ roles: ['ops-view'] });
     assert.deepEqual(await verifier.operator(`Bearer ${viewer}`), {
       subject: 'human-operator',
       canRecover: false,
@@ -18,19 +18,19 @@ test('operator permissions require a verified human, correct audience and indepe
       verifier.operator(`Bearer ${viewer}`, true),
       (error) => error.getStatus() === 403,
     );
-    const operator = await token({ realm_access: { roles: ['ops-view', 'ops-recover'] } });
+    const operator = await token({ roles: ['ops-view', 'ops-recover'] });
     assert.equal((await verifier.operator(`Bearer ${operator}`, true)).canRecover, true);
     for (const iat of [Math.floor(Date.now() / 1000) - 301, Math.floor(Date.now() / 1000) + 60])
       await assert.rejects(
-        verifier.operator(`Bearer ${await token({ iat, realm_access: { roles: ['ops-view'] } })}`),
+        verifier.operator(`Bearer ${await token({ iat, roles: ['ops-view'] })}`),
         (error) => error.getStatus() === 401,
       );
     for (const claims of [
       {},
-      { realm_access: { roles: ['ops-recover'] } },
-      { realm_access: { roles: ['ops-view'] }, azp: 'eventflow-operator' },
-      { realm_access: { roles: ['ops-view'] }, email_verified: false },
-      { realm_access: { roles: ['ops-view'] }, aud: 'foreign' },
+      { roles: ['ops-recover'] },
+      { roles: ['ops-view'], azp: 'eventflow-operator' },
+      { roles: ['ops-view'], email_verified: false },
+      { roles: ['ops-view'], aud: 'foreign' },
     ]) {
       await assert.rejects(verifier.operator(`Bearer ${await token(claims)}`), (error) =>
         [401, 403].includes(error.getStatus()),

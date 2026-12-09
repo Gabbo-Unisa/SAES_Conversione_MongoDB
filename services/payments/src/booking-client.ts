@@ -9,14 +9,14 @@ export class BookingClient {
   private async serviceToken() {
     if (this.token && this.token.expires > Date.now()) return this.token.value;
     try {
-      const response = await fetch(`${this.config.OIDC_ISSUER}/protocol/openid-connect/token`, {
+      const response = await fetch(`${this.config.IDENTITY_ISSUER}/service-token`, {
         method: 'POST',
         redirect: 'error',
         signal: AbortSignal.timeout(3000),
-        body: new URLSearchParams({
-          client_id: 'eventflow-payments',
-          grant_type: 'client_credentials',
-          client_secret: this.config.PAYMENTS_CLIENT_SECRET,
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          clientId: 'eventflow-payments',
+          clientSecret: this.config.PAYMENTS_CLIENT_SECRET,
         }),
       });
       if (!response.ok) throw new Error('Machine identity unavailable');

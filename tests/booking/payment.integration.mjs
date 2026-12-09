@@ -19,7 +19,7 @@ const namespace = `eventflow-test-${randomUUID()}`;
 let fixture, identity, buyer, confirmer, authorization;
 before(async () => {
   identity = await testIdentity();
-  fixture = await bookingFixture(namespace, 0, { OIDC_ISSUER: identity.issuer });
+  fixture = await bookingFixture(namespace, 0, { IDENTITY_ISSUER: identity.issuer });
   buyer = await identity.token();
   confirmer = fixture.app.get(ConfirmPayment);
   authorization = fixture.app.get(PaymentAuthorization);
@@ -67,12 +67,12 @@ test('only scoped Payments identity authorizes the owned payable snapshot', asyn
   assert.equal((await request(path, buyer)).status, 403);
   const policy = await identity.token('service-policy', {
     azp: 'eventflow-policy',
-    realm_access: { roles: ['policy-check'] },
+    roles: ['policy-check'],
   });
   assert.equal((await request(path, policy)).status, 403);
   const service = await identity.token('service-payments', {
     azp: 'eventflow-payments',
-    realm_access: { roles: ['booking-payments'] },
+    roles: ['booking-payments'],
   });
   assert.equal((await request(path, service)).body.amountMinor, order.totalMinor);
   assert.equal(

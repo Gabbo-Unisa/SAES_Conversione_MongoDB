@@ -32,7 +32,7 @@ before(async () => {
     PAYMENTS_DATABASE_URL: persistence.url,
     AMQP_URL: process.env.AMQP_URL,
     MESSAGE_NAMESPACE: namespace,
-    OIDC_ISSUER: process.env.OIDC_ISSUER,
+    IDENTITY_ISSUER: process.env.IDENTITY_ISSUER,
     BOOKING_URL: 'http://127.0.0.1:1',
     PAYMENTS_CLIENT_SECRET: 'synthetic-machine-identity-secret',
     PAYMENT_PROVIDER: 'stripe',

@@ -1,0 +1,141 @@
+import { createHash } from 'node:crypto';
+import { z } from 'zod';
+import { ApiError } from '@eventflow/service-runtime';
+import type { AuthConfig } from './config';
+
+/** Indirizzo di Better Auth dentro Identity (uguale a quello pubblico dietro al gateway). */
+export const IDENTITY_BASE_PATH = '/api/v1/identity';
+
+/** Per quanto il BFF riusa la risposta di Identity prima di richiederla. */
+const SESSION_CACHE_MS = 60_000;
+/** Un token viene sostituito almeno un minuto prima che scada. */
+const TOKEN_MARGIN_MS = 60_000;
+const SESSION_CACHE_LIMIT = 10_000;
+
+export const identitySchema = z.object({
+  sub: z.string().min(1),
+  email: z.email(),
+  emailVerified: z.boolean(),
+  name: z.string(),
+  /** False se mancano nome o cognome (per esempio un account Google senza cognome). */
+  profileComplete: z.boolean().optional(),
+});
+export type Identity = z.infer<typeof identitySchema>;
+
+/** La sessione come la vede il resto del BFF: chi è l'utente e il token da girare ai servizi. */
+export type Session = { id: string; user: Identity; accessToken: string; csrf: string };
+
+const sessionResponseSchema = z
+  .object({
+    session: z.object({ id: z.string().min(1), expiresAt: z.coerce.date() }),
+    user: z.object({
+      id: z.string().min(1),
+      email: z.email(),
+      emailVerified: z.boolean(),
+      name: z.string(),
+      givenName: z.string().nullish(),
+      familyName: z.string().nullish(),
+    }),
+  })
+  .nullable();
+
+const digest = (value: string) => createHash('sha256').update(value).digest('base64url');
+
+/**
+ * Token contro il CSRF, legato alla sessione: deriva dal cookie, che uno script di un altro sito non
+ * può leggere (è HttpOnly). La pagina lo riceve da /api/v1/auth/session e lo rimanda nelle modifiche.
+ */
+export const csrfToken = (sessionToken: string) => digest(`saes-csrf:${sessionToken}`);
+
+function tokenExpiry(jwt: string) {
+  const payload = z
+    .object({ exp: z.number() })
+    .parse(JSON.parse(Buffer.from(jwt.split('.')[1] ?? '', 'base64url').toString()));
+  return payload.exp * 1000;
+}
+
+const unavailable = () =>
+  new ApiError(503, 'IDENTITY_UNAVAILABLE', 'L’accesso non è disponibile al momento. Riprova.');
+
+/**
+ * Parla con Identity per conto del BFF. Il browser ha il cookie di sessione di Better Auth; il BFF
+ * lo gira a Identity e riceve l'utente e un token di 5 minuti (header set-auth-jwt) da mandare ai
+ * servizi. La risposta resta in memoria al massimo un minuto.
+ */
+export class IdentityClient {
+  private readonly cache = new Map<string, { session: Session; until: number }>();
+  constructor(private readonly config: AuthConfig) {}
+
+  async session(cookieName: string, sessionToken: string): Promise<Session | null> {
+    const key = digest(sessionToken);
+    const cached = this.cache.get(key);
+    if (cached && cached.until > Date.now()) return cached.session;
+    this.cache.delete(key);
+    let response: Response;
+    try {
+      response = await fetch(`${this.config.IDENTITY_URL}${IDENTITY_BASE_PATH}/get-session`, {
+        headers: { cookie: `${cookieName}=${sessionToken}` },
+        redirect: 'error',
+        signal: AbortSignal.timeout(3000),
+      });
+    } catch {
+      throw unavailable();
+    }
+    if (response.status === 401) return null;
+    if (!response.ok) throw unavailable();
+    const body = sessionResponseSchema.safeParse(await response.json().catch(() => undefined));
+    if (!body.success) throw unavailable();
+    if (!body.data) return null;
+    const accessToken = response.headers.get('set-auth-jwt');
+    if (!accessToken) throw unavailable();
+    const session: Session = {
+      id: body.data.session.id,
+      user: {
+        sub: body.data.user.id,
+        email: body.data.user.email.toLowerCase(),
+        emailVerified: body.data.user.emailVerified,
+        name: body.data.user.name,
+        profileComplete: Boolean(body.data.user.givenName && body.data.user.familyName),
+      },
+      accessToken,
+      csrf: csrfToken(sessionToken),
+    };
+    const until = Math.min(
+      Date.now() + SESSION_CACHE_MS,
+      tokenExpiry(accessToken) - TOKEN_MARGIN_MS,
+      body.data.session.expiresAt.getTime(),
+    );
+    // Un profilo incompleto sta per essere completato: si richiede ogni volta, così nome e cognome
+    // arrivano nel token appena salvati.
+    if (!session.user.profileComplete) return session;
+    if (this.cache.size >= SESSION_CACHE_LIMIT) {
+      const oldest = this.cache.keys().next().value;
+      if (oldest) this.cache.delete(oldest);
+    }
+    this.cache.set(key, { session, until });
+    return session;
+  }
+
+  /** Chiude la sessione su Identity. Restituisce i cookie (scaduti) da rimandare al browser. */
+  async signOut(cookieName: string, sessionToken: string): Promise<string[]> {
+    this.cache.delete(digest(sessionToken));
+    try {
+      const response = await fetch(`${this.config.IDENTITY_URL}${IDENTITY_BASE_PATH}/sign-out`, {
+        method: 'POST',
+        headers: {
+          cookie: `${cookieName}=${sessionToken}`,
+          origin: this.config.PUBLIC_ORIGIN,
+          'content-type': 'application/json',
+        },
+        body: '{}',
+        redirect: 'error',
+        signal: AbortSignal.timeout(3000),
+      });
+      await response.body?.cancel();
+      return response.ok ? response.headers.getSetCookie() : [];
+    } catch {
+      // Anche se Identity non risponde, il browser perde il cookie: l'uscita vale comunque.
+      return [];
+    }
+  }
+}

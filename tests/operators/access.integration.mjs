@@ -5,7 +5,7 @@ import { testIdentity } from '../helpers/identity.mjs';
 
 test('BFF operator access uses signed roles and its session, never browser actor headers or machine tokens', async () => {
   const identity = await testIdentity();
-  const fixture = await realtimeFixture({ OIDC_ISSUER: identity.issuer });
+  const fixture = await realtimeFixture({ IDENTITY_ISSUER: identity.issuer });
   try {
     const replica = await fixture.start();
     const request = (cookie) =>
@@ -26,7 +26,7 @@ test('BFF operator access uses signed roles and its session, never browser actor
       const accessToken = await identity.token('human', {
         aud: 'eventflow-payments',
         azp,
-        realm_access: { roles },
+        roles,
       });
       const id = await replica.store.create({
         user: { sub: 'human', email: 'human@eventflow.test', emailVerified: true, name: 'Human' },

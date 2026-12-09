@@ -11,7 +11,7 @@ before(async () => {
   operator = await fixture.identity.token('operator', {
     aud: 'eventflow-payments',
     azp: 'eventflow-operator',
-    realm_access: { roles: ['payments-reconcile'] },
+    roles: ['payments-reconcile'],
   });
 });
 after(async () => {
@@ -28,12 +28,12 @@ test('operator role is separate from buyers, Payments identity and a forged role
     await fixture.identity.token('machine', {
       aud: 'eventflow-payments',
       azp: 'eventflow-payments',
-      realm_access: { roles: ['payments-reconcile'] },
+      roles: ['payments-reconcile'],
     }),
     await fixture.identity.token('operator-without-role', {
       aud: 'eventflow-payments',
       azp: 'eventflow-operator',
-      realm_access: { roles: [] },
+      roles: [],
     }),
   ]) {
     const response = await request(

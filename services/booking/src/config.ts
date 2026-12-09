@@ -4,7 +4,7 @@ export function readBookingConfig(env: NodeJS.ProcessEnv) {
   return z
     .object({
       ...workloadConfig,
-      OIDC_ISSUER: z.url(),
+      IDENTITY_ISSUER: z.url(),
       CATALOG_URL: z.url(),
       POLICY_CLIENT_SECRET: z.string().min(32),
       BOOKING_CONTACT_KEY: z.string().regex(/^[a-f0-9]{64}$/),

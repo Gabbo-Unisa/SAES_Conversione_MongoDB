@@ -9,7 +9,7 @@ raggiungibile dal browser, dove più persone possono entrare insieme: clienti, o
 
 ## Cosa parte
 
-Un solo comando avvia 18 container. `secrets`, `stripe-secret` e `setup` fanno il loro lavoro e si
+Un solo comando avvia 21 container. `secrets`, `stripe-secret` e `setup` fanno il loro lavoro e si
 fermano; `stripe` resta acceso solo se hai configurato Stripe (vedi la sezione 6). Solo il **gateway** ha una porta aperta verso l'esterno
 (la 8080): tutti gli altri si parlano in una rete privata di Docker.
 
@@ -18,12 +18,13 @@ fermano; `stripe` resta acceso solo se hai configurato Stripe (vedi la sezione 6
 | `secrets` | La prima volta genera password e chiavi casuali; poi si ferma |
 | `postgres` | PostgreSQL, con un database separato per ogni microservizio |
 | `rabbitmq` | Messaggi asincroni tra i servizi |
-| `redis` | Sessioni degli utenti collegati |
-| `keycloak` | Accesso e registrazione (pagine sotto `/auth`) |
+| `mongo1`, `mongo2`, `mongo3` | MongoDB: tre copie in replica set, un database per ogni servizio |
+| `redis` | Limiti di richieste e aggiornamenti in tempo reale |
 | `s3` | Archivio delle locandine degli eventi (SeaweedFS) |
 | `mailpit` | Cattura le email di prova (casella sotto `/mail`) |
 | `stripe-secret` | Chiede a Stripe il segreto dei webhook, se Stripe è configurato; poi si ferma |
-| `setup` | Crea le tabelle (migrazioni) e configura Keycloak; poi si ferma |
+| `setup` | Prepara MongoDB, crea le tabelle di PostgreSQL (migrazioni) e gli account di prova; poi si ferma |
+| `identity` | Account, accesso, registrazione e accesso con Google (Better Auth), token per i servizi |
 | `catalog`, `booking`, `payments`, `tickets` | I microservizi di EventFlow |
 | `bff` | L'API Gateway dell'architettura: sessioni, token, smistamento |
 | `storefront` | Sito dei clienti (Next.js) |
@@ -66,8 +67,9 @@ cd saes
 
 ## 3. Dire al sistema il suo indirizzo
 
-Il sito deve conoscere l'indirizzo con cui gli utenti lo aprono: serve al login, perché Keycloak
-rimanda il browser a quell'indirizzo dopo l'accesso.
+Il sito deve conoscere l'indirizzo con cui gli utenti lo aprono: serve al login, perché Identity
+accetta l'accesso solo da quell'indirizzo e Google rimanda il browser lì dopo la scelta
+dell'account.
 
 ```bash
 echo "SITE_URL=http://192.168.1.50:8080" > .env
@@ -78,13 +80,13 @@ echo "SITE_URL=http://192.168.1.50:8080" > .env
 - Se non crei il file, il sito funziona solo da `http://localhost:8080`, cioè dal server stesso.
 - Per cambiare porta aggiungi anche `SITE_PORT=9000` e usa la stessa porta in `SITE_URL`.
 - Se il sistema è già avviato e cambi `SITE_URL`, serve `docker compose up -d --force-recreate`:
-  un semplice `up -d` riscrive la configurazione ma non riavvia Keycloak e i servizi, che
+  un semplice `up -d` riscrive la configurazione ma non riavvia Identity e gli altri servizi, che
   continuerebbero a usare il vecchio indirizzo.
 - Vale anche sul tuo PC con Docker Desktop: con l'IP del PC nella rete locale (`ipconfig`, voce
   "Indirizzo IPv4") i colleghi collegati alla stessa rete aprono il sito da quell'indirizzo.
 - Se qualcuno apre il sito da un altro indirizzo (per esempio `localhost`), il gateway lo rimanda
-  a `SITE_URL`. Senza questo rimando il login falliva con `LOGIN_EXPIRED`: il cookie del login
-  restava su un indirizzo e il ritorno da Keycloak arrivava sull'altro.
+  a `SITE_URL`. Senza questo rimando il cookie di sessione resterebbe su un indirizzo e il
+  ritorno da Google arriverebbe sull'altro.
 
 ### Se cambi rete (PC con Docker Desktop)
 
@@ -280,10 +282,10 @@ docker compose down -v
 
 - **Dopo il login torni su `localhost`:** `SITE_URL` non è impostato o è sbagliato. Correggi `.env`
   e rilancia `docker compose up -d --force-recreate`. Tutti i container ripartono: `secrets` e
-  `setup` aggiornano la configurazione (anche gli indirizzi consentiti in Keycloak) e gli altri
-  la rileggono.
+  `setup` aggiornano la configurazione (anche l'indirizzo accettato da Identity) e gli altri la
+  rileggono.
 - **Un container non diventa `healthy`:** guarda i suoi log con `docker compose logs <nome>`.
-- **`setup` è `Exited (1)`:** leggi `docker compose logs setup`. Di solito PostgreSQL o Keycloak
+- **`setup` è `Exited (1)`:** leggi `docker compose logs setup`. Di solito PostgreSQL o MongoDB
   non erano ancora pronti: rilancia `docker compose up -d`.
 
 ## Da dove vengono questi file

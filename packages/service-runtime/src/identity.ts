@@ -2,12 +2,15 @@ import { createRemoteJWKSet, errors, jwtVerify, type JWTPayload } from 'jose';
 import { z } from 'zod';
 import { ApiError } from './http';
 
+/** Ruoli dell'account o del servizio, scritti da Identity nel token. */
+const rolesSchema = z.object({ roles: z.array(z.string()) });
+
 export type UserIdentity = {
   subject: string;
   email: string;
   emailVerified: boolean;
   name: string;
-  /** Nome e cognome dell'account (Keycloak li prende dalla registrazione o da Google). */
+  /** Nome e cognome dell'account (Identity li prende dalla registrazione o da Google). */
   givenName: string | null;
   familyName: string | null;
 };
@@ -29,7 +32,8 @@ export class TokenVerifier {
     const insecure = process.env['ALLOW_INSECURE_HTTP'] === 'true';
     if (url.protocol !== 'https:' && !(url.protocol === 'http:' && (loopback || insecure)))
       throw new Error('Invalid issuer transport');
-    this.keys = createRemoteJWKSet(new URL(`${issuer}/protocol/openid-connect/certs`), {
+    // Chiavi pubbliche di Identity (Better Auth): con queste si controlla la firma dei token.
+    this.keys = createRemoteJWKSet(new URL(`${issuer}/jwks`), {
       timeoutDuration: 2000,
     });
   }
@@ -72,7 +76,7 @@ export class TokenVerifier {
   }
   async operator(authorization: string | undefined, recover = false) {
     const claims = await this.verify(authorization);
-    const roles = z.object({ roles: z.array(z.string()) }).safeParse(claims.realm_access);
+    const roles = rolesSchema.safeParse(claims);
     if (
       claims.azp !== 'eventflow-bff' ||
       !claims.sub ||
@@ -96,7 +100,7 @@ export class TokenVerifier {
   }
   async service(authorization: string | undefined, clientId: string, role: string) {
     const claims = await this.verify(authorization);
-    const roles = z.object({ roles: z.array(z.string()) }).safeParse(claims.realm_access);
+    const roles = rolesSchema.safeParse(claims);
     if (
       !claims.sub ||
       claims.azp !== clientId ||

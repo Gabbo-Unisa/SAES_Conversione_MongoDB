@@ -5,9 +5,9 @@ export const AUTH_CONFIG = Symbol('AUTH_CONFIG');
 const httpUrl = z.url().refine((value) => ['http:', 'https:'].includes(new URL(value).protocol));
 const schema = z.object({
   PUBLIC_ORIGIN: httpUrl,
-  OIDC_ISSUER: httpUrl,
-  OIDC_CLIENT_ID: z.string().min(1),
-  OIDC_CLIENT_SECRET: z.string().min(32),
+  // Emittente dei token (indirizzo pubblico di Identity) e indirizzo interno di Identity.
+  IDENTITY_ISSUER: httpUrl,
+  IDENTITY_URL: httpUrl.default(localServiceOrigin('identity')),
   REDIS_URL: z.string().startsWith('redis'),
   SESSION_PREFIX: z
     .string()
@@ -42,7 +42,7 @@ export type AuthConfig = ReturnType<typeof readAuthConfig>;
 export function readAuthConfig(env: NodeJS.ProcessEnv) {
   const values = schema.parse(env);
   const origin = new URL(values.PUBLIC_ORIGIN);
-  const issuer = new URL(values.OIDC_ISSUER);
+  const issuer = new URL(values.IDENTITY_ISSUER);
   if (
     origin.pathname !== '/' ||
     origin.search ||
