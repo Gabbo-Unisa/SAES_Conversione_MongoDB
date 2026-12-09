@@ -8,18 +8,50 @@
 # Istruzioni complete: docs/DEPLOY.md
 name: saes
 
+# Nome dell'immagine: con SAES_IMAGE nel file .env si tengono due copie del progetto sullo stesso
+# PC, ognuna con la sua immagine (insieme a COMPOSE_PROJECT_NAME e SITE_PORT).
 x-app: &app
-  image: saes-ops:latest
+  image: ${SAES_IMAGE:-saes-ops:latest}
   build: .
   init: true
   restart: unless-stopped
   volumes:
     - config:/config:ro
 
-# I servizi partono dopo il setup (database e Keycloak pronti) e con RabbitMQ attivo.
+# I servizi partono dopo il setup (database, MongoDB e Keycloak pronti) e con RabbitMQ attivo.
 x-ready: &ready
   setup: { condition: service_completed_successfully }
   rabbitmq: { condition: service_healthy }
+
+# Le tre copie di MongoDB (vedi mongo1). Ognuna copia la chiave comune in un file che può leggere
+# solo lei, come vuole MongoDB. Cache piccola: sullo stesso PC girano tutte e tre.
+x-mongod: &mongod
+  image: mongo:8.0.40@sha256:c64925bc6136f6046740ea268a9d0e6a989121bbc4bb788c944520005c368fb6
+  entrypoint:
+    - sh
+    - -c
+    - 'install -m 0400 -o mongodb -g mongodb /config/mongo-keyfile /run/mongo/keyfile && exec docker-entrypoint.sh "$$@"'
+    - '--'
+  command:
+    [
+      'mongod',
+      '--replSet',
+      'rs0',
+      '--keyFile',
+      '/run/mongo/keyfile',
+      '--bind_ip_all',
+      '--wiredTigerCacheSizeGB',
+      '0.25',
+    ]
+  tmpfs: ['/run/mongo:rw,noexec,nosuid,size=1m,mode=0755']
+  depends_on:
+    secrets: { condition: service_completed_successfully }
+  healthcheck:
+    test: ['CMD', 'mongosh', '--quiet', '--eval', "db.adminCommand('ping').ok"]
+    interval: 5s
+    timeout: 5s
+    retries: 30
+  restart: unless-stopped
 
 services:
   # 1. Genera password e chiavi (solo la prima volta) e la configurazione di tutti i container.
@@ -78,6 +110,38 @@ services:
       timeout: 5s
       retries: 20
     restart: unless-stopped
+
+  # MongoDB: tre copie in un «replica set». La copia principale riceve le scritture e le altre due
+  # la seguono; se si guasta, le altre due ne eleggono una nuova, perché sono la maggioranza (2 su 3).
+  # Le copie si riconoscono tra loro con una chiave comune (mongo-keyfile, creata da secrets).
+  # Il replica set e gli utenti dei servizi li prepara il container setup (scripts/mongo-setup.mjs).
+  mongo1:
+    <<: *mongod
+    entrypoint:
+      - sh
+      - -c
+      - >-
+        install -m 0400 -o mongodb -g mongodb /config/mongo-keyfile /run/mongo/keyfile &&
+        . /config/env.sh && exec docker-entrypoint.sh "$$@"
+      - '--'
+    environment:
+      # Solo la prima copia crea l'amministratore: le altre due ricevono i dati da lei.
+      MONGO_INITDB_ROOT_USERNAME: root
+    volumes:
+      - config:/config:ro
+      - mongo1-data:/data/db
+
+  mongo2:
+    <<: *mongod
+    volumes:
+      - config:/config:ro
+      - mongo2-data:/data/db
+
+  mongo3:
+    <<: *mongod
+    volumes:
+      - config:/config:ro
+      - mongo3-data:/data/db
 
   redis:
     image: redis:8.10.3-alpine@sha256:896f241f438ab6a210cfb24f573b84bea721a4cbe67f1b4fd07eb638b3b02a7b
@@ -193,18 +257,25 @@ services:
       retries: 20
     restart: unless-stopped
 
-  # 3. Crea le tabelle (migrazioni) e configura Keycloak (realm, client, utenti di prova).
+  # 3. Prepara MongoDB (replica set e utenti dei servizi), crea le tabelle (migrazioni) e configura
+  #    Keycloak (realm, client, utenti di prova).
   setup:
     <<: *app
     command:
       - sh
       - -c
-      - node --env-file=/config/.env scripts/migrate.mjs && node --env-file=/config/.env scripts/keycloak-seed.mjs
+      - >-
+        node --env-file=/config/.env scripts/mongo-setup.mjs &&
+        node --env-file=/config/.env scripts/migrate.mjs &&
+        node --env-file=/config/.env scripts/keycloak-seed.mjs
     volumes:
       - config:/config
     depends_on:
       postgres: { condition: service_healthy }
       keycloak: { condition: service_healthy }
+      mongo1: { condition: service_healthy }
+      mongo2: { condition: service_healthy }
+      mongo3: { condition: service_healthy }
     restart: 'no'
 
   # 4. Microservizi: ognuno nel suo container, con il suo database.
@@ -352,7 +423,7 @@ services:
   #   docker compose run --rm test-concorrenza
   # Usa un database temporaneo e code RabbitMQ separate: i dati del sito non vengono toccati.
   test-concorrenza:
-    image: saes-ops:latest
+    image: ${SAES_IMAGE:-saes-ops:latest}
     profiles: ['test']
     init: true
     # Condivide la rete di postgres: i test si collegano al database su 127.0.0.1.
@@ -367,9 +438,30 @@ services:
         node --env-file=/config/.env --test --test-concurrency=1 --test-timeout=120000
         tests/booking/concurrency.integration.mjs tests/tickets/check-in.integration.mjs
 
+  # Test di MongoDB: replica set, isolamento dei database dei servizi e pacchetto @eventflow/mongo
+  # (transazioni in conflitto, outbox, inbox). Non parte con `up`: si lancia a mano con
+  #   docker compose run --rm test-mongo
+  # Ogni prova usa un database temporaneo e code RabbitMQ separate, e alla fine li cancella.
+  test-mongo:
+    image: ${SAES_IMAGE:-saes-ops:latest}
+    profiles: ['test']
+    init: true
+    volumes:
+      - config:/config:ro
+    depends_on: *ready
+    entrypoint: ['sh', '-c']
+    command:
+      - >-
+        export MONGO_ROOT_PASSWORD="$$(node -p "require('/config/secrets.json').MONGO_ROOT_PASSWORD")" &&
+        node --env-file=/config/.env --test --test-concurrency=1 --test-timeout=120000
+        infra/tests/mongodb.integration.mjs packages/mongo/tests/*.integration.mjs
+
 volumes:
   config:
   postgres-data:
+  mongo1-data:
+  mongo2-data:
+  mongo3-data:
   redis-data:
   rabbitmq-data:
   s3-data:

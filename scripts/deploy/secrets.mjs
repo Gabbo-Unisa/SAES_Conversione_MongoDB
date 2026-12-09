@@ -7,8 +7,10 @@
  * - Ogni volta riscrive, partendo da SITE_URL:
  *   /config/.env    impostazioni dei servizi Node (letto con node --env-file);
  *   /config/env.sh  password dei container di infrastruttura (PostgreSQL, Redis, ...);
- *   /config/s3.json credenziali dell'archivio delle copertine (SeaweedFS).
+ *   /config/s3.json credenziali dell'archivio delle copertine (SeaweedFS);
+ *   /config/mongo-keyfile chiave con cui le tre copie di MongoDB si riconoscono tra loro.
  * Così le password non finiscono mai nel repository.
+ * La password dell'amministratore di MongoDB resta solo in secrets.json: i servizi non la vedono.
  */
 import { randomBytes } from 'node:crypto';
 import { chownSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -42,6 +44,15 @@ const generators = {
   TICKET_QR_KEYS: () => `v1:${hex(32)}`,
   BOOKING_CONTACT_KEY: () => hex(32),
   CATALOG_INVITATION_KEY: () => hex(32),
+  // MongoDB: amministratore, un utente per ogni servizio e la chiave comune delle copie
+  // (caratteri base64, al massimo 1024: 756 byte diventano 1008 caratteri).
+  MONGO_ROOT_PASSWORD: () => hex(24),
+  IDENTITY_MONGO_PASSWORD: () => hex(24),
+  CATALOG_MONGO_PASSWORD: () => hex(24),
+  BOOKING_MONGO_PASSWORD: () => hex(24),
+  PAYMENTS_MONGO_PASSWORD: () => hex(24),
+  TICKETS_MONGO_PASSWORD: () => hex(24),
+  MONGO_KEYFILE: () => randomBytes(756).toString('base64'),
 };
 
 const secretsPath = `${directory}/secrets.json`;
@@ -94,6 +105,13 @@ const stripe = stripeConfiguration();
 const database = (service) =>
   `postgresql://${service}:${secrets[`${service.toUpperCase()}_DB_PASSWORD`]}@postgres:5432/${service}`;
 
+// MongoDB: le tre copie del replica set (nomi dei servizi di compose). Ogni servizio entra con il
+// suo utente nel suo database, e l'utente vale solo lì (authSource).
+const mongoHosts = 'mongo1:27017,mongo2:27017,mongo3:27017';
+const mongoReplicaSet = 'rs0';
+const mongo = (service) =>
+  `mongodb://${service}:${secrets[`${service.toUpperCase()}_MONGO_PASSWORD`]}@${mongoHosts}/${service}?replicaSet=${mongoReplicaSet}&authSource=${service}`;
+
 // Impostazioni dei servizi Node. Gli indirizzi interni usano i nomi dei servizi di compose.
 const services = {
   // Indirizzo pubblico del sito e del login (Keycloak risponde sotto /auth, dietro al gateway).
@@ -116,6 +134,13 @@ const services = {
   BOOKING_DATABASE_URL: database('booking'),
   PAYMENTS_DATABASE_URL: database('payments'),
   TICKETS_DATABASE_URL: database('tickets'),
+  MONGO_HOSTS: mongoHosts,
+  MONGO_REPLICA_SET: mongoReplicaSet,
+  IDENTITY_MONGODB_URL: mongo('identity'),
+  CATALOG_MONGODB_URL: mongo('catalog'),
+  BOOKING_MONGODB_URL: mongo('booking'),
+  PAYMENTS_MONGODB_URL: mongo('payments'),
+  TICKETS_MONGODB_URL: mongo('tickets'),
   REDIS_URL: `redis://:${secrets.REDIS_PASSWORD}@redis:6379`,
   AMQP_URL: `amqp://eventflow:${secrets.RABBITMQ_PASSWORD}@rabbitmq:5672`,
   S3_ENDPOINT: 'http://s3:8333',
@@ -151,6 +176,8 @@ const infrastructure = {
   KC_HOSTNAME: `${origin}/auth`,
   REDIS_PASSWORD: secrets.REDIS_PASSWORD,
   RABBITMQ_DEFAULT_PASS: secrets.RABBITMQ_PASSWORD,
+  // Letta solo da mongo1, che crea l'amministratore al primo avvio.
+  MONGO_INITDB_ROOT_PASSWORD: secrets.MONGO_ROOT_PASSWORD,
 };
 
 const s3 = {
@@ -185,6 +212,7 @@ save(
   0o644,
 );
 save('s3.json', JSON.stringify(s3, null, 2) + '\n', 0o644);
+save('mongo-keyfile', secrets.MONGO_KEYFILE + '\n', 0o600);
 console.log(
   `Configurazione pronta per ${origin} (${generated ? `${generated} segreti nuovi` : 'segreti già presenti'}).`,
   `Pagamenti: ${stripe.PAYMENT_PROVIDER === 'stripe' ? 'Stripe in modalità test' : 'simulati'}.`,

@@ -1,6 +1,6 @@
 import type { EventEnvelope } from '@eventflow/event-contracts';
 import { Broker } from './broker';
-import { Outbox } from './outbox';
+import type { OutboxStore } from './outbox';
 import { currentTelemetry } from '@eventflow/telemetry';
 
 const outboxPollIntervalMs = 200;
@@ -15,7 +15,7 @@ export class MessageWorker {
   private removeMetrics: (() => void) | undefined;
   constructor(
     readonly broker: Broker,
-    private readonly outbox: Outbox | undefined,
+    private readonly outbox: OutboxStore | undefined,
     private readonly handle: (event: EventEnvelope) => Promise<void>,
   ) {}
   onModuleInit() {

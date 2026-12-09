@@ -181,3 +181,24 @@ questi dati.
   (`tests/e2e`) sono ancora da tradurre.
 - Nome visibile "SAES-OPS" al posto di "EventFlow". I nomi tecnici (`@eventflow/...`, realm
   `eventflow`) cambiano più avanti, nel passo dei nomi nuovi.
+
+## Migrazione a MongoDB (ramo `migrazione-mongodb`)
+
+Il piano e le decisioni sono in `docs/MIGRAZIONE-MONGODB.md`. Il codice per MongoDB è nostro:
+parte dalla simulazione dell'ultimo posto (cartella `simulazioni/ultimo-posto-mongodb` di
+`brutta_SAES`, non ancora nel repository) e riscrive per MongoDB alcune parti di EventFlow.
+
+### Passo 1: fondamenta
+
+| File | Origine | Note |
+|---|---|---|
+| `packages/mongo/src/transaction.ts` | nostro, da `reserve.mjs` della simulazione | Transazione con nuovi tentativi, conferma incerta ripetuta fino alla scadenza, doppioni degli indici unici |
+| `packages/mongo/src/messaging.ts` | nostro, riscrive `packages/messaging/src/outbox.ts` di EventFlow | Outbox con prenotazione indivisibile (`findOneAndUpdate` al posto di `FOR UPDATE SKIP LOCKED`), inbox |
+| `packages/mongo/src/schema.ts` | nostro | Raccolte con validatori (al posto dei vincoli CHECK) e indici (al posto di UNIQUE) |
+| `packages/mongo/src/client.ts`, `module.ts` | nostri | Impostazioni comuni del driver e modulo NestJS per la dependency injection |
+| `packages/messaging/src/outbox.ts`, `worker.ts` | EventFlow | Aggiunta l'interfaccia `OutboxStore`, così il `MessageWorker` accetta i due outbox; stesso comportamento |
+| `scripts/mongo-setup.mjs` | nostro, da `setup.mjs` della simulazione | Replica set, un utente per servizio, schemi dei servizi |
+| `scripts/deploy/secrets.mjs` | nostro (Fase 0) | Password di MongoDB e chiave comune delle copie |
+| `compose.yaml` | nostro (Fase 0) | Servizi `mongo1`, `mongo2`, `mongo3` e `test-mongo`; nome dell'immagine da `SAES_IMAGE` |
+| `infra/tests/mongodb.integration.mjs` | nostro, sul modello di `infra/tests/dependencies.test.mjs` di EventFlow | Replica set, accesso con credenziali, isolamento dei database |
+| `packages/mongo/tests/*` | nostri | Transazioni in conflitto, outbox, inbox, `MessageWorker` con RabbitMQ, modulo NestJS |

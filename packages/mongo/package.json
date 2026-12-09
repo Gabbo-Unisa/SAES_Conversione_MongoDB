@@ -1,0 +1,23 @@
+{
+  "name": "@eventflow/mongo",
+  "version": "0.1.0-alpha.0",
+  "private": true,
+  "type": "commonjs",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@eventflow/event-contracts": "workspace:*",
+    "@eventflow/messaging": "workspace:*",
+    "@nestjs/common": "12.3.2",
+    "mongodb": "7.10.0",
+    "reflect-metadata": "0.2.2",
+    "rxjs": "7.8.2"
+  },
+  "devDependencies": {
+    "@nestjs/core": "12.3.2"
+  }
+}
