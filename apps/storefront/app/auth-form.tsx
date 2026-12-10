@@ -1,8 +1,15 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
+import { createApiClient } from '@eventflow/api-client';
 import { Alert, Button, Field } from '@eventflow/ui';
-import { IdentityError, signIn, signInWithGoogle, signUp } from './identity-api';
+import {
+  destinationAfterSignIn,
+  IdentityError,
+  signIn,
+  signInWithGoogle,
+  signUp,
+} from './identity-api';
 
 type Mode = 'sign-in' | 'sign-up';
 
@@ -25,12 +32,12 @@ export function AuthForm({
   const [error, setError] = useState(initialError ?? '');
   const [busy, setBusy] = useState(false);
 
-  async function run(action: () => Promise<unknown>, after?: () => void) {
+  async function run(action: () => Promise<unknown>, after?: () => Promise<void> | void) {
     setBusy(true);
     setError('');
     try {
       await action();
-      after?.();
+      await after?.();
     } catch (failure) {
       setError(
         failure instanceof IdentityError ? failure.message : 'Qualcosa è andato storto. Riprova.',
@@ -54,8 +61,14 @@ export function AuthForm({
               email: text('email'),
               password,
             }),
-      // Il cookie di sessione è già nel browser: si torna alla pagina di partenza.
-      () => location.assign(returnTo),
+      // Il cookie di sessione è già nel browser: si chiede la sessione per sapere dove andare
+      // (password temporanea da cambiare, area dell'organizzatore o pagina di partenza).
+      async () => {
+        const session = await createApiClient()
+          .getSession()
+          .catch(() => ({ user: null }));
+        location.assign(destinationAfterSignIn(session.user, returnTo));
+      },
     );
   }
 

@@ -478,6 +478,12 @@ importers:
 
   services/identity:
     dependencies:
+      '@eventflow/event-contracts':
+        specifier: workspace:*
+        version: link:../../packages/event-contracts
+      '@eventflow/messaging':
+        specifier: workspace:*
+        version: link:../../packages/messaging
       '@eventflow/mongo':
         specifier: workspace:*
         version: link:../../packages/mongo

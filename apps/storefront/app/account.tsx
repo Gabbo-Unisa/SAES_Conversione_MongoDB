@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { QueryClient, QueryClientProvider, useMutation, useQuery } from '@tanstack/react-query';
 import { AUTH_SESSION_POLL_INTERVAL_MS, createApiClient, unwrap } from '@eventflow/api-client';
 import { Alert, Button } from '@eventflow/ui';
-import { profilePage } from './identity-api';
+import { passwordPage, profilePage } from './identity-api';
 
 function AccountControls({ returnTo }: { returnTo: string }) {
   const [api] = useState(createApiClient);
@@ -17,11 +17,15 @@ function AccountControls({ returnTo }: { returnTo: string }) {
     },
     refetchInterval: AUTH_SESSION_POLL_INTERVAL_MS,
   });
-  // Senza nome e cognome non si va avanti: servono negli ordini (UC-ACC-03).
+  // Senza nome e cognome non si va avanti: servono negli ordini (UC-ACC-03). Con la password
+  // temporanea, prima si sceglie una password nuova (UC-ACC-02, flusso 4a).
   const incomplete = session.data?.user?.profileComplete === false;
+  const temporary = session.data?.user?.passwordChangeRequired === true;
   useEffect(() => {
-    if (incomplete) location.replace(profilePage(location.pathname + location.search));
-  }, [incomplete]);
+    const here = location.pathname + location.search;
+    if (temporary) location.replace(passwordPage(here));
+    else if (incomplete) location.replace(profilePage(here));
+  }, [incomplete, temporary]);
   const logout = useMutation({
     mutationFn: async () => {
       const data = unwrap(await api.client.POST('/api/v1/auth/logout'));

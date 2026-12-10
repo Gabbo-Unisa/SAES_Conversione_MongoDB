@@ -7,6 +7,8 @@ import type { JwtOptions } from 'better-auth/plugins/jwt';
 import type { Db, MongoClient } from 'mongodb';
 import type { IdentityConfig } from './config';
 import { serviceClients, serviceTokens } from './service-tokens';
+import { sessionActivity } from './session-activity';
+import { temporaryPassword } from './temporary-password';
 
 /** Indirizzo sotto cui risponde Better Auth, uguale dietro al gateway e dentro la rete interna. */
 export const IDENTITY_BASE_PATH = '/api/v1/identity';
@@ -14,7 +16,10 @@ export const IDENTITY_BASE_PATH = '/api/v1/identity';
 /** I token degli utenti valgono 5 minuti, come quelli di Keycloak. */
 export const USER_TOKEN_LIFETIME = '5m';
 
-/** La sessione dura 8 ore dall'accesso (come la durata massima della sessione di Keycloak). */
+/**
+ * La sessione dura al massimo 8 ore dall'accesso (come in Keycloak). Prima, se l'utente non fa
+ * niente per 30 minuti, la chiude sessionActivity.
+ */
 export const SESSION_SECONDS = 8 * 60 * 60;
 
 /** Il "client" che rappresenta il sito: i servizi accettano token di utenti solo con questo azp. */
@@ -22,6 +27,7 @@ export const USER_CLIENT = 'eventflow-bff';
 
 /** I servizi che accettano i token degli utenti (audience). */
 export const SERVICE_AUDIENCES = [
+  'eventflow-identity',
   'eventflow-catalog',
   'eventflow-booking',
   'eventflow-payments',
@@ -35,6 +41,10 @@ export const SERVICE_AUDIENCES = [
 export const ROLES = {
   customer: 'customer',
   admin: 'admin',
+  /** Gestore di un organizzatore (UC-ADM-01). */
+  organizer: 'organizer',
+  /** Addetto di un organizzatore (UC-STF-01). */
+  staff: 'staff',
   opsView: 'ops-view',
   opsRecover: 'ops-recover',
 } as const;
@@ -49,7 +59,7 @@ export function parseRoles(role: unknown): string[] {
 }
 
 /** Nome o cognome ripulito: spazi tolti, al massimo 100 caratteri, null se vuoto. */
-function cleanName(value: unknown) {
+export function cleanName(value: unknown) {
   if (typeof value !== 'string') return null;
   const text = value.trim().slice(0, 100);
   return text || null;
@@ -69,16 +79,24 @@ export function createAuth(config: IdentityConfig, db: Db, client: MongoClient) 
       issuer: issuer(config),
       audience: SERVICE_AUDIENCES,
       expirationTime: USER_TOKEN_LIFETIME,
-      // Gli stessi dati che i servizi leggevano dai token di Keycloak.
-      definePayload: ({ user }) => ({
-        azp: USER_CLIENT,
-        email: user.email,
-        email_verified: user.emailVerified,
-        name: user.name,
-        given_name: cleanName(user['givenName']),
-        family_name: cleanName(user['familyName']),
-        roles: parseRoles(user['role']),
-      }),
+      // Gli stessi dati che i servizi leggevano dai token di Keycloak, più l'organizzatore
+      // (UC-ACC-02: la sessione di gestore e staff è associata al loro organizzatore) e il codice
+      // dell'addetto. Con la password ancora temporanea il token non ha ruoli.
+      definePayload: ({ user }) => {
+        const temporary = user['mustChangePassword'] === true;
+        return {
+          azp: USER_CLIENT,
+          email: user.email,
+          email_verified: user.emailVerified,
+          name: user.name,
+          given_name: cleanName(user['givenName']),
+          family_name: cleanName(user['familyName']),
+          roles: temporary ? [] : parseRoles(user['role']),
+          organizer_id: typeof user['organizerId'] === 'string' ? user['organizerId'] : null,
+          staff_code: typeof user['staffCode'] === 'string' ? user['staffCode'] : null,
+          ...(temporary ? { password_change_required: true } : {}),
+        };
+      },
     },
   };
   const google =
@@ -123,14 +141,32 @@ export function createAuth(config: IdentityConfig, db: Db, client: MongoClient) 
       additionalFields: {
         givenName: { type: 'string', required: false, input: true },
         familyName: { type: 'string', required: false, input: true },
+        // Scritti solo da Identity (input: false): nessuno li cambia da /update-user.
+        organizerId: { type: 'string', required: false, input: false },
+        staffCode: { type: 'string', required: false, input: false },
       },
     },
     session: {
       expiresIn: SESSION_SECONDS,
-      // Durata fissa: la sessione non si allunga con l'uso.
+      // Durata massima fissa: la sessione non si allunga con l'uso (l'inattività la gestisce
+      // sessionActivity).
       disableSessionRefresh: true,
     },
     databaseHooks: {
+      account: {
+        create: {
+          // UC-ACC-02, flusso 2a: con Google accede solo il cliente. Gestori, addetti e
+          // amministratori entrano con email e password (e la password temporanea va cambiata).
+          before: async (account, ctx) => {
+            if (account.providerId === 'credential' || !ctx) return;
+            const owner = (await ctx.context.internalAdapter.findUserById(account.userId)) as {
+              role?: unknown;
+            } | null;
+            const roles = parseRoles(owner?.role);
+            if (owner && roles.some((role) => role !== ROLES.customer)) return false;
+          },
+        },
+      },
       user: {
         create: {
           before: async (user) => ({
@@ -164,6 +200,18 @@ export function createAuth(config: IdentityConfig, db: Db, client: MongoClient) 
       customRules: {
         '/sign-in/email': { window: 60, max: 10 },
         '/sign-up/email': { window: 60, max: 5 },
+        '/change-password': { window: 60, max: 10 },
+        // Le chiamate interne (il BFF che legge le sessioni, i servizi che leggono le chiavi o
+        // chiedono il loro token) non passano dal gateway e non hanno x-real-ip: Better Auth le
+        // conterebbe tutte insieme, con 100 richieste al minuto per l'intero sito. Dall'esterno
+        // x-real-ip c'è sempre (lo scrive il gateway) e il limite per indirizzo resta.
+        ...Object.fromEntries(
+          ['/get-session', '/jwks', '/token', '/service-token'].map((path) => [
+            path,
+            (request: Request, current: { window: number; max: number }) =>
+              request.headers.get('x-real-ip') ? current : false,
+          ]),
+        ),
       },
     },
     advanced: {
@@ -181,11 +229,15 @@ export function createAuth(config: IdentityConfig, db: Db, client: MongoClient) 
         roles: {
           [ROLES.admin]: adminAc,
           [ROLES.customer]: userAc,
+          [ROLES.organizer]: userAc,
+          [ROLES.staff]: userAc,
           [ROLES.opsView]: userAc,
           [ROLES.opsRecover]: userAc,
         },
       }),
       serviceTokens(serviceClients(config), jwtOptions),
+      sessionActivity(),
+      temporaryPassword(),
     ],
   });
 }

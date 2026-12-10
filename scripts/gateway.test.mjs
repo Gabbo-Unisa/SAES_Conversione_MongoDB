@@ -31,6 +31,13 @@ test('gateway preserves same-origin routes and cookies, blocks private policy an
       assert.equal(response.headers.get('referrer-policy'), 'no-referrer');
     }
     assert.equal((await fetch(origin + '/internal/policy/check')).status, 404);
+    // Token dei servizi e amministrazione interna di Better Auth: mai dall'esterno.
+    for (const path of [
+      '/api/v1/identity/service-token',
+      '/api/v1/identity/admin/set-role',
+      '/api/v1/identity/admin/ban-user',
+    ])
+      assert.equal((await fetch(origin + path, { method: 'POST' })).status, 404, path);
     assert.equal((await fetch(origin + '/organizer', { redirect: 'manual' })).status, 308);
     await new Promise((done) => {
       servers[0].closeAllConnections();

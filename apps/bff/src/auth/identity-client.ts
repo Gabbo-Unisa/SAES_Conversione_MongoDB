@@ -11,6 +11,12 @@ const SESSION_CACHE_MS = 60_000;
 /** Un token viene sostituito almeno un minuto prima che scada. */
 const TOKEN_MARGIN_MS = 60_000;
 const SESSION_CACHE_LIMIT = 10_000;
+/**
+ * Ogni quanto, al massimo, il BFF dice a Identity che l'utente è attivo (header ACTIVITY_HEADER).
+ * Identity chiude la sessione dopo 30 minuti senza attività (UC-ACC-02).
+ */
+const ACTIVITY_REPORT_MS = 60_000;
+const ACTIVITY_HEADER = 'x-saes-activity';
 
 export const identitySchema = z.object({
   sub: z.string().min(1),
@@ -19,6 +25,12 @@ export const identitySchema = z.object({
   name: z.string(),
   /** False se mancano nome o cognome (per esempio un account Google senza cognome). */
   profileComplete: z.boolean().optional(),
+  /** Ruoli dell'account: dicono al sito quale area mostrare (cliente, gestore, staff, admin). */
+  roles: z.array(z.string()).optional(),
+  /** True con la password temporanea: prima di tutto va scelta una password nuova. */
+  passwordChangeRequired: z.boolean().optional(),
+  /** Codice dell'addetto, visibile all'addetto nella sua app (UC-STF-01). */
+  staffCode: z.string().optional(),
 });
 export type Identity = z.infer<typeof identitySchema>;
 
@@ -35,6 +47,9 @@ const sessionResponseSchema = z
       name: z.string(),
       givenName: z.string().nullish(),
       familyName: z.string().nullish(),
+      role: z.string().nullish(),
+      mustChangePassword: z.boolean().nullish(),
+      staffCode: z.string().nullish(),
     }),
   })
   .nullable();
@@ -63,18 +78,35 @@ const unavailable = () =>
  * servizi. La risposta resta in memoria al massimo un minuto.
  */
 export class IdentityClient {
-  private readonly cache = new Map<string, { session: Session; until: number }>();
+  private readonly cache = new Map<
+    string,
+    { session: Session; until: number; reportedAt: number }
+  >();
   constructor(private readonly config: AuthConfig) {}
 
-  async session(cookieName: string, sessionToken: string): Promise<Session | null> {
+  /**
+   * La sessione del cookie. `activity` vale true quando la richiesta viene da un'azione
+   * dell'utente: allora, al massimo una volta al minuto, Identity registra l'attività. Il
+   * controllo periodico della pagina aperta passa false e non tiene viva la sessione.
+   */
+  async session(
+    cookieName: string,
+    sessionToken: string,
+    activity = true,
+  ): Promise<Session | null> {
     const key = digest(sessionToken);
     const cached = this.cache.get(key);
-    if (cached && cached.until > Date.now()) return cached.session;
+    const now = Date.now();
+    const report = activity && (!cached || now - cached.reportedAt > ACTIVITY_REPORT_MS);
+    if (cached && cached.until > now && !report) return cached.session;
     this.cache.delete(key);
     let response: Response;
     try {
       response = await fetch(`${this.config.IDENTITY_URL}${IDENTITY_BASE_PATH}/get-session`, {
-        headers: { cookie: `${cookieName}=${sessionToken}` },
+        headers: {
+          cookie: `${cookieName}=${sessionToken}`,
+          ...(report ? { [ACTIVITY_HEADER]: '1' } : {}),
+        },
         redirect: 'error',
         signal: AbortSignal.timeout(3000),
       });
@@ -96,6 +128,12 @@ export class IdentityClient {
         emailVerified: body.data.user.emailVerified,
         name: body.data.user.name,
         profileComplete: Boolean(body.data.user.givenName && body.data.user.familyName),
+        roles: (body.data.user.role ?? '')
+          .split(',')
+          .map((role) => role.trim())
+          .filter(Boolean),
+        passwordChangeRequired: body.data.user.mustChangePassword === true,
+        ...(body.data.user.staffCode ? { staffCode: body.data.user.staffCode } : {}),
       },
       accessToken,
       csrf: csrfToken(sessionToken),
@@ -105,14 +143,18 @@ export class IdentityClient {
       tokenExpiry(accessToken) - TOKEN_MARGIN_MS,
       body.data.session.expiresAt.getTime(),
     );
-    // Un profilo incompleto sta per essere completato: si richiede ogni volta, così nome e cognome
-    // arrivano nel token appena salvati.
-    if (!session.user.profileComplete) return session;
+    // Un profilo incompleto o una password temporanea stanno per cambiare: si richiede ogni volta,
+    // così i dati nuovi arrivano subito nel token.
+    if (!session.user.profileComplete || session.user.passwordChangeRequired) return session;
     if (this.cache.size >= SESSION_CACHE_LIMIT) {
       const oldest = this.cache.keys().next().value;
       if (oldest) this.cache.delete(oldest);
     }
-    this.cache.set(key, { session, until });
+    this.cache.set(key, {
+      session,
+      until,
+      reportedAt: report ? now : (cached?.reportedAt ?? 0),
+    });
     return session;
   }
 

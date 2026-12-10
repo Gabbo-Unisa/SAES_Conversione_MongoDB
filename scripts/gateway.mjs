@@ -141,8 +141,14 @@ export function createGateway({
       response.end();
       return;
     }
-    // I token dei servizi si chiedono solo dalla rete interna dei container.
-    if (request.url.startsWith('/internal/') || isUnder(path, `${identityPath}/service-token`)) {
+    // I token dei servizi si chiedono solo dalla rete interna dei container. Gli endpoint di
+    // amministrazione di Better Auth (/admin/*) restano chiusi: organizzatori e addetti si gestiscono
+    // con le API di Identity, che salvano anche i messaggi per gli altri servizi (passo 2b).
+    if (
+      request.url.startsWith('/internal/') ||
+      isUnder(path, `${identityPath}/service-token`) ||
+      isUnder(path, `${identityPath}/admin`)
+    ) {
       response.writeHead(404);
       response.end();
       return;

@@ -29,7 +29,8 @@ export class UpdatesAccess {
     return {
       principal: `user:${first.session.user.sub}`,
       check: async () => {
-        const current = await this.auth.requireSession(request);
+        // Il controllo periodico della connessione aperta non è un'azione dell'utente.
+        const current = await this.auth.requireSession(request, { activity: false });
         if (current.id !== first.id || current.session.user.sub !== first.session.user.sub)
           throw new ApiError(401, 'UNAUTHENTICATED', 'Accedi al tuo account.');
         if (target.scope === 'organizer-orders')

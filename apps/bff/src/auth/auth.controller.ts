@@ -23,7 +23,11 @@ export class AuthController {
     response.setHeader('cache-control', 'no-store');
     if (!this.auth.readSessionCookie(request)) return { user: null };
     try {
-      const { session } = await this.auth.requireSession(request);
+      // Il controllo periodico della pagina non conta come attività dell'utente.
+      const { session } = await this.auth.requireSession(request, {
+        activity: false,
+        allowTemporaryPassword: true,
+      });
       return { user: session.user, csrfToken: session.csrf };
     } catch (error) {
       if (error instanceof ApiError && error.getStatus() === 401) {
@@ -36,7 +40,7 @@ export class AuthController {
 
   @Post('logout')
   async logout(@Req() request: Request, @Res() response: Response) {
-    const { session } = await this.auth.requireSession(request);
+    const { session } = await this.auth.requireSession(request, { allowTemporaryPassword: true });
     this.auth.assertCsrf(request, session.csrf);
     const cookies = await this.auth.identity.signOut(
       this.auth.sessionCookieName(),

@@ -119,6 +119,22 @@
           "profileComplete": {
             "type": "boolean",
             "description": "False se mancano nome o cognome: il sito li chiede in /completa-profilo."
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Ruoli dell'account (customer, organizer, staff, admin…): dicono al sito quale area mostrare."
+          },
+          "passwordChangeRequired": {
+            "type": "boolean",
+            "description": "True con la password temporanea: il sito chiede subito una password nuova (/cambia-password)."
+          },
+          "staffCode": {
+            "type": "string",
+            "pattern": "^ADD-[A-Z2-9]{6}$",
+            "description": "Codice dell'addetto, visibile all'addetto (UC-STF-01)."
           }
         },
         "required": ["sub", "email", "emailVerified", "name"],

@@ -13,12 +13,13 @@ const messages: Record<string, string> = {
   PASSWORD_TOO_LONG: 'La password può avere al massimo 128 caratteri.',
   USER_ALREADY_EXISTS: 'Esiste già un account con questa email. Accedi.',
   USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL: 'Esiste già un account con questa email. Accedi.',
-  BANNED_USER: 'Questo account è disattivato.',
+  // Un account disattivato non si distingue da credenziali sbagliate (UC-ACC-02, eccezione 3a).
+  BANNED_USER: 'Email o password non corretti.',
 };
 
 export class IdentityError extends Error {}
 
-async function post(path: string, body: object) {
+async function post(path: string, body: object, overrides: Record<string, string> = {}) {
   let response: Response;
   try {
     response = await fetch(`${IDENTITY}${path}`, {
@@ -36,7 +37,9 @@ async function post(path: string, body: object) {
   if (!response.ok) {
     const code = data && typeof data === 'object' && 'code' in data ? String(data.code) : 'UNKNOWN';
     throw new IdentityError(
-      messages[code] ?? 'L’accesso non è disponibile al momento. Riprova più tardi.',
+      overrides[code] ??
+        messages[code] ??
+        'L’accesso non è disponibile al momento. Riprova più tardi.',
     );
   }
   return data;
@@ -66,6 +69,50 @@ export const profilePage = (returnTo: string) =>
 /** Salva nome e cognome; Identity ricompone il nome completo. */
 export function completeProfile(givenName: string, familyName: string) {
   return post('/update-user', { givenName, familyName });
+}
+
+/** Pagina per scegliere una password nuova al posto di quella temporanea (UC-ACC-02, flusso 4a). */
+export const PASSWORD_PAGE = '/cambia-password';
+export const passwordPage = (returnTo: string) =>
+  `${PASSWORD_PAGE}?returnTo=${encodeURIComponent(returnTo)}`;
+
+/**
+ * Cambio della password. Le altre sessioni dell'account si chiudono: chi conosceva la password
+ * temporanea non resta dentro.
+ */
+export function changePassword(currentPassword: string, newPassword: string) {
+  return post(
+    '/change-password',
+    { currentPassword, newPassword, revokeOtherSessions: true },
+    {
+      INVALID_PASSWORD: 'La password attuale non è corretta.',
+      PASSWORD_TOO_SHORT: 'La nuova password deve avere almeno 8 caratteri.',
+    },
+  );
+}
+
+/** Ruoli che lavorano nell'area organizzatori invece che nel sito dei clienti. */
+const ORGANIZER_ROLES = ['organizer', 'staff'];
+
+/**
+ * Dove andare dopo l'accesso: prima il cambio della password temporanea, poi la pagina richiesta.
+ * Chi entra dalla home senza una meta precisa va nella sua area: gestori e addetti nell'area
+ * organizzatori, l'amministratore nella sua console.
+ */
+export function destinationAfterSignIn(
+  user: { roles?: string[] | undefined; passwordChangeRequired?: boolean | undefined } | null,
+  returnTo: string,
+) {
+  const roles = user?.roles ?? [];
+  const target =
+    returnTo !== '/'
+      ? returnTo
+      : roles.includes('admin')
+        ? '/organizer/admin'
+        : roles.some((role) => ORGANIZER_ROLES.includes(role))
+          ? '/organizer/'
+          : '/';
+  return user?.passwordChangeRequired ? passwordPage(target) : target;
 }
 
 /**

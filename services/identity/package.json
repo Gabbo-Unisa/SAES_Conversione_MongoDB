@@ -11,6 +11,8 @@
     "start": "node dist/main.js"
   },
   "dependencies": {
+    "@eventflow/event-contracts": "workspace:*",
+    "@eventflow/messaging": "workspace:*",
     "@eventflow/mongo": "workspace:*",
     "@eventflow/service-runtime": "workspace:*",
     "@nestjs/common": "12.3.2",

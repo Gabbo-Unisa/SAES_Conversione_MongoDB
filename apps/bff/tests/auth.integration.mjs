@@ -24,6 +24,7 @@ import {
   signIn,
   signUp,
   uniqueEmail,
+  withIdentityDb,
 } from '../../../tests/helpers/identity-live.mjs';
 
 const config = readAuthConfig({
@@ -104,6 +105,9 @@ test('sessione: solo i dati pubblici dell’utente, mai il token; CSRF richiesto
   const { cookie, session } = await login('owner');
   assert.equal(session.user.email, 'owner@eventflow.test');
   assert.equal(session.user.emailVerified, true);
+  // owner è il gestore dell'organizzatore di prova (passo 2b).
+  assert.deepEqual(session.user.roles, ['organizer']);
+  assert.equal(session.user.passwordChangeRequired, false);
   assert.deepEqual(Object.keys(session).sort(), ['csrfToken', 'user']);
   assert.ok(session.csrfToken.length >= 32);
   assert.ok(!JSON.stringify(session).includes('eyJ'), 'il token non deve arrivare al browser');
@@ -159,6 +163,30 @@ test('profilo senza cognome: il BFF lo segnala e vede subito il cognome salvato'
   assert.equal(demo.session.user.profileComplete, true);
 });
 
+test('password temporanea: la sessione la segnala e il BFF blocca le API finché non si cambia', async () => {
+  const email = uniqueEmail('temporanea');
+  const created = await signUp({ email });
+  assert.equal(created.status, 200);
+  // Come un gestore o un addetto appena creati: password da cambiare al primo accesso.
+  await withIdentityDb((db) =>
+    db.collection('user').updateOne({ email }, { $set: { mustChangePassword: true } }),
+  );
+  const session = await (await call('/api/v1/auth/session', { cookie: created.cookie })).json();
+  assert.equal(session.user.passwordChangeRequired, true);
+  const blocked = await call('/api/v1/organizations', { cookie: created.cookie });
+  assert.equal(blocked.status, 403);
+  assert.equal((await blocked.json()).code, 'PASSWORD_CHANGE_REQUIRED');
+  const changed = await identityRequest('/change-password', {
+    cookie: created.cookie,
+    body: { currentPassword: 'password-di-prova', newPassword: 'password-nuova-123' },
+  });
+  assert.equal(changed.status, 200, JSON.stringify(changed.body));
+  const cookie = changed.cookie ?? created.cookie;
+  const after = await (await call('/api/v1/auth/session', { cookie })).json();
+  assert.equal(after.user.passwordChangeRequired, false);
+  assert.equal((await call('/api/v1/organizations', { cookie })).status, 200);
+});
+
 test('due sessioni diverse hanno token CSRF diversi', async () => {
   const first = await login('manager');
   const second = await login('manager');
@@ -209,22 +237,24 @@ test('il BFF sostituisce gli header d’identità del browser con un token verif
     assert.equal(user.email, email);
     assert.equal(user.givenName, 'Paolo');
     const count = forwarded.length;
-    const denied = await call('/api/v1/organizations', {
+    // Una scrittura che il BFF inoltra al catalogo: la creazione di un evento.
+    const events = `/api/v1/organizations/${randomUUID()}/events`;
+    const denied = await call(events, {
       cookie,
       method: 'POST',
-      body: { name: 'Negata' },
+      body: { title: 'Negata' },
     });
     assert.equal(denied.status, 403);
     assert.equal((await call('/internal/policy/check', { cookie, method: 'POST' })).status, 404);
     assert.equal(forwarded.length, count);
-    const write = await call('/api/v1/organizations', {
+    const write = await call(events, {
       cookie,
       method: 'POST',
       headers: { origin, 'x-csrf-token': session.csrfToken },
-      body: { name: 'Permessa' },
+      body: { title: 'Permessa' },
     });
     assert.equal(write.status, 200);
-    assert.deepEqual(JSON.parse(forwarded.at(-1).body), { name: 'Permessa' });
+    assert.deepEqual(JSON.parse(forwarded.at(-1).body), { title: 'Permessa' });
     upstreamStatus = 500;
     const unavailable = await call('/api/v1/organizations', { cookie });
     assert.equal(unavailable.status, 503);

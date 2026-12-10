@@ -124,6 +124,9 @@ const services = {
   ALLOW_INSECURE_HTTP: site.protocol === 'http:' && !loopback ? 'true' : 'false',
   DEPLOY_MODE: 'compose',
   DEMO_USERS_FILE: `${directory}/demo-users.json`,
+  // Email e password temporanea del primo amministratore (Identity, al primo avvio).
+  ADMIN_CREDENTIALS_FILE: `${directory}/admin.json`,
+  ...optional('ADMIN_EMAIL'),
   HOST: '0.0.0.0',
   BFF_URL: 'http://bff:4000',
   CATALOG_URL: 'http://catalog:4001',

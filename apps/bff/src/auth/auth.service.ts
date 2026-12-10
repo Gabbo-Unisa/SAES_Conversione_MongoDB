@@ -45,11 +45,22 @@ export class AuthService {
     });
   }
 
-  async requireSession(request: Request) {
+  /**
+   * La sessione dell'utente. Con la password ancora temporanea passa solo chi lo permette
+   * esplicitamente (lettura della sessione e uscita): tutto il resto aspetta il cambio della
+   * password (UC-ACC-02, flusso 4a).
+   */
+  async requireSession(request: Request, { activity = true, allowTemporaryPassword = false } = {}) {
     const token = this.readSessionCookie(request);
     if (!token) throw new ApiError(401, 'UNAUTHENTICATED', 'Accedi al tuo account.');
-    const session = await this.identity.session(this.sessionCookieName(), token);
+    const session = await this.identity.session(this.sessionCookieName(), token, activity);
     if (!session) throw new ApiError(401, 'UNAUTHENTICATED', 'Accedi al tuo account.');
+    if (session.user.passwordChangeRequired && !allowTemporaryPassword)
+      throw new ApiError(
+        403,
+        'PASSWORD_CHANGE_REQUIRED',
+        'Prima di continuare scegli una nuova password.',
+      );
     return { id: session.id, session };
   }
 

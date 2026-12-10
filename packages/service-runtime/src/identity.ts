@@ -13,6 +13,12 @@ export type UserIdentity = {
   /** Nome e cognome dell'account (Identity li prende dalla registrazione o da Google). */
   givenName: string | null;
   familyName: string | null;
+  /** Ruoli dell'account (customer, organizer, staff, admin…); vuoto con la password temporanea. */
+  roles: string[];
+  /** Organizzatore di gestore e addetti (UC-ACC-02); null per clienti e amministratori. */
+  organizerId: string | null;
+  /** Codice dell'addetto (UC-STF-01); null per gli altri account. */
+  staffCode: string | null;
 };
 /** Testo del token ripulito; null se manca o è vuoto. */
 function claimText(value: unknown, max = 255) {
@@ -69,6 +75,9 @@ export class TokenVerifier {
       name: typeof claims.name === 'string' ? claims.name : String(claims.email),
       givenName: claimText(claims.given_name),
       familyName: claimText(claims.family_name),
+      roles: rolesSchema.safeParse(claims).data?.roles ?? [],
+      organizerId: claimText(claims.organizer_id, 64),
+      staffCode: claimText(claims.staff_code, 16),
     };
   }
   async machine(authorization: string | undefined) {

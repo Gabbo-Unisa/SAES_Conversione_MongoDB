@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { messageNamespaceSchema } from '@eventflow/service-runtime';
 
 const secret = z.string().min(32);
 
@@ -8,6 +9,13 @@ export function readIdentityConfig(env: NodeJS.ProcessEnv) {
     .object({
       PUBLIC_ORIGIN: z.url(),
       IDENTITY_MONGODB_URL: z.string().startsWith('mongodb'),
+      // Emittente dei token: Identity controlla i token degli utenti come gli altri servizi.
+      IDENTITY_ISSUER: z.url(),
+      // Messaggi su RabbitMQ (organizzatori e addetti).
+      AMQP_URL: z.url().startsWith('amqp'),
+      MESSAGE_NAMESPACE: messageNamespaceSchema,
+      // Primo amministratore, creato all'installazione (seed.ts).
+      ADMIN_EMAIL: z.email().default('admin@saes-ops.test'),
       // Cifra le chiavi private dei token e firma i cookie di sessione.
       BETTER_AUTH_SECRET: secret,
       GOOGLE_CLIENT_ID: z.string().min(1).optional(),

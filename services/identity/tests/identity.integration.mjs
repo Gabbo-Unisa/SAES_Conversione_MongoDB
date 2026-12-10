@@ -221,3 +221,16 @@ test('dal gateway i token dei servizi non si possono chiedere', async () => {
   });
   assert.equal(response.status, 404);
 });
+
+test('limiti: le chiamate interne a sessione e chiavi non finiscono in un contatore comune', async () => {
+  // 150 letture delle chiavi pubbliche senza x-real-ip, come fanno i servizi dalla rete interna.
+  const statuses = await Promise.all(
+    Array.from({ length: 150 }, () =>
+      fetch(`${process.env.IDENTITY_URL}/api/v1/identity/jwks`).then((response) => response.status),
+    ),
+  );
+  assert.ok(
+    statuses.every((status) => status === 200),
+    JSON.stringify(statuses),
+  );
+});

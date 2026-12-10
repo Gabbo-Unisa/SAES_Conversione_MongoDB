@@ -1,4 +1,4 @@
-import { applySchema, type SchemaDefinition } from '@eventflow/mongo';
+import { applySchema, messagingSchema, type SchemaDefinition } from '@eventflow/mongo';
 import type { Db } from 'mongodb';
 
 const text = (maxLength: number) => ({ bsonType: 'string', maxLength });
@@ -22,20 +22,72 @@ export const identitySchema: SchemaDefinition = {
           familyName: optionalText(100),
           role: optionalText(200),
           banned: { bsonType: ['bool', 'null'] },
+          mustChangePassword: { bsonType: ['bool', 'null'] },
+          organizerId: optionalText(36),
+          // Codice dell'addetto: ADD- e 6 caratteri (UC-STF-01).
+          staffCode: { bsonType: ['string', 'null'], pattern: '^ADD-[A-Z2-9]{6}$' },
+          staffVersion: { bsonType: ['int', 'null'], minimum: 1 },
           createdAt: { bsonType: 'date' },
           updatedAt: { bsonType: 'date' },
         },
       },
     },
-    // Un account per email: niente doppioni anche con due registrazioni nello stesso istante.
-    indexes: [{ name: 'user_email', key: { email: 1 }, options: { unique: true } }],
+    indexes: [
+      // Un account per email: niente doppioni anche con due registrazioni nello stesso istante.
+      { name: 'user_email', key: { email: 1 }, options: { unique: true } },
+      // Il codice dell'addetto è univoco tra tutti gli organizzatori.
+      {
+        name: 'user_staff_code',
+        key: { staffCode: 1 },
+        options: { unique: true, partialFilterExpression: { staffCode: { $type: 'string' } } },
+      },
+      // Gli addetti di un organizzatore, in ordine di cognome.
+      {
+        name: 'user_organizer',
+        key: { organizerId: 1, role: 1, familyName: 1 },
+        options: { partialFilterExpression: { organizerId: { $type: 'string' } } },
+      },
+    ],
+  },
+  // UC-ADM-01: gli organizzatori (tenant), ognuno con il suo gestore.
+  organizer: {
+    validator: {
+      $jsonSchema: {
+        bsonType: 'object',
+        required: ['_id', 'name', 'contactEmail', 'managerId', 'version', 'createdAt', 'updatedAt'],
+        properties: {
+          _id: { bsonType: 'string', pattern: '^[0-9a-f-]{36}$' },
+          name: { bsonType: 'string', minLength: 2, maxLength: 100 },
+          contactEmail: text(254),
+          managerId: { bsonType: 'objectId' },
+          version: { bsonType: 'int', minimum: 1 },
+          createdAt: { bsonType: 'date' },
+          updatedAt: { bsonType: 'date' },
+        },
+      },
+    },
+    indexes: [
+      // Denominazione unica senza distinguere maiuscole e minuscole (collation di forza 2):
+      // vale anche per due registrazioni nello stesso istante.
+      {
+        name: 'organizer_name',
+        key: { name: 1 },
+        options: { unique: true, collation: { locale: 'it', strength: 2 } },
+      },
+      { name: 'organizer_manager', key: { managerId: 1 }, options: { unique: true } },
+    ],
   },
   session: {
     validator: {
       $jsonSchema: {
         bsonType: 'object',
         required: ['token', 'userId', 'expiresAt'],
-        properties: { token: text(512), expiresAt: { bsonType: 'date' } },
+        properties: {
+          token: text(512),
+          expiresAt: { bsonType: 'date' },
+          // Ultima attività dell'utente: dopo 30 minuti senza attività la sessione scade.
+          lastSeenAt: { bsonType: ['date', 'null'] },
+        },
       },
     },
     indexes: [
@@ -96,6 +148,8 @@ export const identitySchema: SchemaDefinition = {
     },
     indexes: [{ name: 'rate_limit_key', key: { key: 1 }, options: { unique: true } }],
   },
+  // Messaggi in uscita verso RabbitMQ (organizzatori e addetti), salvati insieme al dato.
+  ...messagingSchema,
 };
 
 export function applyMongoSchema(db: Db) {

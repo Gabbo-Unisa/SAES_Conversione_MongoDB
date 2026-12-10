@@ -8,6 +8,8 @@ const secret = (letter) => letter.repeat(64);
 const env = {
   PUBLIC_ORIGIN: 'http://localhost:8080',
   IDENTITY_MONGODB_URL: 'mongodb://identity:x@mongo1:27017/identity?replicaSet=rs0',
+  IDENTITY_ISSUER: 'http://localhost:8080/api/v1/identity',
+  AMQP_URL: 'amqp://eventflow:x@rabbitmq:5672',
   BETTER_AUTH_SECRET: secret('a'),
   POLICY_CLIENT_SECRET: secret('b'),
   PAYMENTS_CLIENT_SECRET: secret('c'),
