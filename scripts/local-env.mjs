@@ -8,7 +8,6 @@ import { localServiceOrigin } from './local-services.mjs';
 const secretKeys = [
   'POSTGRES_ADMIN_PASSWORD',
   ...['CATALOG', 'BOOKING', 'PAYMENTS', 'TICKETS'].map((name) => `${name}_DB_PASSWORD`),
-  'REDIS_PASSWORD',
   'RABBITMQ_PASSWORD',
   'S3_ACCESS_KEY',
   'S3_SECRET_KEY',
@@ -24,7 +23,6 @@ export function initializeEnvironment(directory) {
       values[`${service.toUpperCase()}_DATABASE_URL`] =
         `postgresql://${service}:${values[`${service.toUpperCase()}_DB_PASSWORD`]}@127.0.0.1:15432/${service}`;
     }
-    values.REDIS_URL = `redis://:${values.REDIS_PASSWORD}@127.0.0.1:16379`;
     values.AMQP_URL = `amqp://eventflow:${values.RABBITMQ_PASSWORD}@127.0.0.1:15673`;
     values.S3_ENDPOINT = 'http://127.0.0.1:18333';
     values.MAILPIT_URL = 'http://127.0.0.1:18025';

@@ -145,28 +145,6 @@ services:
       - config:/config:ro
       - mongo3-data:/data/db
 
-  redis:
-    image: redis:8.10.3-alpine@sha256:896f241f438ab6a210cfb24f573b84bea721a4cbe67f1b4fd07eb638b3b02a7b
-    entrypoint:
-      - sh
-      - -c
-      - '. /config/env.sh && exec docker-entrypoint.sh redis-server --appendonly yes --requirepass "$$REDIS_PASSWORD"'
-    volumes:
-      - config:/config:ro
-      - redis-data:/data
-    depends_on:
-      secrets: { condition: service_completed_successfully }
-    healthcheck:
-      test:
-        [
-          'CMD-SHELL',
-          '. /config/env.sh && REDISCLI_AUTH="$$REDIS_PASSWORD" redis-cli ping | grep -q PONG',
-        ]
-      interval: 5s
-      timeout: 3s
-      retries: 20
-    restart: unless-stopped
-
   rabbitmq:
     image: rabbitmq:4.4.0-management-alpine@sha256:0452ee3fd3b9a74160b251e693338616b464f22df4d4ba43304c101bebdca292
     entrypoint: ['sh', '-c', '. /config/env.sh && exec docker-entrypoint.sh rabbitmq-server']
@@ -311,14 +289,13 @@ services:
     environment:
       HEALTH_PORT: '4005'
 
-  # 5. BFF: l'API Gateway dell'architettura (sessioni, token, smistamento verso i servizi).
+  # 5. BFF: l'API Gateway dell'architettura (token, limiti di richieste, tempo reale, smistamento
+  #    verso i servizi). I suoi contatori stanno nel database «bff» di MongoDB.
   bff:
     <<: *app
     working_dir: /app/apps/bff
     command: ['node', '--env-file=/config/.env', 'dist/main.js']
-    depends_on:
-      <<: *ready
-      redis: { condition: service_healthy }
+    depends_on: *ready
     healthcheck: *health
     environment:
       HEALTH_PORT: '4000'
@@ -436,8 +413,10 @@ services:
         node --env-file=/config/.env --test --test-concurrency=1 --test-timeout=120000
         infra/tests/mongodb.integration.mjs packages/mongo/tests/*.integration.mjs
 
-  # Test di Identity e del login nel BFF, contro i servizi veri:
+  # Test di Identity e del login nel BFF:
   #   docker compose run --rm test-identity
+  # Non toccano i dati del sito: tests/helpers/identity-sandbox.mjs avvia un Identity di prova
+  # con database MongoDB e code RabbitMQ temporanei, e alla fine li cancella.
   test-identity:
     image: ${SAES_IMAGE:-saes-ops:latest}
     profiles: ['test']
@@ -445,18 +424,34 @@ services:
     volumes:
       - config:/config:ro
     depends_on:
-      identity: { condition: service_healthy }
+      <<: *ready
+      # Un test controlla che il gateway vero non esponga gli indirizzi interni di Identity.
       gateway: { condition: service_healthy }
-      redis: { condition: service_healthy }
+    entrypoint: ['sh', '-c']
     command:
-      - node
-      - --env-file=/config/.env
-      - --test
-      - --test-concurrency=1
-      - --test-timeout=120000
-      - services/identity/tests/identity.integration.mjs
-      - services/identity/tests/accounts.integration.mjs
-      - apps/bff/tests/auth.integration.mjs
+      - >-
+        export MONGO_ROOT_PASSWORD="$$(node -p "require('/config/secrets.json').MONGO_ROOT_PASSWORD")" &&
+        node --env-file=/config/.env tests/helpers/identity-sandbox.mjs
+        services/identity/tests/identity.integration.mjs
+        services/identity/tests/accounts.integration.mjs
+        apps/bff/tests/auth.integration.mjs
+
+  # Test del tempo reale con più copie del BFF (una coda RabbitMQ per copia, massimo di
+  # connessioni contato su MongoDB, caduta e ritorno dei collegamenti):
+  #   docker compose run --rm test-realtime
+  # Come test-identity, usa un Identity di prova con dati temporanei.
+  test-realtime:
+    image: ${SAES_IMAGE:-saes-ops:latest}
+    profiles: ['test']
+    init: true
+    volumes:
+      - config:/config:ro
+    depends_on: *ready
+    entrypoint: ['sh', '-c']
+    command:
+      - >-
+        export MONGO_ROOT_PASSWORD="$$(node -p "require('/config/secrets.json').MONGO_ROOT_PASSWORD")" &&
+        node --env-file=/config/.env tests/helpers/identity-sandbox.mjs tests/realtime/*.integration.mjs
 
 volumes:
   config:
@@ -464,6 +459,5 @@ volumes:
   mongo1-data:
   mongo2-data:
   mongo3-data:
-  redis-data:
   rabbitmq-data:
   s3-data:

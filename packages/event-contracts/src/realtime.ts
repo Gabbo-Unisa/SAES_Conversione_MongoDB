@@ -18,6 +18,10 @@ export function realtimeInvalidation(
   return message(producer, 'RealtimeInvalidated.v1', data.id, 1, data);
 }
 
+/**
+ * Eventi che interessano il tempo reale del BFF. Ogni copia del BFF li riceve su una coda tutta
+ * sua (passo 3 della migrazione), che esiste solo finché la copia è collegata.
+ */
 export const realtimeEventTypes = [
   'RealtimeInvalidated.v1',
   'OrderStatisticsChanged.v1',
@@ -30,3 +34,11 @@ export const realtimeEventTypes = [
   'ConfirmedOrderRefundSucceeded.v1',
   'ConfirmedOrderRefundReviewRequired.v1',
 ];
+
+/**
+ * Eventi che sono solo un avviso per i browser collegati («ricarica i dati»). Se in quel momento
+ * nessuna copia del BFF è collegata, l'avviso si può perdere senza danni: quando un browser si
+ * ricollega, rilegge comunque i dati. Per questi eventi la pubblicazione non pretende una coda
+ * di destinazione.
+ */
+export const bestEffortEventTypes: readonly string[] = ['RealtimeInvalidated.v1'];

@@ -14,7 +14,11 @@ import {
   type ConsumeMessage,
   type Options,
 } from 'amqplib';
-import { eventEnvelopeSchema, type EventEnvelope } from '@eventflow/event-contracts';
+import {
+  bestEffortEventTypes,
+  eventEnvelopeSchema,
+  type EventEnvelope,
+} from '@eventflow/event-contracts';
 
 export class PermanentMessageError extends Error {}
 export const retryDelays = [5_000, 30_000, 120_000, 600_000] as const;
@@ -114,6 +118,9 @@ export class Broker {
       try {
         await this.confirm(this.exchange, event.eventType, Buffer.from(JSON.stringify(event)), {
           messageId: event.eventId,
+          // Un messaggio senza coda di destinazione è un errore, tranne gli avvisi del tempo
+          // reale: se nessuna copia del BFF è collegata, possono andare persi.
+          mandatory: !bestEffortEventTypes.includes(event.eventType),
           ...(parent ? { headers: { traceparent: parent } } : {}),
         });
         this.telemetry?.metrics?.message('send', 'ok', this.config.consumer);
@@ -156,10 +163,10 @@ export class Broker {
             route,
             body,
             {
+              mandatory: true,
               ...options,
               messageId: id,
               persistent: true,
-              mandatory: true,
               contentType: 'application/json',
             },
             (error) => {

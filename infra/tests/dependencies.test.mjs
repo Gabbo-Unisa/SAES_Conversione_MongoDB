@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import pg from 'pg';
-import { createClient } from 'redis';
 import { connect } from 'amqplib';
 import {
   S3Client,
@@ -48,24 +47,6 @@ test('each service can use its database but cannot connect to another service da
         await denied.end();
       }
     }
-  }
-});
-
-test('Redis accepts authenticated expiring data', async () => {
-  const client = createClient({
-    url: process.env.REDIS_URL,
-    socket: { connectTimeout: 5000, reconnectStrategy: false },
-  });
-  client.on('error', () => {});
-  await client.connect();
-  const key = `eventflow:probe:${randomUUID()}`;
-  try {
-    await client.set(key, 'ready', { expiration: { type: 'EX', value: 30 } });
-    assert.equal(await client.get(key), 'ready');
-    assert.ok((await client.ttl(key)) > 0);
-  } finally {
-    await client.del(key);
-    await client.close();
   }
 });
 

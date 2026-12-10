@@ -1,7 +1,7 @@
 # Stato del sistema rispetto alla traccia
 
 Cosa fa oggi il sito avviato con `docs/DEPLOY.md`, come l'abbiamo verificato e cosa manca.
-Aggiornato al 10/12/2026 (ramo `migrazione-mongodb`, passo 2b: organizzatori e staff).
+Aggiornato al 10/12/2026 (ramo `migrazione-mongodb`, passo 3: gateway senza Redis).
 
 ## Cosa funziona
 

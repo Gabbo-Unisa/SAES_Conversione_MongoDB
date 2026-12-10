@@ -6,7 +6,7 @@
  *   Le volte successive le riusa: cambiarle renderebbe illeggibili i dati già salvati.
  * - Ogni volta riscrive, partendo da SITE_URL:
  *   /config/.env    impostazioni dei servizi Node (letto con node --env-file);
- *   /config/env.sh  password dei container di infrastruttura (PostgreSQL, Redis, ...);
+ *   /config/env.sh  password dei container di infrastruttura (PostgreSQL, RabbitMQ, ...);
  *   /config/s3.json credenziali dell'archivio delle copertine (SeaweedFS);
  *   /config/mongo-keyfile chiave con cui le tre copie di MongoDB si riconoscono tra loro.
  * Così le password non finiscono mai nel repository.
@@ -29,7 +29,6 @@ const generators = {
   BOOKING_DB_PASSWORD: () => hex(24),
   PAYMENTS_DB_PASSWORD: () => hex(24),
   TICKETS_DB_PASSWORD: () => hex(24),
-  REDIS_PASSWORD: () => hex(24),
   RABBITMQ_PASSWORD: () => hex(24),
   S3_ACCESS_KEY: () => hex(24),
   S3_SECRET_KEY: () => hex(24),
@@ -51,6 +50,7 @@ const generators = {
   BOOKING_MONGO_PASSWORD: () => hex(24),
   PAYMENTS_MONGO_PASSWORD: () => hex(24),
   TICKETS_MONGO_PASSWORD: () => hex(24),
+  BFF_MONGO_PASSWORD: () => hex(24),
   MONGO_KEYFILE: () => randomBytes(756).toString('base64'),
 };
 
@@ -144,7 +144,7 @@ const services = {
   BOOKING_MONGODB_URL: mongo('booking'),
   PAYMENTS_MONGODB_URL: mongo('payments'),
   TICKETS_MONGODB_URL: mongo('tickets'),
-  REDIS_URL: `redis://:${secrets.REDIS_PASSWORD}@redis:6379`,
+  BFF_MONGODB_URL: mongo('bff'),
   AMQP_URL: `amqp://eventflow:${secrets.RABBITMQ_PASSWORD}@rabbitmq:5672`,
   S3_ENDPOINT: 'http://s3:8333',
   S3_ACCESS_KEY: secrets.S3_ACCESS_KEY,
@@ -172,7 +172,6 @@ const infrastructure = {
   BOOKING_DB_PASSWORD: secrets.BOOKING_DB_PASSWORD,
   PAYMENTS_DB_PASSWORD: secrets.PAYMENTS_DB_PASSWORD,
   TICKETS_DB_PASSWORD: secrets.TICKETS_DB_PASSWORD,
-  REDIS_PASSWORD: secrets.REDIS_PASSWORD,
   RABBITMQ_DEFAULT_PASS: secrets.RABBITMQ_PASSWORD,
   // Letta solo da mongo1, che crea l'amministratore al primo avvio.
   MONGO_INITDB_ROOT_PASSWORD: secrets.MONGO_ROOT_PASSWORD,

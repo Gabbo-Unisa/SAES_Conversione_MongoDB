@@ -9,7 +9,7 @@ const users = JSON.parse(readFileSync('work/local/demo-users.json', 'utf8'));
 test('browser build artifacts contain no local credentials or server connection strings', () => {
   const secrets = Object.entries(process.env).filter(
     ([key, value]) =>
-      /PASSWORD|SECRET|DATABASE_URL|REDIS_URL|AMQP_URL|S3_ACCESS_KEY/.test(key) &&
+      /PASSWORD|SECRET|DATABASE_URL|MONGODB_URL|AMQP_URL|S3_ACCESS_KEY/.test(key) &&
       value &&
       value.length >= 16,
   );

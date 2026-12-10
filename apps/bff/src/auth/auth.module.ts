@@ -1,7 +1,7 @@
 import { Module, type DynamicModule } from '@nestjs/common';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
-import { SessionStore } from './session-store';
+import { GatewayStore } from '../gateway-store';
 import { IdentityClient } from './identity-client';
 import { AUTH_CONFIG, type AuthConfig } from './config';
 
@@ -13,16 +13,16 @@ export class AuthModule {
       controllers: [AuthController],
       providers: [
         { provide: AUTH_CONFIG, useValue: config },
-        { provide: SessionStore, useFactory: () => new SessionStore(config) },
+        { provide: GatewayStore, useFactory: () => new GatewayStore(config) },
         { provide: IdentityClient, useFactory: () => new IdentityClient(config) },
         {
           provide: AuthService,
-          useFactory: (store: SessionStore, identity: IdentityClient) =>
+          useFactory: (store: GatewayStore, identity: IdentityClient) =>
             new AuthService(config, store, identity),
-          inject: [SessionStore, IdentityClient],
+          inject: [GatewayStore, IdentityClient],
         },
       ],
-      exports: [AuthService, SessionStore, AUTH_CONFIG],
+      exports: [AuthService, GatewayStore, AUTH_CONFIG],
     };
   }
 }

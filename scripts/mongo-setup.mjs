@@ -18,7 +18,17 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 import { MongoClient } from 'mongodb';
 
-const services = ['identity', 'catalog', 'booking', 'payments', 'tickets'];
+// Servizio e cartella con dist/mongo-schema.js. Il BFF (l'API Gateway) ha il suo database dal
+// passo 3: contatori dei limiti e connessioni del tempo reale, al posto di Redis.
+const folders = {
+  identity: 'services/identity',
+  catalog: 'services/catalog',
+  booking: 'services/booking',
+  payments: 'services/payments',
+  tickets: 'services/tickets',
+  bff: 'apps/bff',
+};
+const services = Object.keys(folders);
 const READY_TIMEOUT_MS = 120_000;
 const RETRY_INTERVAL_MS = 500;
 
@@ -111,7 +121,7 @@ try {
         ? { updateUser: service, pwd: password, roles }
         : { createUser: service, pwd: password, roles },
     );
-    const schema = `services/${service}/dist/mongo-schema.js`;
+    const schema = `${folders[service]}/dist/mongo-schema.js`;
     if (existsSync(schema)) {
       const module = await import(pathToFileURL(schema).href);
       await (module.applyMongoSchema ?? module.default.applyMongoSchema)(db);

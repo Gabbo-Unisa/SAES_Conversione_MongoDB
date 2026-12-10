@@ -7,7 +7,7 @@ import { csrfToken } from '../dist/auth/identity-client.js';
 const config = {
   PUBLIC_ORIGIN: 'http://127.0.0.1:18000',
   IDENTITY_ISSUER: 'http://127.0.0.1:18000/api/v1/identity',
-  REDIS_URL: 'redis://localhost:6379',
+  BFF_MONGODB_URL: 'mongodb://bff:x@mongo1:27017/bff?replicaSet=rs0&authSource=bff',
   CATALOG_URL: 'http://127.0.0.1:4001',
 };
 

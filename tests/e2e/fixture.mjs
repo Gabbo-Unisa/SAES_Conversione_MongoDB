@@ -4,7 +4,6 @@ import { createServer } from 'node:net';
 import { resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import pg from 'pg';
-import { createClient } from 'redis';
 import { cleanBroker } from '../helpers/broker.mjs';
 import { bookingFixture } from '../helpers/booking.mjs';
 import { paymentService } from '../helpers/payment-service.mjs';
@@ -33,7 +32,6 @@ export async function fullStack({
   httpConcurrency,
 } = {}) {
   const database = `eventflow_e2e_${randomUUID().replaceAll('-', '')}`;
-  const prefix = `e2e:${randomUUID()}:`;
   const namespace = `eventflow-test-${randomUUID()}`;
   const bucket = `eventflow-e2e-${randomUUID()}`;
   const admin = new pg.Client({
@@ -82,18 +80,6 @@ export async function fullStack({
         }
       }),
     );
-    const redis = createClient({
-      url: process.env.REDIS_URL,
-      socket: { reconnectStrategy: false },
-    });
-    redis.on('error', () => {});
-    try {
-      await redis.connect();
-      for await (const keys of redis.scanIterator({ MATCH: `${prefix}*` }))
-        if (keys.length) await redis.del(keys);
-    } finally {
-      if (redis.isOpen) await redis.quit();
-    }
     await ticketsApp?.close();
     await paymentsService?.close();
     await bookingService?.close();
@@ -129,7 +115,6 @@ export async function fullStack({
       CATALOG_DATABASE_URL: dbUrl.href,
       S3_COVERS_BUCKET: bucket,
       MESSAGE_NAMESPACE: namespace,
-      SESSION_PREFIX: prefix,
       EVENTFLOW_LOG_REQUESTS: '0',
       NEXT_TELEMETRY_DISABLED: '1',
       ...(httpConcurrency === undefined

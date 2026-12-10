@@ -2,7 +2,7 @@ import { timingSafeEqual } from 'node:crypto';
 import type { Request } from 'express';
 import { stringifySetCookie } from 'cookie';
 import { ApiError } from '@eventflow/service-runtime';
-import { SessionStore } from './session-store';
+import { GatewayStore } from '../gateway-store';
 import { IdentityClient } from './identity-client';
 import type { AuthConfig } from './config';
 
@@ -11,7 +11,7 @@ const SESSION_COOKIE_MAX_LENGTH = 1024;
 export class AuthService {
   constructor(
     readonly config: AuthConfig,
-    readonly store: SessionStore,
+    readonly store: GatewayStore,
     readonly identity: IdentityClient,
   ) {}
 

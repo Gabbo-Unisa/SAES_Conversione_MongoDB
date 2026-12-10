@@ -4,7 +4,6 @@ import { identityEventTypes } from './identity.js';
 import { orderRoutes } from './orders.js';
 import { statisticsEventTypes } from './statistics.js';
 import { refundRoutes } from './refunds.js';
-import { realtimeEventTypes } from './realtime.js';
 import { MAX_EVENT_TITLE_LENGTH } from './event-content.js';
 import { MAX_SECTOR_LABEL_LENGTH } from './seat-map.js';
 import { eventCurrencySchema, MAX_ORDER_TOTAL_MINOR, MAX_SEATS_PER_ORDER } from './purchase.js';
@@ -63,8 +62,11 @@ export const orderConfirmedSchema = z.strictObject({
     .min(1)
     .max(MAX_SEATS_PER_ORDER),
 });
+/**
+ * Code durevoli dei servizi e messaggi che ricevono. Il tempo reale del BFF non c'è: ogni copia
+ * del BFF ha una sua coda temporanea (apps/bff/src/realtime/bus.ts).
+ */
 export const commerceRoutes = {
-  realtime: realtimeEventTypes,
   ...refundRoutes,
   catalog: [...saleRoutes.catalog, ...identityEventTypes],
   // Identity pubblica e basta: la sua coda resta vuota.

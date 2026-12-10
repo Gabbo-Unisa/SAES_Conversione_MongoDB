@@ -8,11 +8,8 @@ const schema = z.object({
   // Emittente dei token (indirizzo pubblico di Identity) e indirizzo interno di Identity.
   IDENTITY_ISSUER: httpUrl,
   IDENTITY_URL: httpUrl.default(localServiceOrigin('identity')),
-  REDIS_URL: z.string().startsWith('redis'),
-  SESSION_PREFIX: z
-    .string()
-    .regex(/^[a-zA-Z0-9:_-]+$/)
-    .default('eventflow:bff:'),
+  // Database del BFF su MongoDB: limiti di richieste e connessioni del tempo reale.
+  BFF_MONGODB_URL: z.string().startsWith('mongodb'),
   CATALOG_URL: httpUrl,
   BOOKING_URL: httpUrl.default(localServiceOrigin('booking')),
   PAYMENTS_URL: httpUrl.default(localServiceOrigin('payments')),

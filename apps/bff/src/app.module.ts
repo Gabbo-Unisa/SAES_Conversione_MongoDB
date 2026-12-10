@@ -5,7 +5,7 @@ import { AuthModule } from './auth/auth.module';
 import type { AuthConfig } from './auth/config';
 import { CatalogController } from './catalog.controller';
 import { IdentityController } from './identity.controller';
-import { SessionStore } from './auth/session-store';
+import { GatewayStore } from './gateway-store';
 import { CoverProxyController, CoverSessionGuard } from './covers.controller';
 import { PublicController } from './public.controller';
 import { SearchProxy } from './search.controller';
@@ -47,8 +47,8 @@ export class AppModule {
         },
         {
           provide: RealtimeBus,
-          inject: [AUTH_CONFIG, SessionStore],
-          useFactory: (config: AuthConfig, store: SessionStore) => new RealtimeBus(config, store),
+          inject: [AUTH_CONFIG],
+          useFactory: (config: AuthConfig) => new RealtimeBus(config),
         },
         {
           provide: UpdatesAccess,
@@ -57,8 +57,8 @@ export class AppModule {
         },
         {
           provide: StreamQuota,
-          inject: [SessionStore, AUTH_CONFIG],
-          useFactory: (store: SessionStore, config: AuthConfig) => new StreamQuota(store, config),
+          inject: [GatewayStore, AUTH_CONFIG],
+          useFactory: (store: GatewayStore, config: AuthConfig) => new StreamQuota(store, config),
         },
         {
           provide: RealtimeHub,
@@ -73,9 +73,9 @@ export class AppModule {
         CoverSessionGuard,
         {
           provide: 'BFF_READINESS',
-          inject: [Readiness, SessionStore],
-          useFactory: (readiness: Readiness, store: SessionStore) => {
-            readiness.register('redis', () => store.execute(() => store.client.ping()));
+          inject: [Readiness, GatewayStore],
+          useFactory: (readiness: Readiness, store: GatewayStore) => {
+            readiness.register('mongodb', () => store.ping());
             readiness.register('identity', () => probeIdentity(config.IDENTITY_ISSUER));
             return readiness;
           },

@@ -7,7 +7,7 @@ const config = readServiceConfig(process.env, { name: 'bff', port: localServiceP
 
 startApplication(AppModule.configure(readAuthConfig(process.env)), config, { rawBody: true }).catch(
   () => {
-    console.error('BFF startup failed. Check identity and Redis configuration.');
+    console.error('Avvio del BFF non riuscito. Controlla Identity, MongoDB e la configurazione.');
     process.exitCode = 1;
   },
 );

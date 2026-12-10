@@ -9,7 +9,7 @@ raggiungibile dal browser, dove più persone possono entrare insieme: clienti, o
 
 ## Cosa parte
 
-Un solo comando avvia 21 container. `secrets`, `stripe-secret` e `setup` fanno il loro lavoro e si
+Un solo comando avvia 20 container. `secrets`, `stripe-secret` e `setup` fanno il loro lavoro e si
 fermano; `stripe` resta acceso solo se hai configurato Stripe (vedi la sezione 6). Solo il **gateway** ha una porta aperta verso l'esterno
 (la 8080): tutti gli altri si parlano in una rete privata di Docker.
 
@@ -19,14 +19,13 @@ fermano; `stripe` resta acceso solo se hai configurato Stripe (vedi la sezione 6
 | `postgres` | PostgreSQL, con un database separato per ogni microservizio |
 | `rabbitmq` | Messaggi asincroni tra i servizi |
 | `mongo1`, `mongo2`, `mongo3` | MongoDB: tre copie in replica set, un database per ogni servizio |
-| `redis` | Limiti di richieste e aggiornamenti in tempo reale |
 | `s3` | Archivio delle locandine degli eventi (SeaweedFS) |
 | `mailpit` | Cattura le email di prova (casella sotto `/mail`) |
 | `stripe-secret` | Chiede a Stripe il segreto dei webhook, se Stripe è configurato; poi si ferma |
 | `setup` | Prepara MongoDB, crea le tabelle di PostgreSQL (migrazioni), il primo amministratore e gli account di prova; poi si ferma |
 | `identity` | Account, accesso, registrazione e accesso con Google (Better Auth), token per i servizi |
 | `catalog`, `booking`, `payments`, `tickets` | I microservizi di EventFlow |
-| `bff` | L'API Gateway dell'architettura: sessioni, token, smistamento |
+| `bff` | L'API Gateway dell'architettura: sessioni, token, smistamento, limiti di richieste e aggiornamenti in tempo reale (contatori su MongoDB) |
 | `storefront` | Sito dei clienti (Next.js) |
 | `organizer` | Area di organizzatori e staff (React + Vite) |
 | `gateway` | L'unico punto d'ingresso: smista le richieste del browser |
@@ -264,6 +263,24 @@ Cosa controllano i 9 test:
 - più addetti verificano insieme lo stesso biglietto: l'ingresso viene registrato una volta sola,
   e chi ritenta riceve l'esito originale.
 
+## Altri test con il sito avviato
+
+```bash
+docker compose run --rm test-mongo
+docker compose run --rm test-identity
+docker compose run --rm test-realtime
+```
+
+- `test-mongo` controlla il replica set di MongoDB, l'isolamento dei database dei servizi,
+  transazioni, outbox e inbox.
+- `test-identity` controlla Identity (registrazione, accesso, organizzatori, staff) e il login nel
+  BFF, compresi i limiti di richieste contati su MongoDB.
+- `test-realtime` controlla gli aggiornamenti in tempo reale con più copie del BFF: ogni avviso
+  arriva a tutte le copie, il massimo di connessioni per persona vale su tutte, e le copie si
+  ricollegano se cade RabbitMQ.
+- `test-identity` e `test-realtime` avviano un Identity di prova con database MongoDB e code
+  RabbitMQ temporanei, e alla fine li cancellano: i dati del sito non vengono toccati.
+
 ## Comandi utili
 
 ```bash
@@ -282,12 +299,14 @@ docker compose down
 
 ```bash
 git pull
-docker compose up -d --build
+docker compose up -d --build --remove-orphans
 ```
 
 - `git pull` scarica le ultime modifiche del codice.
 - `docker compose up -d --build` ricompila l'immagine e ricrea solo i container cambiati.
   Il setup riapplica le migrazioni nuove.
+- `--remove-orphans` ferma e toglie i container dei servizi che non sono più in `compose.yaml`
+  (per esempio `redis`, tolto nella migrazione a MongoDB). I volumi restano.
 
 ```bash
 docker compose down -v

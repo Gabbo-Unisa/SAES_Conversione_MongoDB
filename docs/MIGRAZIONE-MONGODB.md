@@ -18,11 +18,14 @@ insieme senza toccarsi. Le impostazioni sono nel file `.env` della copia, che Gi
 Dalla cartella della copia:
 
     docker compose up -d --build
+    docker compose up -d --build --remove-orphans
     docker compose run --rm test-mongo
     docker compose run --rm test-identity
+    docker compose run --rm test-realtime
 
-Il primo comando costruisce l'immagine e avvia tutto. Il secondo lancia i test di MongoDB, il terzo
-quelli di Identity e del login nel BFF.
+Il primo comando costruisce l'immagine e avvia tutto; `--remove-orphans` toglie i container dei
+servizi che non ci sono più (per esempio Redis). Il secondo lancia i test di MongoDB, il terzo
+quelli di Identity e del login nel BFF, il quarto quelli del tempo reale con più copie del BFF.
 
 ## Decisioni
 
@@ -198,24 +201,106 @@ bozza tolta dalla disattivazione, storico delle modifiche aggiornato, primo acce
 il codice in alto e solo gli eventi assegnati. Il browser integrato non mostra le finestre di
 conferma: per la prova la conferma è stata forzata a «sì».
 
+## Passo 3: gateway senza Redis (fatto)
+
+Redis non c'è più. Lo usava solo il BFF (il gateway dei browser) per due cose: i limiti e il tempo
+reale. Le sessioni erano già passate a Better Auth nel passo 2a.
+
+Cosa c'è di nuovo:
+
+- **Database `bff` su MongoDB.** Utente e password propri, generati da `scripts/deploy/secrets.mjs`
+  (`BFF_MONGODB_URL`). Il setup crea l'utente e applica lo schema (`apps/bff/src/mongo-schema.ts`),
+  come per i servizi.
+- **Limiti di richieste** (`apps/bff/src/gateway-store.ts`). Un documento per chi chiede: la
+  persona, o l'indirizzo se non ha fatto l'accesso. Il documento conta le richieste e la finestra
+  dura un minuto dalla prima. Ogni richiesta è un solo aggiornamento atomico, con l'ora del database
+  (`$$NOW`): più copie del BFF contano insieme e nessuna richiesta sfugge. Un indice TTL (un indice
+  che cancella i documenti scaduti) toglie i contatori vecchi.
+- **Massimo di connessioni in tempo reale** (`apps/bff/src/realtime/quota.ts`). Di base 4 per
+  persona e 128 per indirizzo. Ogni connessione aperta tiene un posto per 30 secondi e lo rinnova a
+  ogni battito. Se una scheda si chiude senza salutare, il posto si libera da solo entro 30 secondi.
+  Il conteggio è su MongoDB, quindi il massimo vale su tutte le copie del BFF insieme.
+- **Una coda RabbitMQ per ogni copia del BFF** (`apps/bff/src/realtime/bus.ts`). Prima c'era una
+  coda comune: ogni avviso arrivava a una sola copia, che lo ripeteva alle altre con Redis. Ora ogni
+  copia apre una sua coda temporanea: esclusiva, sparisce quando la copia si ferma, tiene al massimo
+  1000 avvisi e scarta i più vecchi. RabbitMQ manda ogni avviso a tutte le code, e ogni copia avvisa
+  i suoi browser.
+- **Avvisi senza garanzia di consegna.** `RealtimeInvalidated.v1` ora non ha più una coda durevole.
+  Se nessuna copia del BFF è collegata, l'avviso si perde. Va bene così: dice solo al browser «rileggi
+  i dati», e il browser li rilegge comunque quando si ricollega. Chi lo pubblica non riceve errore.
+  Gli altri messaggi restano con la conferma di consegna (`mandatory`).
+- **Vecchia coda comune.** La coda `eventflow.realtime` e le sue code di riprova le cancella il BFF
+  all'avvio.
+- **Se MongoDB non risponde al BFF**, le API rispondono 503 con «Il servizio non è disponibile al
+  momento. Riprova tra poco.». Il BFF però parte lo stesso, la sessione resta leggibile e
+  `/health/ready` segnala il problema.
+
+**Test su dati separati.** `tests/helpers/identity-sandbox.mjs` prepara per i test un Identity di
+prova e poi cancella tutto. In ordine:
+
+1. crea due database MongoDB temporanei (Identity e BFF), ognuno con un utente che vede solo il suo;
+2. applica gli schemi e prepara gli account di prova;
+3. avvia Identity su 127.0.0.1 con code RabbitMQ di un namespace temporaneo;
+4. lancia i test;
+5. alla fine ferma Identity e cancella database, utenti, code e file temporanei.
+
+Lo usano `test-identity` e il nuovo `test-realtime`. Così i test non lasciano più account e
+organizzatori di prova nel database del sito.
+
+Test nuovi o riscritti:
+
+- **limiti**: la finestra di un minuto contata da due copie del BFF insieme; 20 richieste nello
+  stesso istante con limite 10, ne passano esattamente 10;
+- **connessioni**: rinnovo e scadenza dei posti; 12 aperture nello stesso istante, entrano solo
+  quelle ammesse; il massimo per persona vale anche se la connessione arriva a un'altra copia;
+- **coda per copia**: un avviso arriva a tutte le copie, e solo alle pagine interessate; la vecchia
+  coda comune sparisce; un avviso senza copie collegate non blocca chi lo pubblica;
+- **guasti**: cade il collegamento con RabbitMQ o si ferma il consumatore, e le connessioni si
+  chiudono, le API restano, la copia si ricollega e riceve di nuovo gli avvisi; MongoDB del BFF
+  fermo dà 503 sulle API ma non blocca la sessione;
+- **accessi**: le connessioni private usano account veri dell'Identity di prova (proprietario
+  dell'ordine, permessi dell'organizzatore, origine del sito). Dopo l'uscita, le connessioni di
+  tutte le copie si chiudono entro un minuto: ogni copia tiene la sessione in memoria al massimo un
+  minuto.
+
+Verifica del 10/12/2026: superati test unitari, lint, formattazione e tipi (`pnpm check`), 35 test di
+Identity e del BFF, 6 del tempo reale, 16 di MongoDB, 9 di concorrenza, 33 del catalogo, 17 di
+pubblicazione, mappa e avvisi di pagamenti e biglietti. Nel sito avviato: il setup crea l'utente e
+lo schema `bff`, il container di Redis è tolto, la vecchia coda comune non c'è più e il BFF ha la
+sua coda temporanea. Nel browser: la pagina di un evento si collega al tempo reale; un avviso
+pubblicato su RabbitMQ per quell'evento fa rileggere i dati alla pagina da sola; registrazione di un
+cliente, «I miei ordini» e uscita funzionano, e i contatori compaiono nel database `bff`.
+
 ## Prossimi passi
 
-3. **Gateway senza Redis**: sessioni di Better Auth, una coda RabbitMQ per ogni copia del gateway,
-   contatori su MongoDB con scadenza automatica.
-4. **Servizi uno alla volta**: `tickets`, `catalog`, `payments`, `booking`. Per ognuno prima i test
-   di concorrenza. Alla fine via PostgreSQL e Prisma.
+Ogni servizio si riscrive una volta sola: passaggio a MongoDB e allineamento alla traccia insieme.
+
+- **4a. Ticket.** Ingresso al varco con controllo e marcatura in un'unica operazione, esito
+  «recuperato» se lo staff ritenta; le assegnazioni dello staff (UC-STF-02) passano dal catalogo a
+  Ticket.
+- **4b. Event.** Il catalogo diventa Event: stati In corso e Concluso automatici nel fuso del luogo,
+  categorie di evento (UC-ADM-02), ricerca dell'amministratore (UC-ADM-04); via inviti e console
+  operativa.
+- **4c. Reservation, Order e Payment.** La prenotazione si divide in Reservation e Order; stati della
+  traccia con l'attesa di 2 minuti del pagamento; parametri in configurazione; commissione con
+  storico (UC-ADM-03); pagamenti su MongoDB con Stripe in modalità test.
+- **5.** Via PostgreSQL e Prisma.
+- **6.** Notification e Analytics. **7.** Le Could che mancano. **8.** DevOps (Dockerfile per
+  servizio, Kubernetes, Jenkinsfile), anche in parallelo dopo il 4c.
 
 ## Da controllare
 
 - **Inviti del catalogo.** La tabella `Invitation` e l'invio delle email degli inviti restano, ma
   non si usano più. Si tolgono quando il catalogo passa a MongoDB.
 
-- **CPU delle VM.** MongoDB dalla 5.0 in poi richiede le istruzioni AVX sui processori x86. Sulle
-  VM del dipartimento va controllato con `grep -c avx /proc/cpuinfo`: se il risultato è 0, MongoDB
-  non parte.
+- **CPU delle VM: controllata.** MongoDB dalla 5.0 in poi richiede le istruzioni AVX sui
+  processori x86. Sulle VM del dipartimento `grep -c avx /proc/cpuinfo` dà 4: MongoDB 8 parte.
 - **Sviluppo senza Docker.** `infra/compose/compose.yaml` e `scripts/local-env.mjs` (per
   `pnpm dev`) non hanno ancora MongoDB, e Keycloak non c'è più: senza Docker il login non funziona.
-  Si sistemano aggiungendo MongoDB all'infrastruttura di sviluppo.
+  Redis è già tolto anche da lì. Si sistemano aggiungendo MongoDB all'infrastruttura di sviluppo,
+  con `IDENTITY_MONGODB_URL` e `BFF_MONGODB_URL`.
+- **Volume `redis-data`.** Dopo il passo 3 nessun container lo usa. Si può cancellare con
+  `docker volume rm saes-mongodb_redis-data`.
 - **Google.** L'indirizzo di ritorno da registrare nella console di Google è cambiato: ora è
   `<SITE_URL>/api/v1/identity/callback/google` (vedi `docs/GOOGLE.md`). Va aggiunto per ogni
   indirizzo da cui si apre il sito (VM, tunnel).

@@ -1,10 +1,11 @@
 /**
  * Test del login nel BFF con il vero Identity (Better Auth), dentro la rete di compose:
  *   docker compose run --rm test-identity
- * Il BFF gira dentro il test, con un finto catalog che registra le richieste che riceve.
+ * Il BFF gira dentro il test, con un finto catalog che registra le richieste che riceve. Identity
+ * e il database del BFF sono quelli temporanei di tests/helpers/identity-sandbox.mjs.
  */
 import assert from 'node:assert/strict';
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import { after, before, test } from 'node:test';
 import {
@@ -14,7 +15,7 @@ import {
 } from '@eventflow/service-runtime';
 import { AppModule } from '../dist/app.module.js';
 import { readAuthConfig } from '../dist/auth/config.js';
-import { SessionStore } from '../dist/auth/session-store.js';
+import { GatewayStore, storeKey } from '../dist/gateway-store.js';
 import { StreamQuota } from '../dist/realtime/quota.js';
 import { cleanBroker } from '../../../tests/helpers/broker.mjs';
 import {
@@ -29,7 +30,6 @@ import {
 
 const config = readAuthConfig({
   ...process.env,
-  SESSION_PREFIX: `test:${randomUUID()}:`,
   MESSAGE_NAMESPACE: `eventflow-test-${randomUUID()}`,
 });
 const origin = config.PUBLIC_ORIGIN;
@@ -58,14 +58,11 @@ before(async () => {
   app.useLogger(false);
   await app.listen(0, '127.0.0.1');
   bff = `http://127.0.0.1:${app.getHttpServer().address().port}`;
-  store = app.get(SessionStore);
+  store = app.get(GatewayStore);
 });
 
+// Il database del BFF lo cancella identity-sandbox.mjs alla fine di tutti i test.
 after(async () => {
-  if (store?.client.isReady) {
-    for await (const keys of store.client.scanIterator({ MATCH: `${config.SESSION_PREFIX}*` }))
-      if (keys.length) await store.client.del(keys);
-  }
   await app?.close();
   await cleanBroker(config.MESSAGE_NAMESPACE);
   await new Promise((done) => upstream.close(done));
@@ -264,52 +261,106 @@ test('il BFF sostituisce gli header d’identità del browser con un token verif
   }
 });
 
-test('Redis: finestra fissa dei limiti di richieste', async () => {
+test('limiti di richieste: un minuto dalla prima richiesta, contati per tutte le copie del BFF', async () => {
   const rate = `test:${randomUUID()}`;
-  const rateKey = store.key('rate', rate);
-  await store.rateLimit(rate, 2);
-  const ttl = await store.client.pTTL(rateKey);
-  assert.ok(ttl > 55_000 && ttl <= 60_000);
-  await store.client.pExpire(rateKey, 5_000);
-  await store.rateLimit(rate, 2);
-  await assert.rejects(store.rateLimit(rate, 2), (error) => error.getStatus() === 429);
-  const remaining = await store.client.pTTL(rateKey);
-  assert.ok(remaining > 0 && remaining <= 5_000);
+  const _id = storeKey(rate);
+  await store.rateLimit(rate, 3);
+  const counter = await store.rateCounters.findOne({ _id });
+  assert.equal(counter.count, 1);
+  const left = counter.windowEndsAt.getTime() - Date.now();
+  assert.ok(left > 55_000 && left <= 61_000, String(left));
+  // Una seconda copia del BFF usa lo stesso database: conta sullo stesso contatore.
+  const other = new GatewayStore(config);
+  await other.onModuleInit();
+  try {
+    await other.rateLimit(rate, 3);
+    await store.rateLimit(rate, 3);
+    await assert.rejects(other.rateLimit(rate, 3), (error) => error.getStatus() === 429);
+  } finally {
+    await other.onModuleDestroy();
+  }
+  // Finestra chiusa: si riparte da 1.
+  await store.rateCounters.updateOne({ _id }, { $set: { windowEndsAt: new Date(Date.now() - 1) } });
+  await store.rateLimit(rate, 3);
+  assert.equal((await store.rateCounters.findOne({ _id })).count, 1);
 });
 
-test('Redis rinnova le connessioni in tempo reale attive prima che scadano', async () => {
+test('limiti di richieste: 20 richieste nello stesso istante con limite 10, ne passano 10', async () => {
+  const rate = `test:${randomUUID()}`;
+  const results = await Promise.allSettled(
+    Array.from({ length: 20 }, () => store.rateLimit(rate, 10)),
+  );
+  assert.equal(results.filter((result) => result.status === 'fulfilled').length, 10);
+  assert.ok(
+    results.every((result) => result.status === 'fulfilled' || result.reason.getStatus() === 429),
+  );
+  assert.equal((await store.rateCounters.findOne({ _id: storeKey(rate) })).count, 20);
+});
+
+test('tempo reale: le connessioni attive si rinnovano, quelle scadute no', async () => {
   const quota = app.get(StreamQuota);
   const principal = `user:${randomUUID()}`;
   const lease = randomUUID();
-  const hash = createHash('sha256').update(principal).digest('hex');
-  const quotaKey = `eventflow:updates:${config.MESSAGE_NAMESPACE}:leases:${hash}`;
+  const _id = storeKey(principal);
+  const expiry = async () =>
+    (await store.streamLeases.findOne({ _id })).leases.find((item) => item.id === lease).expiresAt;
   try {
     assert.equal(await quota.acquire(principal, lease), true);
-    const expiresAt = await store.client.zScore(quotaKey, lease);
-    await store.client.zAdd(quotaKey, {
-      score: expiresAt - config.REALTIME_HEARTBEAT_MS,
-      value: lease,
-    });
-    await store.client.pExpire(quotaKey, 15_000);
+    const first = await expiry();
+    // Quasi scaduta: il rinnovo la riporta a 30 secondi da adesso.
+    await store.streamLeases.updateOne(
+      { _id, 'leases.id': lease },
+      { $set: { 'leases.$.expiresAt': new Date(Date.now() + 2_000) } },
+    );
     assert.equal(await quota.renew(principal, lease), true);
-    assert.ok((await store.client.zScore(quotaKey, lease)) >= expiresAt);
-    await store.client.zAdd(quotaKey, { score: 0, value: lease });
+    assert.ok((await expiry()).getTime() >= first.getTime() - 1_000);
+    // Scaduta: non si rinnova più, e al prossimo ingresso il suo posto si libera.
+    await store.streamLeases.updateOne(
+      { _id, 'leases.id': lease },
+      { $set: { 'leases.$.expiresAt': new Date(0) } },
+    );
     assert.equal(await quota.renew(principal, lease), false);
   } finally {
     await quota.release(principal, lease);
   }
 });
 
-test('se Redis cade il BFF risponde 503 ma la sessione resta leggibile', async () => {
+test('tempo reale: 12 connessioni nello stesso istante, ne entrano solo quante ammesse', async () => {
+  const quota = app.get(StreamQuota);
+  const principal = `user:${randomUUID()}`;
+  const leases = Array.from({ length: 12 }, () => randomUUID());
+  const accepted = await Promise.all(leases.map((lease) => quota.acquire(principal, lease)));
+  assert.equal(accepted.filter(Boolean).length, config.REALTIME_USER_CONNECTIONS);
+  const saved = await store.streamLeases.findOne({ _id: storeKey(principal) });
+  assert.equal(saved.leases.length, config.REALTIME_USER_CONNECTIONS);
+  // Chiusa una connessione, ne entra un'altra.
+  await quota.release(principal, leases[accepted.indexOf(true)]);
+  assert.equal(await quota.acquire(principal, randomUUID()), true);
+});
+
+test('se MongoDB del BFF non risponde: 503 sulle API, ma la sessione resta leggibile', async () => {
   const { cookie } = await login('outsider');
-  store.client.destroy();
+  // Una copia del BFF con un database irraggiungibile: parte lo stesso, ma non è pronta.
+  const broken = await createApplication(
+    AppModule.configure({
+      ...config,
+      BFF_MONGODB_URL: 'mongodb://bff:x@127.0.0.1:9/bff?authSource=bff',
+      AMQP_URL: undefined,
+    }),
+  );
+  broken.useLogger(false);
+  await broken.listen(0, '127.0.0.1');
+  const origin = `http://127.0.0.1:${broken.getHttpServer().address().port}`;
   try {
-    assert.equal((await call('/health/ready')).status, 503);
-    assert.equal((await call('/health/live')).status, 200);
-    const session = await call('/api/v1/auth/session', { cookie });
+    assert.equal((await fetch(`${origin}/health/ready`)).status, 503);
+    assert.equal((await fetch(`${origin}/health/live`)).status, 200);
+    const session = await fetch(`${origin}/api/v1/auth/session`, { headers: { cookie } });
     assert.equal(session.status, 200);
     assert.equal((await session.json()).user.email, 'outsider@eventflow.test');
+    const api = await fetch(`${origin}/api/v1/organizations`, { headers: { cookie } });
+    assert.equal(api.status, 503);
+    assert.equal((await api.json()).code, 'GATEWAY_UNAVAILABLE');
   } finally {
-    await store.client.connect();
+    await broken.close();
   }
 });

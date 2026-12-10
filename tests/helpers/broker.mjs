@@ -9,10 +9,12 @@ export async function cleanBroker(namespace) {
     const channel = await connection.createChannel();
     for (const consumer of [
       'catalog',
+      'identity',
       'booking',
       'payments',
       'tickets',
       'statistics',
+      // Coda comune del tempo reale di prima del passo 3: resta nell'elenco per i vecchi test.
       'realtime',
       'booking-refunds',
       'ticket-refunds',

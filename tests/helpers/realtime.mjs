@@ -1,24 +1,44 @@
+/**
+ * Aiuti per i test del tempo reale (tests/realtime). Girano dentro identity-sandbox.mjs: le
+ * sessioni sono account veri dell'Identity di prova, e il database del BFF è quello temporaneo.
+ * Ogni prova avvia una o più copie del BFF con un finto booking/catalog e un namespace RabbitMQ
+ * tutto suo.
+ */
 import { randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
-import { createClient } from 'redis';
-import { createApplication } from '../../packages/service-runtime/dist/index.js';
+import { connect } from 'amqplib';
+import {
+  createApplication,
+  routeIdentityRequests,
+} from '../../packages/service-runtime/dist/index.js';
 import { AppModule } from '../../apps/bff/dist/app.module.js';
 import { readAuthConfig } from '../../apps/bff/dist/auth/config.js';
-import { SessionStore } from '../../apps/bff/dist/auth/session-store.js';
+import { GatewayStore } from '../../apps/bff/dist/gateway-store.js';
 import { RealtimeBus } from '../../apps/bff/dist/realtime/bus.js';
 import { RealtimeHub } from '../../apps/bff/dist/realtime/hub.js';
 import { eventually } from './eventually.mjs';
 import { cleanBroker } from './broker.mjs';
+import { signUp, uniqueEmail, userTokenOf } from './identity-live.mjs';
 
-// A fresh namespace declares the full RabbitMQ quorum queue topology before consumption.
-const REALTIME_STARTUP_TIMEOUT_MS = 45_000;
+const REALTIME_STARTUP_TIMEOUT_MS = 15_000;
+
+/** Il soggetto (sub) scritto nel token: il finto booking non controlla la firma. */
+const subjectOf = (authorization) => {
+  try {
+    const payload = authorization?.replace(/^Bearer /, '').split('.')[1];
+    return JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')).sub;
+  } catch {
+    return undefined;
+  }
+};
 
 export async function realtimeFixture(overrides = {}, { snapshotSeats = 0, ...options } = {}) {
-  const namespace = `eventflow-test-${randomUUID()}`,
-    prefix = `realtime-test:${randomUUID()}:`;
+  routeIdentityRequests(process.env);
+  const namespace = `eventflow-test-${randomUUID()}`;
   const saleId = randomUUID(),
     orderId = randomUUID(),
     organizationId = randomUUID();
+  const subjects = {};
   let managerAllowed = true;
   let revision = 0;
   let upstreamRequests = 0;
@@ -31,17 +51,20 @@ export async function realtimeFixture(overrides = {}, { snapshotSeats = 0, ...op
     priceMinor: 2500,
     state: 'AVAILABLE',
   }));
+  // Finto booking e catalog: l'ordine è del solo «owner», gli ordini dell'evento li vede il
+  // «manager» finché non gli si tolgono i permessi.
   const upstream = createServer((req, res) => {
     upstreamRequests++;
     req.resume();
-    const token = req.headers.authorization;
+    const subject = subjectOf(req.headers.authorization);
     const allowed =
       req.url === `/api/v1/sales/${saleId}` ||
       req.url === `/api/v1/events/${saleId}` ||
-      (req.url === `/api/v1/orders/${orderId}` && token === 'Bearer owner-token') ||
+      (req.url === `/api/v1/orders/${orderId}` && subject && subject === subjects.owner) ||
       (req.url ===
         `/internal/organizations/${organizationId}/events/${saleId}/order-updates-access` &&
-        token === 'Bearer manager-token' &&
+        subject &&
+        subject === subjects.manager &&
         managerAllowed);
     res.statusCode = allowed ? 200 : 404;
     res.setHeader('content-type', 'application/json');
@@ -55,7 +78,6 @@ export async function realtimeFixture(overrides = {}, { snapshotSeats = 0, ...op
   await new Promise((resolve) => upstream.listen(0, '127.0.0.1', resolve));
   const config = readAuthConfig({
     ...process.env,
-    SESSION_PREFIX: prefix,
     MESSAGE_NAMESPACE: namespace,
     BOOKING_URL: `http://127.0.0.1:${upstream.address().port}`,
     CATALOG_URL: `http://127.0.0.1:${upstream.address().port}`,
@@ -63,6 +85,9 @@ export async function realtimeFixture(overrides = {}, { snapshotSeats = 0, ...op
     REALTIME_USER_CONNECTIONS: '2',
     ...overrides,
   });
+  const publisher = await connect(process.env.AMQP_URL);
+  const channel = await publisher.createConfirmChannel();
+  await channel.assertExchange(`${namespace}.events`, 'topic', { durable: true });
   const replicas = [];
   async function start() {
     const app = await createApplication(AppModule.configure(config), { name: 'bff', ...options });
@@ -73,7 +98,7 @@ export async function realtimeFixture(overrides = {}, { snapshotSeats = 0, ...op
       origin: await app.getUrl(),
       bus: app.get(RealtimeBus),
       hub: app.get(RealtimeHub),
-      store: app.get(SessionStore),
+      store: app.get(GatewayStore),
     };
     replicas.push(replica);
     await eventually(() => replica.bus.ready, Boolean, REALTIME_STARTUP_TIMEOUT_MS);
@@ -83,19 +108,7 @@ export async function realtimeFixture(overrides = {}, { snapshotSeats = 0, ...op
     for (const replica of replicas) await replica.app.close();
     upstream.closeAllConnections();
     await new Promise((resolve) => upstream.close(resolve));
-    const client = createClient({
-      url: process.env.REDIS_URL,
-      socket: { reconnectStrategy: false },
-    });
-    client.on('error', () => {});
-    try {
-      await client.connect();
-      for (const pattern of [`${prefix}*`, `eventflow:updates:${namespace}:leases:*`])
-        for await (const keys of client.scanIterator({ MATCH: pattern }))
-          if (keys.length) await client.del(keys);
-    } finally {
-      if (client.isOpen) client.destroy();
-    }
+    await publisher.close().catch(() => {});
     await cleanBroker(namespace);
   }
   return {
@@ -112,17 +125,21 @@ export async function realtimeFixture(overrides = {}, { snapshotSeats = 0, ...op
     },
     bump: () => ++revision,
     requests: () => upstreamRequests,
-    async session(replica, sub = 'owner') {
-      const id = await replica.store.create({
-        user: { sub, email: `${sub}@eventflow.test`, emailVerified: true, name: sub },
-        accessToken: `${sub}-token`,
-        refreshToken: 'synthetic-refresh',
-        idToken: 'synthetic-id',
-        csrf: 'x'.repeat(43),
-        accessExpiresAt: Date.now() + 600000,
-        absoluteExpiresAt: Date.now() + 3600000,
+    /** Pubblica un evento sull'exchange del namespace, come farebbe un servizio. */
+    async publish(event) {
+      channel.publish(`${namespace}.events`, event.eventType, Buffer.from(JSON.stringify(event)), {
+        messageId: event.eventId,
+        contentType: 'application/json',
       });
-      return { id, cookie: `eventflow_session=${id}` };
+      await channel.waitForConfirms();
+    },
+    /** Un account vero dell'Identity di prova, con il suo cookie di sessione. */
+    async session(role = 'owner') {
+      const created = await signUp({ email: uniqueEmail(role) });
+      if (created.status !== 200 || !created.cookie) throw new Error('Registrazione non riuscita');
+      const { token } = await userTokenOf(created.cookie);
+      subjects[role] = subjectOf(`Bearer ${token}`);
+      return { cookie: created.cookie, subject: subjects[role] };
     },
   };
 }

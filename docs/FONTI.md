@@ -218,7 +218,7 @@ file non ci sono più.
 | `services/identity/src/seed.ts` | nostro, riscrive la parte utenti di `scripts/keycloak-seed.mjs` di EventFlow | Stessi account di prova, stesso file delle password |
 | `services/identity/src/main.ts`, `app.module.ts`, `config.ts` | nostri, sul modello degli altri servizi di EventFlow | Better Auth montato prima del parser JSON di Express |
 | `apps/bff/src/auth/identity-client.ts` | nostro | Il BFF chiede a Identity utente e token della sessione; token CSRF derivato dal cookie |
-| `apps/bff/src/auth/auth.service.ts`, `auth.controller.ts`, `session-store.ts` | EventFlow, riscritti | Via il giro OpenID Connect e le sessioni su Redis; Redis resta per i limiti e il tempo reale |
+| `apps/bff/src/auth/auth.service.ts`, `auth.controller.ts`, `session-store.ts` | EventFlow, riscritti | Via il giro OpenID Connect e le sessioni su Redis; Redis restava per i limiti e il tempo reale (tolto nel passo 3, `session-store.ts` diventa `gateway-store.ts`) |
 | `apps/storefront/app/accedi`, `registrati`, `auth-form.tsx`, `identity-api.ts` | nostri | Pagine di accesso e registrazione in React, pulsante Google sotto email e password |
 | `apps/storefront/app/completa-profilo`, `profile-form.tsx` | nostri | Chiede nome e cognome se Google non li manda (prima lo faceva Keycloak) |
 | `packages/service-runtime/src/identity.ts`, `client-credentials.ts`, `identity-routing.ts`, `health.module.ts` | EventFlow, modificati | Chiavi pubbliche da `/jwks`, ruoli nel campo `roles`, token dei servizi da `/service-token` |
@@ -249,3 +249,17 @@ file non ci sono più.
 | `apps/organizer/src/admin.tsx`, `credentials.tsx` | nostri | Area amministratore e finestra delle credenziali temporanee |
 | `apps/organizer/src/team.tsx`, `app.tsx`, `organizations.tsx`, `api.ts` | EventFlow, riscritti | Scheda «Staff» con gli account di Identity, codice dell'addetto in alto, niente inviti |
 | `services/identity/tests/accounts.integration.mjs`, `services/catalog/tests/organizations.*`, `members.*` | nostri; i test del catalogo riscrivono quelli di EventFlow | Concorrenza, isolamento, disattivazione, password temporanea, messaggi in ritardo |
+
+### Passo 3: gateway senza Redis
+
+| File | Origine | Note |
+|---|---|---|
+| `apps/bff/src/gateway-store.ts` | nostro, prende il posto di `session-store.ts` di EventFlow | Database `bff` su MongoDB; limiti di richieste con un aggiornamento atomico e l'ora del database |
+| `apps/bff/src/mongo-schema.ts` | nostro | Validatori e indici TTL di contatori e connessioni |
+| `apps/bff/src/realtime/quota.ts` | EventFlow, riscritto | Massimo di connessioni per persona e per indirizzo su MongoDB invece che su Redis |
+| `apps/bff/src/realtime/bus.ts` | EventFlow, riscritto | Una coda RabbitMQ temporanea per ogni copia del BFF, al posto della coda comune ripetuta con Redis |
+| `apps/bff/src/auth/*`, `app.module.ts`, `main.ts` | EventFlow e passo 2a, modificati | `BFF_MONGODB_URL` al posto di `REDIS_URL`; prontezza legata a MongoDB |
+| `packages/event-contracts/src/realtime.ts`, `payments.ts`, `packages/messaging/src/broker.ts` | EventFlow, modificati | Gli avvisi del tempo reale non hanno più una coda durevole e si pubblicano senza `mandatory` |
+| `compose.yaml`, `infra/compose/compose.yaml`, `scripts/deploy/secrets.mjs`, `scripts/mongo-setup.mjs`, `scripts/local-env.mjs`, `.env.example` | EventFlow e passi precedenti, modificati | Via Redis; utente e schema del database `bff`; servizio `test-realtime` |
+| `tests/helpers/identity-sandbox.mjs` | nostro | Identity di prova con database, utenti e code temporanei, cancellati alla fine |
+| `tests/helpers/realtime.mjs`, `tests/realtime/*`, `apps/bff/tests/auth.*` | EventFlow, riscritti | Sessioni vere dell'Identity di prova, più copie del BFF, limiti e connessioni contati su MongoDB |
