@@ -10,12 +10,14 @@ import {
 } from '@eventflow/service-runtime';
 import { Database } from './database';
 import type { CatalogConfig } from './config';
-import { OrganizationController } from './organizations/organization.controller';
+import {
+  AdminCatalogController,
+  OrganizationController,
+} from './organizations/organization.controller';
 import { OrganizationService } from './organizations/organization.service';
 import { UserGuard } from './user.guard';
 import { MembershipController } from './organizations/membership.controller';
 import { MembershipService } from './organizations/membership.service';
-import { InvitationService } from './organizations/invitation.service';
 import { DraftController } from './events/draft.controller';
 import { DraftService } from './events/draft.service';
 import { PolicyController } from './policy/policy.controller';
@@ -51,6 +53,7 @@ export class AppModule {
           ? []
           : [
               OrganizationController,
+              AdminCatalogController,
               MembershipController,
               DraftController,
               SearchFallbackController,
@@ -137,11 +140,6 @@ export class AppModule {
           inject: [Database],
         },
         { provide: SecretBox, useFactory: () => new SecretBox(config.CATALOG_INVITATION_KEY) },
-        {
-          provide: InvitationService,
-          inject: [Database, SecretBox],
-          useFactory: (db: Database, box: SecretBox) => new InvitationService(db, box),
-        },
         {
           provide: MailQueue,
           inject: [Database],

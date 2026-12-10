@@ -19,11 +19,7 @@ export const searchConfiguration = {
 };
 export async function publishSearchEvent(catalog, options = {}) {
   const token = await catalog.token();
-  const organization = await catalog.request('/api/v1/organizations', token, 'POST', {
-    name: 'Search fixture',
-  });
-  assert.equal(organization.status, 201);
-  const organizationId = organization.body.id;
+  const organizationId = await catalog.organization({ name: 'Search fixture' });
   const draft = await catalog.request(
     '/api/v1/organizations/' + organizationId + '/events',
     token,

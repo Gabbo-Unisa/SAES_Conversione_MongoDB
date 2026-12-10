@@ -31,29 +31,6 @@
             }
           }
         }
-      },
-      "post": {
-        "operationId": "createOrganization",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": { "schema": { "$ref": "#/components/schemas/OrganizationInput" } }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Success",
-            "content": {
-              "application/json": { "schema": { "$ref": "#/components/schemas/Organization" } }
-            }
-          },
-          "default": {
-            "description": "Request failed",
-            "content": {
-              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
-            }
-          }
-        }
       }
     },
     "/api/v1/organizations/{id}": {
@@ -67,37 +44,6 @@
             "schema": { "type": "string", "format": "uuid" }
           }
         ],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": { "schema": { "$ref": "#/components/schemas/Organization" } }
-            }
-          },
-          "default": {
-            "description": "Request failed",
-            "content": {
-              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
-            }
-          }
-        }
-      },
-      "patch": {
-        "operationId": "renameOrganization",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": { "type": "string", "format": "uuid" }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": { "schema": { "$ref": "#/components/schemas/OrganizationInput" } }
-          }
-        },
         "responses": {
           "200": {
             "description": "Success",
@@ -192,90 +138,6 @@
         }
       }
     },
-    "/api/v1/organizations/{id}/members/{user}": {
-      "patch": {
-        "operationId": "changeRole",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": { "type": "string", "format": "uuid" }
-          },
-          { "name": "user", "in": "path", "required": true, "schema": { "type": "string" } }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": { "role": { "$ref": "#/components/schemas/Role" } },
-                "required": ["role"],
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "userSubject": { "type": "string" },
-                    "role": { "$ref": "#/components/schemas/Role" }
-                  },
-                  "required": ["userSubject", "role"],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Request failed",
-            "content": {
-              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
-            }
-          }
-        }
-      },
-      "delete": {
-        "operationId": "removeMember",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": { "type": "string", "format": "uuid" }
-          },
-          { "name": "user", "in": "path", "required": true, "schema": { "type": "string" } }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": { "userSubject": { "type": "string" }, "role": { "type": "null" } },
-                  "required": ["userSubject", "role"],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Request failed",
-            "content": {
-              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/organizations/{id}/members/{user}/events/{eventId}": {
       "put": {
         "operationId": "assignEvent",
@@ -316,158 +178,6 @@
                   "type": "object",
                   "properties": { "assigned": { "type": "boolean" } },
                   "required": ["assigned"],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Request failed",
-            "content": {
-              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/organizations/{id}/invitations": {
-      "get": {
-        "operationId": "listInvitations",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": { "type": "string", "format": "uuid" }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "invitations": {
-                      "type": "array",
-                      "items": { "$ref": "#/components/schemas/Invitation" }
-                    }
-                  },
-                  "required": ["invitations"],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Request failed",
-            "content": {
-              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
-            }
-          }
-        }
-      },
-      "post": {
-        "operationId": "createInvitation",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": { "type": "string", "format": "uuid" }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": { "schema": { "$ref": "#/components/schemas/InvitationInput" } }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Success",
-            "content": {
-              "application/json": { "schema": { "$ref": "#/components/schemas/InvitationCreated" } }
-            }
-          },
-          "default": {
-            "description": "Request failed",
-            "content": {
-              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/organizations/{id}/invitations/{invitationId}": {
-      "delete": {
-        "operationId": "revokeInvitation",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": { "type": "string", "format": "uuid" }
-          },
-          {
-            "name": "invitationId",
-            "in": "path",
-            "required": true,
-            "schema": { "type": "string", "format": "uuid" }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": { "revoked": { "type": "boolean" } },
-                  "required": ["revoked"],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Request failed",
-            "content": {
-              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/invitations/accept": {
-      "post": {
-        "operationId": "acceptInvitation",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": { "token": { "type": "string", "pattern": "^[\\w-]{43}$" } },
-                "required": ["token"],
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "organizationId": { "type": "string", "format": "uuid" },
-                    "role": { "$ref": "#/components/schemas/Role" }
-                  },
-                  "required": ["organizationId", "role"],
                   "additionalProperties": false
                 }
               }
@@ -1026,6 +736,46 @@
             "description": "Success",
             "content": {
               "application/json": { "schema": { "$ref": "#/components/schemas/SalesStatistics" } }
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/published-events": {
+      "get": {
+        "operationId": "listPublishedEventCounts",
+        "description": "UC-ADM-01, flusso 1a: numero di eventi pubblicati per organizzatore. Solo per l'amministratore della piattaforma.",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "organizations": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "organizationId": { "type": "string", "format": "uuid" },
+                          "publishedEvents": { "type": "integer", "minimum": 0 }
+                        },
+                        "required": ["organizationId", "publishedEvents"],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": ["organizations"],
+                  "additionalProperties": false
+                }
+              }
             }
           },
           "default": {
@@ -2120,6 +1870,277 @@
           "404": { "description": "No matching ticket available to this buyer" }
         }
       }
+    },
+    "/api/v1/admin/organizers": {
+      "get": {
+        "operationId": "listOrganizers",
+        "description": "UC-ADM-01, flusso 1a: organizzatori registrati, con ricerca per denominazione. Solo amministratore.",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "maxLength": 100 }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "organizers": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/Organizer" }
+                    }
+                  },
+                  "required": ["organizers"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "registerOrganizer",
+        "description": "UC-ADM-01: organizzatore e account del gestore in un'unica operazione. Solo amministratore.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/OrganizerInput" } }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/OrganizerRegistered" }
+              }
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/organizers/{organizerId}": {
+      "get": {
+        "operationId": "getOrganizer",
+        "parameters": [
+          {
+            "name": "organizerId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Organizer" } }
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "updateOrganizer",
+        "description": "UC-ADM-01, flusso 1b.",
+        "parameters": [
+          {
+            "name": "organizerId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/OrganizerUpdate" } }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Organizer" } }
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/staff": {
+      "get": {
+        "operationId": "listStaff",
+        "description": "UC-STF-01: gli addetti dell'organizzatore del gestore.",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "staff": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/StaffMember" }
+                    }
+                  },
+                  "required": ["staff"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createStaff",
+        "description": "UC-STF-01: nuovo addetto con codice univoco e credenziali temporanee.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/StaffInput" } }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/StaffCreated" } }
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/staff/{userId}": {
+      "patch": {
+        "operationId": "renameStaff",
+        "description": "UC-STF-01, flusso 3a: solo nome e cognome.",
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "pattern": "^[0-9a-f]{24}$" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/StaffUpdate" } }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/StaffMember" } }
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/staff/{userId}/deactivate": {
+      "post": {
+        "operationId": "deactivateStaff",
+        "description": "UC-STF-01, flusso 3b.",
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "pattern": "^[0-9a-f]{24}$" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/StaffMember" } }
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/staff/{userId}/reactivate": {
+      "post": {
+        "operationId": "reactivateStaff",
+        "description": "UC-STF-01, flusso 3c.",
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "pattern": "^[0-9a-f]{24}$" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/StaffMember" } }
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2150,18 +2171,20 @@
         "required": ["id", "name", "role"],
         "additionalProperties": false
       },
-      "OrganizationInput": {
-        "type": "object",
-        "properties": { "name": { "type": "string", "minLength": 2, "maxLength": 100 } },
-        "required": ["name"],
-        "additionalProperties": false
-      },
       "Member": {
         "type": "object",
         "properties": {
           "userSubject": { "type": "string" },
           "email": { "type": "string", "format": "email" },
           "role": { "$ref": "#/components/schemas/Role" },
+          "givenName": { "type": ["string", "null"], "maxLength": 100 },
+          "familyName": { "type": ["string", "null"], "maxLength": 100 },
+          "staffCode": {
+            "type": ["string", "null"],
+            "pattern": "^ADD-[A-Z2-9]{6}$",
+            "description": "Codice dell'addetto (UC-STF-01), assegnato da Identity."
+          },
+          "active": { "type": "boolean", "description": "False per gli addetti disattivati." },
           "assignments": {
             "type": "array",
             "items": {
@@ -2172,43 +2195,16 @@
             }
           }
         },
-        "required": ["userSubject", "email", "role", "assignments"],
-        "additionalProperties": false
-      },
-      "Invitation": {
-        "type": "object",
-        "properties": {
-          "id": { "type": "string", "format": "uuid" },
-          "email": { "type": "string", "format": "email" },
-          "role": { "$ref": "#/components/schemas/Role" },
-          "expiresAt": { "type": "string", "format": "date-time" },
-          "acceptedAt": {
-            "anyOf": [{ "type": "string", "format": "date-time" }, { "type": "null" }]
-          },
-          "revokedAt": {
-            "anyOf": [{ "type": "string", "format": "date-time" }, { "type": "null" }]
-          }
-        },
-        "required": ["id", "email", "role", "expiresAt", "acceptedAt", "revokedAt"],
-        "additionalProperties": false
-      },
-      "InvitationInput": {
-        "type": "object",
-        "properties": {
-          "email": { "type": "string", "format": "email", "maxLength": 254 },
-          "role": { "type": "string", "enum": ["MANAGER", "STAFF"] }
-        },
-        "required": ["email", "role"],
-        "additionalProperties": false
-      },
-      "InvitationCreated": {
-        "type": "object",
-        "properties": {
-          "id": { "type": "string", "format": "uuid" },
-          "token": { "type": "string" },
-          "expiresAt": { "type": "string", "format": "date-time" }
-        },
-        "required": ["id", "token", "expiresAt"],
+        "required": [
+          "userSubject",
+          "email",
+          "role",
+          "givenName",
+          "familyName",
+          "staffCode",
+          "active",
+          "assignments"
+        ],
         "additionalProperties": false
       },
       "Draft": {
@@ -2867,6 +2863,20 @@
           "profileComplete": {
             "type": "boolean",
             "description": "False se mancano nome o cognome: il sito li chiede in /completa-profilo."
+          },
+          "roles": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Ruoli dell'account (customer, organizer, staff, admin…): dicono al sito quale area mostrare."
+          },
+          "passwordChangeRequired": {
+            "type": "boolean",
+            "description": "True con la password temporanea: il sito chiede subito una password nuova (/cambia-password)."
+          },
+          "staffCode": {
+            "type": "string",
+            "pattern": "^ADD-[A-Z2-9]{6}$",
+            "description": "Codice dell'addetto, visibile all'addetto (UC-STF-01)."
           }
         },
         "required": ["sub", "email", "emailVerified", "name"],
@@ -3270,6 +3280,120 @@
           "number": { "type": "integer" },
           "categoryName": { "type": "string" }
         }
+      },
+      "TemporaryCredentials": {
+        "type": "object",
+        "properties": {
+          "email": { "type": "string", "format": "email", "maxLength": 254 },
+          "temporaryPassword": {
+            "type": "string",
+            "description": "Mostrata una sola volta: va cambiata al primo accesso."
+          }
+        },
+        "required": ["email", "temporaryPassword"],
+        "additionalProperties": false,
+        "description": "Credenziali temporanee, mostrate una sola volta."
+      },
+      "OrganizerManager": {
+        "type": "object",
+        "properties": {
+          "userId": { "type": "string" },
+          "email": { "type": "string", "format": "email", "maxLength": 254 },
+          "givenName": { "type": "string", "minLength": 1, "maxLength": 100 },
+          "familyName": { "type": "string", "minLength": 1, "maxLength": 100 }
+        },
+        "required": ["userId", "email", "givenName", "familyName"],
+        "additionalProperties": false
+      },
+      "Organizer": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "name": { "type": "string", "minLength": 2, "maxLength": 100 },
+          "contactEmail": { "type": "string", "format": "email", "maxLength": 254 },
+          "manager": { "$ref": "#/components/schemas/OrganizerManager" },
+          "createdAt": { "type": "string", "format": "date-time" }
+        },
+        "required": ["id", "name", "contactEmail", "manager", "createdAt"],
+        "additionalProperties": false
+      },
+      "OrganizerInput": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string", "minLength": 2, "maxLength": 100 },
+          "contactEmail": { "type": "string", "format": "email", "maxLength": 254 },
+          "manager": {
+            "type": "object",
+            "properties": {
+              "givenName": { "type": "string", "minLength": 1, "maxLength": 100 },
+              "familyName": { "type": "string", "minLength": 1, "maxLength": 100 },
+              "email": { "type": "string", "format": "email", "maxLength": 254 }
+            },
+            "required": ["givenName", "familyName", "email"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["name", "contactEmail", "manager"],
+        "additionalProperties": false
+      },
+      "OrganizerUpdate": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string", "minLength": 2, "maxLength": 100 },
+          "contactEmail": { "type": "string", "format": "email", "maxLength": 254 }
+        },
+        "required": ["name", "contactEmail"],
+        "additionalProperties": false
+      },
+      "OrganizerRegistered": {
+        "type": "object",
+        "properties": {
+          "organizer": { "$ref": "#/components/schemas/Organizer" },
+          "credentials": { "$ref": "#/components/schemas/TemporaryCredentials" }
+        },
+        "required": ["organizer", "credentials"],
+        "additionalProperties": false
+      },
+      "StaffMember": {
+        "type": "object",
+        "properties": {
+          "userId": { "type": "string" },
+          "staffCode": { "type": "string", "pattern": "^ADD-[A-Z2-9]{6}$" },
+          "email": { "type": "string", "format": "email", "maxLength": 254 },
+          "givenName": { "type": "string", "minLength": 1, "maxLength": 100 },
+          "familyName": { "type": "string", "minLength": 1, "maxLength": 100 },
+          "active": { "type": "boolean" }
+        },
+        "required": ["userId", "staffCode", "email", "givenName", "familyName", "active"],
+        "additionalProperties": false
+      },
+      "StaffInput": {
+        "type": "object",
+        "properties": {
+          "givenName": { "type": "string", "minLength": 1, "maxLength": 100 },
+          "familyName": { "type": "string", "minLength": 1, "maxLength": 100 },
+          "email": { "type": "string", "format": "email", "maxLength": 254 }
+        },
+        "required": ["givenName", "familyName", "email"],
+        "additionalProperties": false
+      },
+      "StaffUpdate": {
+        "type": "object",
+        "properties": {
+          "givenName": { "type": "string", "minLength": 1, "maxLength": 100 },
+          "familyName": { "type": "string", "minLength": 1, "maxLength": 100 }
+        },
+        "required": ["givenName", "familyName"],
+        "additionalProperties": false
+      },
+      "StaffCreated": {
+        "type": "object",
+        "properties": {
+          "member": { "$ref": "#/components/schemas/StaffMember" },
+          "credentials": { "$ref": "#/components/schemas/TemporaryCredentials" }
+        },
+        "required": ["member", "credentials"],
+        "additionalProperties": false
       }
     },
     "parameters": {

@@ -110,7 +110,7 @@ export class StatisticsReport {
     const query = parseInput(querySchema, input);
     return this.db.$transaction(
       async (tx) => {
-        await requireMembership(tx, actor, organizationId, ['OWNER', 'MANAGER']);
+        await requireMembership(tx, actor, organizationId, ['OWNER']);
         if (
           query.eventId &&
           !(await tx.publicEvent.findFirst({

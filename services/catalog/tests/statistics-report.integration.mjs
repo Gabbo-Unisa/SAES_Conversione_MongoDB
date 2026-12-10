@@ -151,8 +151,8 @@ test('pagination retains totals, event filters are scoped and empty dates form a
   assert.equal((await report(owner, 'page=99')).body.events.length, 0);
 });
 
-test('only the current owner and manager roles can read their organization report', async () => {
-  assert.equal((await report(manager)).status, 200);
+test('only the current owner can read the organization report (legacy managers no longer)', async () => {
+  assert.equal((await report(manager)).status, 403);
   assert.equal((await report(staff)).status, 403);
   assert.equal((await report(outsider)).status, 404);
   assert.equal((await report('forged')).status, 401);

@@ -8,7 +8,7 @@ export interface paths {
     };
     get: operations['listOrganizations'];
     put?: never;
-    post: operations['createOrganization'];
+    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -28,7 +28,7 @@ export interface paths {
     delete?: never;
     options?: never;
     head?: never;
-    patch: operations['renameOrganization'];
+    patch?: never;
     trace?: never;
   };
   '/api/v1/organizations/{id}/audit': {
@@ -63,22 +63,6 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  '/api/v1/organizations/{id}/members/{user}': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    post?: never;
-    delete: operations['removeMember'];
-    options?: never;
-    head?: never;
-    patch: operations['changeRole'];
-    trace?: never;
-  };
   '/api/v1/organizations/{id}/members/{user}/events/{eventId}': {
     parameters: {
       query?: never;
@@ -89,54 +73,6 @@ export interface paths {
     get?: never;
     put: operations['assignEvent'];
     post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/organizations/{id}/invitations': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get: operations['listInvitations'];
-    put?: never;
-    post: operations['createInvitation'];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/organizations/{id}/invitations/{invitationId}': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    post?: never;
-    delete: operations['revokeInvitation'];
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/invitations/accept': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    post: operations['acceptInvitation'];
     delete?: never;
     options?: never;
     head?: never;
@@ -311,6 +247,23 @@ export interface paths {
       cookie?: never;
     };
     get: operations['getSalesStatistics'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/admin/published-events': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** @description UC-ADM-01, flusso 1a: numero di eventi pubblicati per organizzatore. Solo per l'amministratore della piattaforma. */
+    get: operations['listPublishedEventCounts'];
     put?: never;
     post?: never;
     delete?: never;
@@ -751,6 +704,110 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/admin/organizers': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** @description UC-ADM-01, flusso 1a: organizzatori registrati, con ricerca per denominazione. Solo amministratore. */
+    get: operations['listOrganizers'];
+    put?: never;
+    /** @description UC-ADM-01: organizzatore e account del gestore in un'unica operazione. Solo amministratore. */
+    post: operations['registerOrganizer'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/admin/organizers/{organizerId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['getOrganizer'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** @description UC-ADM-01, flusso 1b. */
+    patch: operations['updateOrganizer'];
+    trace?: never;
+  };
+  '/api/v1/staff': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** @description UC-STF-01: gli addetti dell'organizzatore del gestore. */
+    get: operations['listStaff'];
+    put?: never;
+    /** @description UC-STF-01: nuovo addetto con codice univoco e credenziali temporanee. */
+    post: operations['createStaff'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/staff/{userId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** @description UC-STF-01, flusso 3a: solo nome e cognome. */
+    patch: operations['renameStaff'];
+    trace?: never;
+  };
+  '/api/v1/staff/{userId}/deactivate': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** @description UC-STF-01, flusso 3b. */
+    post: operations['deactivateStaff'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/staff/{userId}/reactivate': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** @description UC-STF-01, flusso 3c. */
+    post: operations['reactivateStaff'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -772,42 +829,21 @@ export interface components {
       name: string;
       role: components['schemas']['Role'];
     };
-    OrganizationInput: {
-      name: string;
-    };
     Member: {
       userSubject: string;
       /** Format: email */
       email: string;
       role: components['schemas']['Role'];
+      givenName: string | null;
+      familyName: string | null;
+      /** @description Codice dell'addetto (UC-STF-01), assegnato da Identity. */
+      staffCode: string | null;
+      /** @description False per gli addetti disattivati. */
+      active: boolean;
       assignments: {
         /** Format: uuid */
         eventId: string;
       }[];
-    };
-    Invitation: {
-      /** Format: uuid */
-      id: string;
-      /** Format: email */
-      email: string;
-      role: components['schemas']['Role'];
-      /** Format: date-time */
-      expiresAt: string;
-      acceptedAt: string | null;
-      revokedAt: string | null;
-    };
-    InvitationInput: {
-      /** Format: email */
-      email: string;
-      /** @enum {string} */
-      role: 'MANAGER' | 'STAFF';
-    };
-    InvitationCreated: {
-      /** Format: uuid */
-      id: string;
-      token: string;
-      /** Format: date-time */
-      expiresAt: string;
     };
     Draft: {
       /** Format: uuid */
@@ -1162,6 +1198,12 @@ export interface components {
       name: string;
       /** @description False se mancano nome o cognome: il sito li chiede in /completa-profilo. */
       profileComplete?: boolean;
+      /** @description Ruoli dell'account (customer, organizer, staff, admin…): dicono al sito quale area mostrare. */
+      roles?: string[];
+      /** @description True con la password temporanea: il sito chiede subito una password nuova (/cambia-password). */
+      passwordChangeRequired?: boolean;
+      /** @description Codice dell'addetto, visibile all'addetto (UC-STF-01). */
+      staffCode?: string;
     };
     Session:
       | {
@@ -1367,6 +1409,73 @@ export interface components {
       number: number;
       categoryName: string;
     };
+    /** @description Credenziali temporanee, mostrate una sola volta. */
+    TemporaryCredentials: {
+      /** Format: email */
+      email: string;
+      /** @description Mostrata una sola volta: va cambiata al primo accesso. */
+      temporaryPassword: string;
+    };
+    OrganizerManager: {
+      userId: string;
+      /** Format: email */
+      email: string;
+      givenName: string;
+      familyName: string;
+    };
+    Organizer: {
+      /** Format: uuid */
+      id: string;
+      name: string;
+      /** Format: email */
+      contactEmail: string;
+      manager: components['schemas']['OrganizerManager'];
+      /** Format: date-time */
+      createdAt: string;
+    };
+    OrganizerInput: {
+      name: string;
+      /** Format: email */
+      contactEmail: string;
+      manager: {
+        givenName: string;
+        familyName: string;
+        /** Format: email */
+        email: string;
+      };
+    };
+    OrganizerUpdate: {
+      name: string;
+      /** Format: email */
+      contactEmail: string;
+    };
+    OrganizerRegistered: {
+      organizer: components['schemas']['Organizer'];
+      credentials: components['schemas']['TemporaryCredentials'];
+    };
+    StaffMember: {
+      userId: string;
+      staffCode: string;
+      /** Format: email */
+      email: string;
+      givenName: string;
+      familyName: string;
+      active: boolean;
+    };
+    StaffInput: {
+      givenName: string;
+      familyName: string;
+      /** Format: email */
+      email: string;
+    };
+    StaffUpdate: {
+      givenName: string;
+      familyName: string;
+    };
+    StaffCreated: {
+      member: components['schemas']['StaffMember'];
+      credentials: components['schemas']['TemporaryCredentials'];
+    };
   };
   responses: never;
   parameters: {
@@ -1410,39 +1519,6 @@ export interface operations {
       };
     };
   };
-  createOrganization: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['OrganizationInput'];
-      };
-    };
-    responses: {
-      /** @description Success */
-      201: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['Organization'];
-        };
-      };
-      /** @description Request failed */
-      default: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['ApiError'];
-        };
-      };
-    };
-  };
   getOrganization: {
     parameters: {
       query?: never;
@@ -1453,41 +1529,6 @@ export interface operations {
       cookie?: never;
     };
     requestBody?: never;
-    responses: {
-      /** @description Success */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['Organization'];
-        };
-      };
-      /** @description Request failed */
-      default: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['ApiError'];
-        };
-      };
-    };
-  };
-  renameOrganization: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        id: string;
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['OrganizationInput'];
-      };
-    };
     responses: {
       /** @description Success */
       200: {
@@ -1575,82 +1616,6 @@ export interface operations {
       };
     };
   };
-  removeMember: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        id: string;
-        user: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Success */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': {
-            userSubject: string;
-            role: null;
-          };
-        };
-      };
-      /** @description Request failed */
-      default: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['ApiError'];
-        };
-      };
-    };
-  };
-  changeRole: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        id: string;
-        user: string;
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': {
-          role: components['schemas']['Role'];
-        };
-      };
-    };
-    responses: {
-      /** @description Success */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': {
-            userSubject: string;
-            role: components['schemas']['Role'];
-          };
-        };
-      };
-      /** @description Request failed */
-      default: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['ApiError'];
-        };
-      };
-    };
-  };
   assignEvent: {
     parameters: {
       query?: never;
@@ -1678,147 +1643,6 @@ export interface operations {
         content: {
           'application/json': {
             assigned: boolean;
-          };
-        };
-      };
-      /** @description Request failed */
-      default: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['ApiError'];
-        };
-      };
-    };
-  };
-  listInvitations: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        id: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Success */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': {
-            invitations: components['schemas']['Invitation'][];
-          };
-        };
-      };
-      /** @description Request failed */
-      default: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['ApiError'];
-        };
-      };
-    };
-  };
-  createInvitation: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        id: string;
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['InvitationInput'];
-      };
-    };
-    responses: {
-      /** @description Success */
-      201: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['InvitationCreated'];
-        };
-      };
-      /** @description Request failed */
-      default: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['ApiError'];
-        };
-      };
-    };
-  };
-  revokeInvitation: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        id: string;
-        invitationId: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Success */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': {
-            revoked: boolean;
-          };
-        };
-      };
-      /** @description Request failed */
-      default: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['ApiError'];
-        };
-      };
-    };
-  };
-  acceptInvitation: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': {
-          token: string;
-        };
-      };
-    };
-    responses: {
-      /** @description Success */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': {
-            /** Format: uuid */
-            organizationId: string;
-            role: components['schemas']['Role'];
           };
         };
       };
@@ -2318,6 +2142,41 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['SalesStatistics'];
+        };
+      };
+      /** @description Request failed */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+    };
+  };
+  listPublishedEventCounts: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Success */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            organizations: {
+              /** Format: uuid */
+              organizationId: string;
+              publishedEvents: number;
+            }[];
+          };
         };
       };
       /** @description Request failed */
@@ -3462,6 +3321,299 @@ export interface operations {
           [name: string]: unknown;
         };
         content?: never;
+      };
+    };
+  };
+  listOrganizers: {
+    parameters: {
+      query?: {
+        q?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Success */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            organizers: components['schemas']['Organizer'][];
+          };
+        };
+      };
+      /** @description Request failed */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+    };
+  };
+  registerOrganizer: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['OrganizerInput'];
+      };
+    };
+    responses: {
+      /** @description Success */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['OrganizerRegistered'];
+        };
+      };
+      /** @description Request failed */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+    };
+  };
+  getOrganizer: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        organizerId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Success */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Organizer'];
+        };
+      };
+      /** @description Request failed */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+    };
+  };
+  updateOrganizer: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        organizerId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['OrganizerUpdate'];
+      };
+    };
+    responses: {
+      /** @description Success */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Organizer'];
+        };
+      };
+      /** @description Request failed */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+    };
+  };
+  listStaff: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Success */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            staff: components['schemas']['StaffMember'][];
+          };
+        };
+      };
+      /** @description Request failed */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+    };
+  };
+  createStaff: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['StaffInput'];
+      };
+    };
+    responses: {
+      /** @description Success */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['StaffCreated'];
+        };
+      };
+      /** @description Request failed */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+    };
+  };
+  renameStaff: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        userId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['StaffUpdate'];
+      };
+    };
+    responses: {
+      /** @description Success */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['StaffMember'];
+        };
+      };
+      /** @description Request failed */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+    };
+  };
+  deactivateStaff: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        userId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Success */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['StaffMember'];
+        };
+      };
+      /** @description Request failed */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+    };
+  };
+  reactivateStaff: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        userId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Success */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['StaffMember'];
+        };
+      };
+      /** @description Request failed */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiError'];
+        };
       };
     };
   };

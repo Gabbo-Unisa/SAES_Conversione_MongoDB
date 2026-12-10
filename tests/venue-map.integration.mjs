@@ -45,9 +45,7 @@ before(async () => {
   catalog = await catalogFixture();
   booking = await bookingFixture(namespace);
   owner = await catalog.token();
-  const org = await catalog.request('/api/v1/organizations', owner, 'POST', {
-    name: 'Команда зала',
-  });
+  const org = { body: { id: await catalog.organization({ name: 'Squadra della sala' }) } };
   base = `/api/v1/organizations/${org.body.id}/events`;
   const draft = await catalog.request(base, owner, 'POST', {
     title: 'Концерт со схемой',

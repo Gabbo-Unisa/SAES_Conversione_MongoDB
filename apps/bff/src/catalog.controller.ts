@@ -12,7 +12,7 @@ const CATALOG_PROXY_TIMEOUT_MS = 5_000;
 @Controller('api/v1')
 export class CatalogController {
   constructor(@Inject(AuthService) private readonly auth: AuthService) {}
-  @All(['organizations', 'organizations/{*path}', 'invitations/accept'])
+  @All(['organizations', 'organizations/{*path}', 'admin/published-events'])
   async forward(@Req() request: Request, @Res() response: Response) {
     const organizerOrder = isOrganizerOrderRoute(request.method, request.path);
     if (!organizerOrder && !isCatalogRoute(request.method, request.path))

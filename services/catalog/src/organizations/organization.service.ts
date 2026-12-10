@@ -1,49 +1,19 @@
-import { ApiError, type UserIdentity } from '@eventflow/service-runtime';
+import type { UserIdentity } from '@eventflow/service-runtime';
 import { Database } from '../database';
-import { lockOrganization, requireMembership } from './access';
+import { requireMembership } from './access';
 
-const MAX_ORGANIZATIONS_CREATED_PER_ACCOUNT = 5;
 const ORGANIZATION_LIST_LIMIT = 100;
 
+/**
+ * Le organizzazioni (gli organizzatori della traccia) nascono e cambiano nome in Identity
+ * (UC-ADM-01): qui si leggono soltanto. Le crea IdentityConsumer dai messaggi organizzatore.*.
+ */
 export class OrganizationService {
   constructor(private readonly db: Database) {}
 
-  async create(actor: UserIdentity, name: string) {
-    return this.db.$transaction(async (tx) => {
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${actor.subject}, 0))`;
-      if (
-        (await tx.organization.count({ where: { createdBy: actor.subject } })) >=
-        MAX_ORGANIZATIONS_CREATED_PER_ACCOUNT
-      )
-        throw new ApiError(
-          409,
-          'ORGANIZATION_LIMIT',
-          'Nella demo puoi creare al massimo cinque organizzazioni.',
-        );
-      const organization = await tx.organization.create({
-        data: {
-          name,
-          createdBy: actor.subject,
-          memberships: {
-            create: { userSubject: actor.subject, email: actor.email, role: 'OWNER' },
-          },
-        },
-      });
-      await tx.auditEntry.create({
-        data: {
-          organizationId: organization.id,
-          actorSubject: actor.subject,
-          action: 'organization.created',
-          targetId: organization.id,
-          details: {},
-        },
-      });
-      return { id: organization.id, name: organization.name, role: 'OWNER' as const };
-    });
-  }
   async list(actor: UserIdentity) {
     const memberships = await this.db.membership.findMany({
-      where: { userSubject: actor.subject },
+      where: { userSubject: actor.subject, active: true },
       include: { organization: true },
       orderBy: { createdAt: 'asc' },
       take: ORGANIZATION_LIST_LIMIT,
@@ -61,23 +31,6 @@ export class OrganizationService {
     const organization = await this.db.organization.findUniqueOrThrow({ where: { id } });
     return { id, name: organization.name, role: member.role };
   }
-  async rename(actor: UserIdentity, id: string, name: string) {
-    return this.db.$transaction(async (tx) => {
-      await lockOrganization(tx, id);
-      await requireMembership(tx, actor, id, ['OWNER']);
-      await tx.organization.update({ where: { id }, data: { name } });
-      await tx.auditEntry.create({
-        data: {
-          organizationId: id,
-          actorSubject: actor.subject,
-          action: 'organization.renamed',
-          targetId: id,
-          details: {},
-        },
-      });
-      return { id, name, role: 'OWNER' as const };
-    });
-  }
   async audit(actor: UserIdentity, id: string) {
     await requireMembership(this.db, actor, id, ['OWNER']);
     return {
@@ -86,6 +39,22 @@ export class OrganizationService {
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         take: 50,
       }),
+    };
+  }
+
+  /** UC-ADM-01, flusso 1a: quanti eventi ha già pubblicato ogni organizzatore (solo admin). */
+  async publishedEvents() {
+    const rows = await this.db.$queryRaw<{ organizationId: string; published: bigint }[]>`
+      SELECT event."organizationId", count(*) AS published
+      FROM "Publication" AS publication
+      JOIN "EventDraft" AS event ON event."id" = publication."eventId"
+      WHERE publication."state" = 'PUBLISHED'
+      GROUP BY event."organizationId"`;
+    return {
+      organizations: rows.map((row) => ({
+        organizationId: row.organizationId,
+        publishedEvents: Number(row.published),
+      })),
     };
   }
 }

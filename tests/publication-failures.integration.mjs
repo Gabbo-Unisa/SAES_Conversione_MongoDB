@@ -16,9 +16,7 @@ before(async () => {
   booking = await bookingFixture(namespace);
   await booking.app.get(MessageWorker).stop();
   owner = await catalog.token();
-  const org = await catalog.request('/api/v1/organizations', owner, 'POST', {
-    name: 'Recovery tests',
-  });
+  const org = { body: { id: await catalog.organization({ name: 'Recovery tests' }) } };
   path = `/api/v1/organizations/${org.body.id}/events`;
   const draft = await catalog.request(path, owner, 'POST', {
     title: 'Recovery concert',

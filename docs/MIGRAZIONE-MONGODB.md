@@ -109,8 +109,8 @@ Scelte:
 - **Limiti sui tentativi** salvati su MongoDB, quindi validi per tutte le copie di Identity: al
   massimo 10 accessi e 5 registrazioni al minuto per indirizzo. L'indirizzo vero lo scrive il
   gateway (`x-real-ip`): quello mandato dal browser viene ignorato.
-- **Sessione di durata fissa** (8 ore, come il massimo di Keycloak). Con Keycloak c'era anche una
-  scadenza dopo 30 minuti senza uso: la traccia non la chiede e qui non c'è.
+- **Sessione di 8 ore al massimo**, come con Keycloak. La scadenza dopo 30 minuti senza uso è
+  arrivata nel passo 2b.
 - Il servizio `identity` è CommonJS come gli altri. Better Auth è solo ESM: lo carica Node 24, e
   TypeScript ne legge i tipi con `"module": "NodeNext"`.
 
@@ -130,17 +130,85 @@ controllo delle API. Nel browser: registrazione, uscita, password sbagliata (mes
 accesso, «I miei ordini», area organizzatori, accesso con Google con un account vero, pagina
 «Completa il profilo» per un account senza cognome.
 
+## Passo 2b: organizzatori e staff (fatto)
+
+Gli account di gestori e addetti ora nascono in Identity. Il catalogo li riceve con i messaggi.
+
+Cosa c'è di nuovo:
+
+- **Primo amministratore all'installazione.** Il setup crea l'account `ADMIN_EMAIL` (di base
+  `admin@saes-ops.test`) con una password temporanea, scritta in `/config/admin.json`. Come
+  leggerla: `docs/DEPLOY.md`. Se l'account esiste già, il setup non lo tocca.
+- **Password temporanee.** Gestori, addetti e primo amministratore ricevono una password
+  temporanea. Dopo l'accesso il sito porta a `/cambia-password`. Finché non la cambiano, il token
+  non ha ruoli e il BFF risponde 403 (`PASSWORD_CHANGE_REQUIRED`) a ogni richiesta.
+- **Sessione**: 8 ore al massimo, chiusa dopo 30 minuti senza uso. Il BFF segnala l'uso a Identity
+  al massimo una volta al minuto (header `x-saes-activity`). I controlli automatici, come quello
+  del tempo reale, non contano come uso.
+- **Organizzatori (UC-ADM-01).** Da `/organizer/admin` l'amministratore registra l'organizzatore e
+  il suo gestore insieme, in una sola transazione MongoDB. La denominazione è unica, senza badare
+  a maiuscole e minuscole (collation italiana). C'è la ricerca per denominazione e la modifica di
+  denominazione ed email di contatto. La colonna «Eventi pubblicati» viene dal catalogo.
+- **Staff (UC-STF-01).** Il gestore crea gli addetti nella scheda «Staff». Ogni addetto ha un
+  codice `ADD-` più 6 caratteri: univoco e fisso. Il gestore può cambiare nome e cognome,
+  disattivare e riattivare. Disattivato: perde subito le sessioni, e all'accesso vede il messaggio
+  generico «Email o password non corretti.». Riattivato: stessa password, stesso codice, nessuna
+  assegnazione.
+- **Google solo per i clienti.** Gestori, addetti e amministratori non possono collegare un account
+  Google.
+- **Messaggi di Identity**: `organizzatore.registrato`, `organizzatore.modificato`,
+  `addetto.creato`, `addetto.modificato`, `addetto.disattivato`, `addetto.riattivato`. Partono
+  dall'outbox su MongoDB, salvati nella stessa transazione del dato.
+- **Il catalogo li riceve** con l'inbox su PostgreSQL (il catalogo passa a MongoDB solo nel passo
+  4). Crea l'organizzazione con il gestore come Owner, tiene l'elenco degli addetti e, quando uno
+  viene disattivato, gli toglie gli eventi non ancora conclusi. Ogni messaggio porta la versione
+  dell'organizzatore o dell'addetto: un messaggio vecchio arrivato in ritardo si ignora. Una
+  modifica arrivata prima della registrazione dà un errore non definitivo e si riprova più tardi.
+- **Tolto dal catalogo**: creazione delle organizzazioni da parte di chiunque, inviti, cambi di
+  ruolo. Il ruolo `MANAGER` resta nel database solo per i dati già salvati, senza permessi.
+- **Limiti di Better Auth e chiamate interne.** Il BFF e i servizi chiamano Identity dalla rete
+  interna (`/get-session`, `/jwks`, `/token`, `/service-token`), senza passare dal gateway e quindi
+  senza `x-real-ip`. Better Auth le contava tutte in un solo contatore: 100 al minuto per l'intero
+  sito, poi errore 429 e «Token non valido». Ora le chiamate interne non hanno limite; dall'esterno
+  il limite per indirizzo resta. Anche `/change-password` ha un limite: 10 al minuto.
+
+Test nuovi (`docker compose run --rm test-identity` e test del catalogo):
+
+- **concorrenza**: 8 registrazioni insieme con la stessa denominazione creano un solo
+  organizzatore e nessun gestore orfano; 6 insieme con la stessa email del gestore, uno solo; 10
+  addetti creati insieme hanno 10 codici diversi;
+- **isolamento**: solo l'amministratore registra organizzatori; il gestore di un altro
+  organizzatore riceve 404 sugli addetti non suoi; l'amministratore non gestisce lo staff; nel
+  catalogo un altro tenant vede 404;
+- **disattivazione**: sessioni chiuse, accesso rifiutato con messaggio generico, nessun messaggio
+  se si disattiva due volte, riattivazione con lo stesso codice; nel catalogo via le assegnazioni
+  agli eventi non conclusi e niente nuove assegnazioni finché l'addetto è disattivato;
+- **password temporanea**: la sessione la segnala, il BFF blocca le API finché non si cambia, dopo
+  il cambio il token ha ruoli e organizzatore;
+- **sessione**: chiusa dopo 30 minuti senza uso;
+- **limiti**: 150 letture delle chiavi pubbliche dalla rete interna, tutte riuscite.
+
+Verifica del 10/12/2026: 33 test di Identity e del BFF, 33 del catalogo, 14 di pubblicazione e
+mappa, 9 di concorrenza e 16 di MongoDB superati; superati anche test unitari, lint, formattazione,
+confini tra pacchetti e controllo delle API. Nel browser, con un amministratore di prova (il primo
+amministratore vero resta da usare): registrazione di un organizzatore, credenziali mostrate una
+sola volta, primo accesso del gestore con cambio della password, organizzatore arrivato al
+catalogo, addetto creato con il suo codice, disattivazione e riattivazione, assegnazione a una
+bozza tolta dalla disattivazione, storico delle modifiche aggiornato, primo accesso dell'addetto con
+il codice in alto e solo gli eventi assegnati. Il browser integrato non mostra le finestre di
+conferma: per la prova la conferma è stata forzata a «sì».
+
 ## Prossimi passi
 
-2b. **Organizzatori e staff (Fase 2)**: amministratore creato all'installazione, registrazione degli
-   organizzatori con l'account del gestore, account dello staff con credenziali temporanee, cambio
-   della password al primo accesso, codice dell'addetto, disattivazione e riattivazione.
 3. **Gateway senza Redis**: sessioni di Better Auth, una coda RabbitMQ per ogni copia del gateway,
    contatori su MongoDB con scadenza automatica.
 4. **Servizi uno alla volta**: `tickets`, `catalog`, `payments`, `booking`. Per ognuno prima i test
    di concorrenza. Alla fine via PostgreSQL e Prisma.
 
 ## Da controllare
+
+- **Inviti del catalogo.** La tabella `Invitation` e l'invio delle email degli inviti restano, ma
+  non si usano più. Si tolgono quando il catalogo passa a MongoDB.
 
 - **CPU delle VM.** MongoDB dalla 5.0 in poi richiede le istruzioni AVX sui processori x86. Sulle
   VM del dipartimento va controllato con `grep -c avx /proc/cpuinfo`: se il risultato è 0, MongoDB

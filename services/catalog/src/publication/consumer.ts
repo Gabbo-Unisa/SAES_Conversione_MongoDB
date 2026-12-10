@@ -5,10 +5,13 @@ import { lockOrganization } from '../organizations/access';
 import { AvailabilityConsumer } from './availability-consumer';
 import { publicProjection } from '../public-catalog/projection';
 import { FailureConsumer } from './failure-consumer';
+import { IdentityConsumer } from '../organizations/identity-consumer';
 
 export class PublicationConsumer {
   constructor(private readonly db: Database) {}
   async handle(event: EventEnvelope) {
+    // Organizzatori e addetti creati o modificati in Identity (passo 2b).
+    if (event.producer === 'identity') return new IdentityConsumer(this.db).handle(event);
     if (event.eventType === 'SaleProvisionFailed.v1')
       return new FailureConsumer(this.db).handle(event);
     if (event.eventType === 'SaleAvailabilityChanged.v1')

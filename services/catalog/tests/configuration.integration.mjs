@@ -40,10 +40,9 @@ function configuration() {
   };
 }
 async function draft() {
-  const actor = await fixture.token({ sub: randomUUID() });
-  const org = await fixture.request('/api/v1/organizations', actor, 'POST', {
-    name: 'Команда события',
-  });
+  const owner = randomUUID();
+  const actor = await fixture.token({ sub: owner });
+  const org = { body: { id: await fixture.organization({ owner, name: `Squadra ${owner}` }) } };
   const path = `/api/v1/organizations/${org.body.id}/events`;
   const event = await fixture.request(path, actor, 'POST', { title: 'Летний концерт' });
   assert.equal(event.status, 201);

@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { isCatalogRoute, isOrganizerOrderRoute } from '../dist/catalog.routes.js';
 import { orderRoute } from '../dist/orders.routes.js';
+import { isIdentityRoute } from '../dist/identity.routes.js';
 
 test('public Catalog contract is covered by the allowlist', () => {
   const contract = JSON.parse(
@@ -17,6 +18,27 @@ test('public Catalog contract is covered by the allowlist', () => {
       assert.ok(isCatalogRoute(method.toUpperCase(), example), `${method} ${path}`);
   }
 });
+test('Identity contract (organizzatori e staff) is covered by its allowlist, and only that', () => {
+  const contract = JSON.parse(
+    readFileSync(new URL('../../../services/identity/openapi.json', import.meta.url), 'utf8'),
+  );
+  for (const [path, operations] of Object.entries(contract.paths)) {
+    const example = path
+      .replace('{userId}', '65f0a1b2c3d4e5f60718293a')
+      .replace(/\{[^}]+\}/g, 'b8efbbd7-a6bf-42e1-93cb-e252d05e98b1');
+    for (const method of Object.keys(operations))
+      assert.ok(isIdentityRoute(method.toUpperCase(), example), `${method} ${path}`);
+  }
+  for (const [method, path] of [
+    ['DELETE', '/api/v1/staff/65f0a1b2c3d4e5f60718293a'],
+    ['DELETE', '/api/v1/admin/organizers/b8efbbd7-a6bf-42e1-93cb-e252d05e98b1'],
+    ['POST', '/api/v1/staff/65f0a1b2c3d4e5f60718293a/delete'],
+    ['GET', '/api/v1/staff/../admin/organizers'],
+    ['POST', '/api/v1/identity/admin/ban-user'],
+  ])
+    assert.equal(isIdentityRoute(method, path), false, `${method} ${path}`);
+});
+
 test('internal policy, arbitrary proxies and unsupported verbs are never forwarded', () => {
   for (const path of [
     '/internal/policy/check',

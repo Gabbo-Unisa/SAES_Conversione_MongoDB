@@ -1,16 +1,15 @@
 const uuid = '[0-9a-fA-F-]{36}';
 const member = '[A-Za-z0-9_:-]{1,128}';
 const org = `/api/v1/organizations/${uuid}`;
+// Le organizzazioni nascono da Identity (UC-ADM-01) e gli addetti pure (UC-STF-01): qui non ci
+// sono più la creazione, gli inviti e i cambi di ruolo di EventFlow.
 const routes: [string[], RegExp][] = [
-  [['GET', 'POST'], /^\/api\/v1\/organizations$/],
-  [['GET', 'PATCH'], new RegExp(`^${org}$`)],
+  [['GET'], /^\/api\/v1\/organizations$/],
+  [['GET'], new RegExp(`^${org}$`)],
   [['GET'], new RegExp(`^${org}/(?:audit|members)$`)],
   [['GET'], new RegExp(`^${org}/statistics$`)],
-  [['PATCH', 'DELETE'], new RegExp(`^${org}/members/${member}$`)],
   [['PUT'], new RegExp(`^${org}/members/${member}/events/${uuid}$`)],
-  [['GET', 'POST'], new RegExp(`^${org}/invitations$`)],
-  [['DELETE'], new RegExp(`^${org}/invitations/${uuid}$`)],
-  [['POST'], /^\/api\/v1\/invitations\/accept$/],
+  [['GET'], /^\/api\/v1\/admin\/published-events$/],
   [['GET', 'POST'], new RegExp(`^${org}/events$`)],
   [['GET', 'PATCH'], new RegExp(`^${org}/events/${uuid}$`)],
   [['PUT'], new RegExp(`^${org}/events/${uuid}/configuration$`)],

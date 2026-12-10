@@ -23,7 +23,7 @@ fermano; `stripe` resta acceso solo se hai configurato Stripe (vedi la sezione 6
 | `s3` | Archivio delle locandine degli eventi (SeaweedFS) |
 | `mailpit` | Cattura le email di prova (casella sotto `/mail`) |
 | `stripe-secret` | Chiede a Stripe il segreto dei webhook, se Stripe è configurato; poi si ferma |
-| `setup` | Prepara MongoDB, crea le tabelle di PostgreSQL (migrazioni) e gli account di prova; poi si ferma |
+| `setup` | Prepara MongoDB, crea le tabelle di PostgreSQL (migrazioni), il primo amministratore e gli account di prova; poi si ferma |
 | `identity` | Account, accesso, registrazione e accesso con Google (Better Auth), token per i servizi |
 | `catalog`, `booking`, `payments`, `tickets` | I microservizi di EventFlow |
 | `bff` | L'API Gateway dell'architettura: sessioni, token, smistamento |
@@ -158,14 +158,29 @@ Apri `SITE_URL` nel browser (per esempio `http://192.168.1.50:8080`).
 | Indirizzo | Pagina |
 |---|---|
 | `/` | Catalogo degli eventi e acquisto dei biglietti |
-| `/organizer/` | Area di organizzatori e staff (eventi, posti, ordini, varco) |
+| `/organizer/` | Area di organizzatori e staff (eventi, posti, ordini, staff, varco) |
+| `/organizer/admin` | Area dell'amministratore della piattaforma (organizzatori) |
 | `/orders` | Ordini e biglietti del cliente |
-| `/mail/` | Casella delle email di prova (biglietti emessi, inviti) |
+| `/mail/` | Casella delle email di prova (biglietti emessi) |
 | `/api/v1/docs` | Documentazione delle API (Swagger) |
 
 - **Clienti:** si registrano da "Accedi" → "Registrati". Basta email e password (almeno 8 caratteri).
+- **Primo amministratore:** il setup lo crea alla prima installazione, con email
+  `admin@saes-ops.test` (si cambia con `ADMIN_EMAIL` nel file `.env`, prima della prima
+  installazione) e una password temporanea. Per leggerla:
+
+```bash
+docker compose run --rm --no-deps secrets cat /config/admin.json
+```
+
+- Il comando funziona come quello degli account di prova qui sotto: stampa il file con email e
+  password temporanea dell'amministratore.
+- Al primo accesso il sito chiede di scegliere una password nuova. Da quel momento il file non vale
+  più: la password nuova la conosce solo l'amministratore.
+
 - **Account di prova:** il setup crea alcuni utenti (`owner`, `manager`, `staff`, `outsider`).
-  Per vedere le loro credenziali:
+  `owner` è il gestore dell'organizzatore di prova «Organizzatore Demo» e `staff` è il suo
+  addetto; `manager` e `outsider` sono clienti. Per vedere le loro credenziali:
 
 ```bash
 docker compose run --rm --no-deps secrets cat /config/demo-users.json
@@ -177,7 +192,9 @@ docker compose run --rm --no-deps secrets cat /config/demo-users.json
 
 ### Il percorso completo, in breve
 
-1. L'organizzatore entra in `/organizer/`, crea un'organizzazione e un evento.
+1. L'amministratore entra in `/organizer/admin` e registra l'organizzatore con il suo gestore. Il
+   sito mostra una volta sola la password temporanea del gestore, che la cambia al primo accesso.
+   Il gestore entra in `/organizer/` e crea un evento.
 2. In "Configura la vendita" imposta luogo, date, categorie di biglietto con i prezzi e la mappa
    dei posti. La sala è divisa in settori (fino a 40 settori e 20.000 posti): nella mappa
    generale aggiunge e sposta i settori, poi apre un settore per assegnare le categorie ai posti.
@@ -188,8 +205,9 @@ docker compose run --rm --no-deps secrets cat /config/demo-users.json
    nessun altro può prenderli.
 5. Il cliente paga con il pagamento simulato. L'ordine diventa confermato e arrivano i biglietti
    con il QR (anche per email, visibile in `/mail/`).
-6. L'organizzatore invita un addetto (ruolo "Addetto") e gli assegna l'evento. L'addetto, dal suo
-   account, apre "Controllo ingressi" e verifica i biglietti col codice o con la fotocamera.
+6. Il gestore, nella scheda "Staff", crea l'account di un addetto (codice e password temporanea,
+   mostrati una volta sola) e gli assegna l'evento. L'addetto entra, sceglie la sua password, apre
+   "Controllo ingressi" e verifica i biglietti col codice o con la fotocamera.
 
 ## 6. Accesso con Google e pagamenti con Stripe
 

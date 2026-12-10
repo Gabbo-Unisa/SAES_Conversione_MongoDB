@@ -26,7 +26,7 @@ export class DraftService {
       });
     return this.db.$transaction(async (tx) => {
       await lockOrganization(tx, organizationId);
-      await requireMembership(tx, actor, organizationId, ['OWNER', 'MANAGER']);
+      await requireMembership(tx, actor, organizationId, ['OWNER']);
       const event = await tx.eventDraft.findFirst({
         where: { id, organizationId },
         include: { publication: { select: publicationSelect } },
@@ -99,7 +99,7 @@ export class DraftService {
   ) {
     return this.db.$transaction(async (tx) => {
       await lockOrganization(tx, organizationId);
-      await requireMembership(tx, actor, organizationId, ['OWNER', 'MANAGER']);
+      await requireMembership(tx, actor, organizationId, ['OWNER']);
       if (id) {
         const current = await tx.eventDraft.findFirst({
           where: { id, organizationId },

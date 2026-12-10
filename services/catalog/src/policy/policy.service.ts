@@ -21,7 +21,8 @@ export class PolicyService {
     const member = await this.db.membership.findUnique({
       where: { organizationId_userSubject: { organizationId, userSubject: actorSubject } },
     });
-    if (!member) return { allowed: false };
+    // Un addetto disattivato non può più fare nulla (UC-STF-01, flusso 3b).
+    if (!member || !member.active) return { allowed: false };
     if (
       eventId &&
       !(await this.db.eventDraft.findFirst({ where: { id: eventId, organizationId } }))
@@ -29,7 +30,7 @@ export class PolicyService {
       return { allowed: false };
     if (action === 'members:manage') return { allowed: member.role === 'OWNER' };
     if (action === 'check-in' && !eventId) return { allowed: false };
-    if (member.role === 'OWNER' || member.role === 'MANAGER') return { allowed: true };
+    if (member.role === 'OWNER') return { allowed: true };
     if (action === 'events:write' || action === 'orders:refund' || !eventId)
       return { allowed: false };
     return {

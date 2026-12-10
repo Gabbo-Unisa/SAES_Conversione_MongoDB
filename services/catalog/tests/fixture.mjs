@@ -1,11 +1,18 @@
-import { randomUUID } from 'node:crypto';
+import { randomInt, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import { execFileSync } from 'node:child_process';
 import pg from 'pg';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import { createApplication } from '@eventflow/service-runtime';
+import { IDENTITY_EVENTS, message } from '@eventflow/event-contracts';
 import { AppModule } from '../dist/app.module.js';
 import { Database } from '../dist/database.js';
+import { IdentityConsumer } from '../dist/organizations/identity-consumer.js';
+
+const CODE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+/** Un codice addetto valido (ADD- e 6 caratteri), diverso a ogni chiamata. */
+export const staffCode = () =>
+  `ADD-${Array.from({ length: 6 }, () => CODE_LETTERS[randomInt(CODE_LETTERS.length)]).join('')}`;
 
 export async function catalogFixture(overrides = {}) {
   const database = `eventflow_test_${randomUUID().replaceAll('-', '')}`;
@@ -57,9 +64,48 @@ export async function catalogFixture(overrides = {}) {
     app.useLogger(false);
     await app.listen(0, '127.0.0.1');
     const origin = await app.getUrl();
+    const db = app.get(Database);
+    const identity = new IdentityConsumer(db);
     return {
       origin,
-      db: app.get(Database),
+      db,
+      identity,
+      /**
+       * Un organizzatore come lo registra l'amministratore in Identity (UC-ADM-01): arriva al
+       * catalogo con il messaggio organizzatore.registrato, con `owner` come gestore.
+       */
+      async organization({
+        owner = 'test-owner',
+        email = 'owner@eventflow.test',
+        name = 'Organizzatore di prova',
+      } = {}) {
+        const id = randomUUID();
+        await identity.handle(
+          message('identity', IDENTITY_EVENTS.organizerRegistered, id, 1, {
+            organizerId: id,
+            name,
+            contactEmail: 'contatti@eventflow.test',
+            manager: { userId: owner, email, givenName: 'Gestore', familyName: 'Prova' },
+          }),
+        );
+        return id;
+      },
+      /** Un addetto creato (o cambiato) dal gestore in Identity (UC-STF-01). */
+      staffMessage(
+        organizerId,
+        userId,
+        { eventType = IDENTITY_EVENTS.staffCreated, version = 1, ...data } = {},
+      ) {
+        return message('identity', eventType, organizerId, version, {
+          organizerId,
+          userId,
+          staffCode: data.staffCode ?? staffCode(),
+          email: `${userId}@eventflow.test`,
+          givenName: data.givenName ?? 'Addetto',
+          familyName: data.familyName ?? 'Prova',
+          active: data.active ?? true,
+        });
+      },
       async token(claims = {}, signingKey = pair.privateKey) {
         return new SignJWT({
           email: 'owner@eventflow.test',

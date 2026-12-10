@@ -21,7 +21,7 @@ export class CoverService {
     file: ImageUpload | undefined,
   ) {
     if (!file) throw new ApiError(422, 'FILE_REQUIRED', 'Scegli il file della locandina.');
-    await requireMembership(this.db, actor, organizationId, ['OWNER', 'MANAGER']);
+    await requireMembership(this.db, actor, organizationId, ['OWNER']);
     await this.drafts.get(actor, organizationId, eventId);
     if (!this.storage)
       throw new ApiError(
@@ -41,7 +41,7 @@ export class CoverService {
       storedApproved = true;
       const result = await this.db.$transaction(async (tx) => {
         await lockOrganization(tx, organizationId);
-        await requireMembership(tx, actor, organizationId, ['OWNER', 'MANAGER']);
+        await requireMembership(tx, actor, organizationId, ['OWNER']);
         const event = await tx.eventDraft.findFirst({
           where: { id: eventId, organizationId },
           include: { publication: true },

@@ -224,3 +224,28 @@ file non ci sono più.
 | `packages/service-runtime/src/identity.ts`, `client-credentials.ts`, `identity-routing.ts`, `health.module.ts` | EventFlow, modificati | Chiavi pubbliche da `/jwks`, ruoli nel campo `roles`, token dei servizi da `/service-token` |
 | `scripts/gateway.mjs` | EventFlow, modificato | `/api/v1/identity` va a Identity con l'indirizzo vero di chi chiama; `/service-token` non è raggiungibile da fuori |
 | `services/identity/tests/*`, `apps/bff/tests/auth.*`, `tests/helpers/identity-live.mjs` | nostri; `auth.*` riscrivono i test di EventFlow | Registrazione, doppioni, limiti, Origin, ruoli, token dei servizi, CSRF, uscita, inoltro del token |
+
+### Passo 2b: organizzatori e staff
+
+| File | Origine | Note |
+|---|---|---|
+| `packages/event-contracts/src/identity.ts` | nostro, sul modello degli altri contratti di EventFlow | Messaggi di Identity con chiavi in italiano, codice dell'addetto |
+| `packages/event-contracts/src/index.ts`, `payments.ts` | EventFlow, modificati | Produttore `identity`, chiavi `<entità>.<evento>` in italiano, il catalogo riceve i messaggi di Identity |
+| `services/identity/src/session-activity.ts` | nostro, plugin di Better Auth | Sessione chiusa dopo 30 minuti senza uso |
+| `services/identity/src/temporary-password.ts` | nostro, plugin di Better Auth | Password temporanea da cambiare al primo accesso |
+| `services/identity/src/accounts.ts`, `messages.ts`, `access.ts`, `inputs.ts` | nostri | Account con password temporanea, codice dell'addetto, outbox, controllo dei ruoli |
+| `services/identity/src/organizers/*` | nostri | UC-ADM-01: registrazione, ricerca e modifica degli organizzatori |
+| `services/identity/src/staff/*` | nostri | UC-STF-01: creazione, modifica, disattivazione e riattivazione degli addetti |
+| `services/identity/src/auth.ts`, `mongo-schema.ts`, `config.ts`, `app.module.ts`, `seed.ts` | nostri (passo 2a), modificati | Ruoli organizer e staff, dati nel token, Google solo per i clienti, primo amministratore, outbox, limiti delle chiamate interne |
+| `services/identity/openapi.json` | nostro | Contratto delle API di organizzatori e staff |
+| `services/catalog/src/organizations/identity-consumer.ts` | nostro, sul modello dei consumatori di EventFlow | Organizzatori e addetti dai messaggi di Identity, con inbox e versioni |
+| `services/catalog/src/organizations/*`, `publication/consumer.ts`, `access.ts`, `policy.service.ts` | EventFlow, modificati | Tolti creazione, inviti e cambi di ruolo; addetti disattivati senza accesso; eventi pubblicati per l'amministratore |
+| `services/catalog/src/organizations/invitation.service.ts`, `apps/organizer/src/invitations.tsx` | EventFlow, tolti | Gli inviti non servono più: gli account li crea Identity |
+| `services/catalog/prisma/migrations/202612100001_identity_organizers` | nostro | Versione dell'organizzazione; nome, cognome, codice, stato e versione degli addetti |
+| `apps/bff/src/identity.controller.ts`, `identity.routes.ts` | nostri, sul modello di `catalog.controller.ts` di EventFlow | Il BFF inoltra a Identity solo le API di organizzatori e staff |
+| `apps/bff/src/auth/*`, `realtime/access.ts` | nostri (passo 2a), modificati | Uso della sessione segnalato una volta al minuto; blocco con la password temporanea |
+| `scripts/gateway.mjs`, `scripts/generate-api.mjs` | EventFlow, modificati | API di amministrazione di Better Auth chiuse da fuori; contratto di Identity nel client |
+| `apps/storefront/app/cambia-password/*`, `identity-api.ts`, `auth-form.tsx`, `account.tsx` | nostri | Cambio della password e pagina giusta dopo l'accesso per ogni ruolo |
+| `apps/organizer/src/admin.tsx`, `credentials.tsx` | nostri | Area amministratore e finestra delle credenziali temporanee |
+| `apps/organizer/src/team.tsx`, `app.tsx`, `organizations.tsx`, `api.ts` | EventFlow, riscritti | Scheda «Staff» con gli account di Identity, codice dell'addetto in alto, niente inviti |
+| `services/identity/tests/accounts.integration.mjs`, `services/catalog/tests/organizations.*`, `members.*` | nostri; i test del catalogo riscrivono quelli di EventFlow | Concorrenza, isolamento, disattivazione, password temporanea, messaggi in ritardo |

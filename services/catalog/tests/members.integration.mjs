@@ -1,165 +1,65 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
-import { randomUUID } from 'node:crypto';
 import { requirePolicy } from '@eventflow/service-runtime';
-import { catalogFixture } from './fixture.mjs';
-import { receivedMail } from '../../../tests/helpers/mailpit.mjs';
+import { IDENTITY_EVENTS } from '@eventflow/event-contracts';
+import { catalogFixture, staffCode } from './fixture.mjs';
 
-let fixture, owner, organization;
+let fixture, owner, organization, machine;
 before(async () => {
   fixture = await catalogFixture();
   owner = await fixture.token();
-  const result = await fixture.request('/api/v1/organizations', owner, 'POST', {
-    name: 'Команда EventFlow',
+  organization = await fixture.organization({ name: 'Squadra di prova' });
+  machine = await fixture.token({
+    sub: 'service',
+    azp: 'eventflow-policy',
+    roles: ['policy-check'],
   });
-  assert.equal(result.status, 201);
-  organization = result.body.id;
 });
 after(async () => {
   await fixture?.close();
 });
 const orgPath = (suffix = '') => `/api/v1/organizations/${organization}${suffix}`;
-async function invite(email, role) {
-  const result = await fixture.request(orgPath('/invitations'), owner, 'POST', { email, role });
-  assert.equal(result.status, 201);
-  return result.body;
-}
-async function join(subject, role) {
-  const email = `${subject}@eventflow.test`;
-  const invitation = await invite(email, role);
-  const token = await fixture.token({ sub: subject, email });
-  assert.equal(
-    (
-      await fixture.request('/api/v1/invitations/accept', token, 'POST', {
-        token: invitation.token,
-      })
-    ).status,
-    200,
-  );
-  return token;
-}
+const assign = (subject, eventId, assigned = true) =>
+  fixture.request(orgPath(`/members/${subject}/events/${eventId}`), owner, 'PUT', { assigned });
+const newEvent = async (title) =>
+  (await fixture.request(orgPath('/events'), owner, 'POST', { title })).body;
 
-test('Catalog delivers its own invitation via Mailpit with an encrypted pending token', async () => {
-  const address = `invite-${randomUUID()}@eventflow.test`;
-  const invitation = await invite(address, 'STAFF');
-  const pending = await fixture.db.invitation.findUnique({ where: { id: invitation.id } });
-  assert.ok(
-    pending.deliveryToken && !Buffer.from(pending.deliveryToken).includes(invitation.token),
-  );
-  const message = await receivedMail(`catalog-${invitation.id}@eventflow.test`);
-  assert.ok(message.To.some(({ Address }) => Address === address));
-  assert.ok(message.Text.includes(`/organizer/?invite=${invitation.token}`));
-});
-
-test('invitation is verified-email-bound and single-use under concurrency', async () => {
-  const invitation = await invite('manager@eventflow.test', 'MANAGER');
-  const wrongEmail = await fixture.request('/api/v1/invitations/accept', owner, 'POST', {
-    token: invitation.token,
+test('gli addetti arrivano da Identity con nome, cognome, codice e stato', async () => {
+  const code = staffCode();
+  const event = fixture.staffMessage(organization, 'listed-staff', {
+    staffCode: code,
+    givenName: 'Lucia',
+    familyName: 'Bianchi',
   });
-  assert.equal(wrongEmail.status, 403);
-  const manager = await fixture.token({ sub: 'manager', email: 'manager@eventflow.test' });
-  const results = await Promise.all(
-    [1, 2].map(() =>
-      fixture.request('/api/v1/invitations/accept', manager, 'POST', { token: invitation.token }),
-    ),
-  );
-  assert.deepEqual(results.map((result) => result.status).sort(), [200, 409]);
+  await fixture.identity.handle(event);
+  await fixture.identity.handle(event);
+  const members = (await fixture.request(orgPath('/members'), owner)).body.members;
+  const staff = members.find((member) => member.userSubject === 'listed-staff');
+  assert.deepEqual(staff, {
+    userSubject: 'listed-staff',
+    email: 'listed-staff@eventflow.test',
+    role: 'STAFF',
+    givenName: 'Lucia',
+    familyName: 'Bianchi',
+    staffCode: code,
+    active: true,
+    assignments: [],
+  });
+  assert.equal(members.find((member) => member.role === 'OWNER').userSubject, 'test-owner');
+  const asStaff = await fixture.token({ sub: 'listed-staff' });
+  assert.equal((await fixture.request(orgPath('/members'), asStaff)).status, 403);
   assert.equal(
-    await fixture.db.membership.count({
-      where: { organizationId: organization, userSubject: 'manager' },
+    await fixture.db.auditEntry.count({
+      where: { organizationId: organization, action: 'staff.created', targetId: 'listed-staff' },
     }),
     1,
   );
-  const stored = await fixture.db.invitation.findUniqueOrThrow({ where: { id: invitation.id } });
-  assert.ok(!JSON.stringify(stored).includes(invitation.token));
-  const listing = await fixture.request(orgPath('/invitations'), owner);
-  assert.ok(!JSON.stringify(listing.body).includes('tokenHash'));
 });
 
-test('Manager creates drafts but cannot manage participants or invite an Owner', async () => {
-  const manager = await fixture.token({ sub: 'manager', email: 'manager@eventflow.test' });
-  const created = await fixture.request(orgPath('/events'), manager, 'POST', {
-    title: 'Первое мероприятие',
-  });
-  assert.equal(created.status, 201);
-  assert.equal((await fixture.request(orgPath('/members'), manager)).status, 403);
-  assert.equal(
-    (
-      await fixture.request(orgPath('/invitations'), manager, 'POST', {
-        email: 'new@eventflow.test',
-        role: 'STAFF',
-      })
-    ).status,
-    403,
-  );
-  assert.equal(
-    (await fixture.request(orgPath('/members/test-owner'), manager, 'PATCH', { role: 'STAFF' }))
-      .status,
-    403,
-  );
-  assert.equal(
-    (
-      await fixture.request(orgPath('/invitations'), owner, 'POST', {
-        email: 'new@eventflow.test',
-        role: 'OWNER',
-      })
-    ).status,
-    422,
-  );
-  const outsider = await fixture.token({ sub: 'foreign' });
-  assert.equal(
-    (await fixture.request(orgPath(`/events/${created.body.id}`), outsider)).status,
-    404,
-  );
-  assert.equal(
-    (
-      await fixture.request(orgPath(`/events/${created.body.id}`), outsider, 'PATCH', {
-        title: 'Подмена',
-      })
-    ).status,
-    404,
-  );
-});
-
-test('expiry and revocation reject acceptance without creating membership', async () => {
-  const expired = await invite('expired@eventflow.test', 'STAFF');
-  await fixture.db.invitation.update({
-    where: { id: expired.id },
-    data: { expiresAt: new Date(0) },
-  });
-  const token = await fixture.token({ sub: 'expired', email: 'expired@eventflow.test' });
-  assert.equal(
-    (await fixture.request('/api/v1/invitations/accept', token, 'POST', { token: expired.token }))
-      .status,
-    409,
-  );
-  const revoked = await invite('revoked@eventflow.test', 'STAFF');
-  assert.equal(
-    (await fixture.request(orgPath(`/invitations/${revoked.id}`), owner, 'DELETE')).status,
-    200,
-  );
-  const other = await fixture.token({ sub: 'revoked', email: 'revoked@eventflow.test' });
-  assert.equal(
-    (await fixture.request('/api/v1/invitations/accept', other, 'POST', { token: revoked.token }))
-      .status,
-    409,
-  );
-  assert.equal(
-    await fixture.db.membership.count({ where: { userSubject: { in: ['expired', 'revoked'] } } }),
-    0,
-  );
-});
-
-test('staff access is limited to assignments; removal is visible on the next policy request', async () => {
-  const staff = await join('staff', 'STAFF');
-  const event = (
-    await fixture.request(orgPath('/events'), owner, 'POST', { title: 'Вход по списку' })
-  ).body;
-  const machine = await fixture.token({
-    sub: 'service',
-    azp: 'eventflow-policy',
-    roles: ['policy-check'],
-  });
+test('staff access is limited to assignments, and other tenants stay out', async () => {
+  await fixture.identity.handle(fixture.staffMessage(organization, 'staff'));
+  const staff = await fixture.token({ sub: 'staff', email: 'staff@eventflow.test' });
+  const event = await newEvent('Ingresso su lista');
   const query = {
     actorSubject: 'staff',
     organizationId: organization,
@@ -173,33 +73,30 @@ test('staff access is limited to assignments; removal is visible on the next pol
     (await fixture.request('/internal/policy/check', machine, 'POST', query)).body.allowed,
     false,
   );
-  assert.equal(
-    (
-      await fixture.request(orgPath(`/members/staff/events/${event.id}`), owner, 'PUT', {
-        assigned: true,
-      })
-    ).status,
-    200,
-  );
+  assert.equal((await assign('staff', event.id)).status, 200);
   await requirePolicy(fixture.origin, machine, query);
   assert.equal((await fixture.request(orgPath('/events'), staff)).body.events.length, 1);
   assert.equal(
-    (await fixture.request(orgPath('/events'), staff, 'POST', { title: 'Запрещено' })).status,
+    (await fixture.request(orgPath('/events'), staff, 'POST', { title: 'Vietato' })).status,
     403,
   );
-  const foreign = (
-    await fixture.request('/api/v1/organizations', owner, 'POST', { name: 'Другая команда' })
-  ).body;
+  // Un altro organizzatore, con un altro gestore: i suoi eventi non si toccano.
+  const foreign = await fixture.organization({ owner: 'foreign-owner', name: 'Altra squadra' });
+  const foreignOwner = await fixture.token({ sub: 'foreign-owner' });
   const foreignEvent = (
-    await fixture.request(`/api/v1/organizations/${foreign.id}/events`, owner, 'POST', {
-      title: 'Другое событие',
+    await fixture.request(`/api/v1/organizations/${foreign}/events`, foreignOwner, 'POST', {
+      title: 'Evento altrui',
     })
   ).body;
+  assert.equal((await assign('staff', foreignEvent.id)).status, 404);
   assert.equal(
     (
-      await fixture.request(orgPath(`/members/staff/events/${foreignEvent.id}`), owner, 'PUT', {
-        assigned: true,
-      })
+      await fixture.request(
+        `/api/v1/organizations/${foreign}/members/staff/events/${foreignEvent.id}`,
+        owner,
+        'PUT',
+        { assigned: true },
+      )
     ).status,
     404,
   );
@@ -212,37 +109,103 @@ test('staff access is limited to assignments; removal is visible on the next pol
     ).body.allowed,
     false,
   );
-  await fixture.request(orgPath('/members/staff'), owner, 'DELETE');
+});
+
+test('disattivazione: niente accessi, via dagli eventi non conclusi; riattivazione senza assegnazioni', async () => {
+  const code = staffCode();
+  await fixture.identity.handle(
+    fixture.staffMessage(organization, 'leaving-staff', { staffCode: code }),
+  );
+  const staff = await fixture.token({ sub: 'leaving-staff' });
+  const future = await newEvent('Evento futuro');
+  const concluded = await newEvent('Evento concluso');
+  assert.equal((await assign('leaving-staff', future.id)).status, 200);
+  assert.equal((await assign('leaving-staff', concluded.id)).status, 200);
+  // Un evento già finito (basta la fine nella configurazione per il controllo).
+  await fixture.db.eventDraft.update({
+    where: { id: concluded.id },
+    data: { configuration: { endsAt: '2020-01-01T10:00:00.000Z' } },
+  });
+  const query = {
+    actorSubject: 'leaving-staff',
+    organizationId: organization,
+    eventId: future.id,
+    action: 'check-in',
+  };
+  await requirePolicy(fixture.origin, machine, query);
+
+  await fixture.identity.handle(
+    fixture.staffMessage(organization, 'leaving-staff', {
+      eventType: IDENTITY_EVENTS.staffDeactivated,
+      version: 2,
+      staffCode: code,
+      active: false,
+    }),
+  );
   await assert.rejects(
     requirePolicy(fixture.origin, machine, query),
     (error) => error.getStatus() === 403,
   );
   assert.equal((await fixture.request(orgPath('/events'), staff)).status, 404);
+  const remaining = await fixture.db.staffAssignment.findMany({
+    where: { organizationId: organization, userSubject: 'leaving-staff' },
+  });
+  assert.deepEqual(
+    remaining.map((assignment) => assignment.eventId),
+    [concluded.id],
+  );
+  const refused = await assign('leaving-staff', future.id);
+  assert.equal(refused.status, 409);
+  assert.equal(refused.body.code, 'STAFF_DEACTIVATED');
+  const listed = (await fixture.request(orgPath('/members'), owner)).body.members.find(
+    (member) => member.userSubject === 'leaving-staff',
+  );
+  assert.equal(listed.active, false);
+  assert.equal(listed.staffCode, code);
+
+  await fixture.identity.handle(
+    fixture.staffMessage(organization, 'leaving-staff', {
+      eventType: IDENTITY_EVENTS.staffReactivated,
+      version: 3,
+      staffCode: code,
+    }),
+  );
+  // Le assegnazioni vanno rifatte (UC-STF-01, flusso 3c).
+  assert.equal(
+    (await fixture.request('/internal/policy/check', machine, 'POST', query)).body.allowed,
+    false,
+  );
+  assert.equal((await assign('leaving-staff', future.id)).status, 200);
+  await requirePolicy(fixture.origin, machine, query);
 });
 
-test('last Owner cannot be removed or demoted, including two concurrent self-demotions', async () => {
-  assert.equal(
-    (await fixture.request(orgPath('/members/test-owner'), owner, 'DELETE')).body.code,
-    'LAST_OWNER',
+test('un messaggio vecchio arrivato dopo uno nuovo non riattiva l’addetto', async () => {
+  const code = staffCode();
+  await fixture.identity.handle(
+    fixture.staffMessage(organization, 'late-staff', { staffCode: code }),
   );
-  const second = await join('second-owner', 'MANAGER');
-  assert.equal(
-    (await fixture.request(orgPath('/members/second-owner'), owner, 'PATCH', { role: 'OWNER' }))
-      .status,
-    200,
+  await fixture.identity.handle(
+    fixture.staffMessage(organization, 'late-staff', {
+      eventType: IDENTITY_EVENTS.staffDeactivated,
+      version: 3,
+      staffCode: code,
+      active: false,
+    }),
   );
-  const results = await Promise.all([
-    fixture.request(orgPath('/members/test-owner'), owner, 'PATCH', { role: 'MANAGER' }),
-    fixture.request(orgPath('/members/second-owner'), second, 'PATCH', { role: 'MANAGER' }),
-  ]);
-  assert.deepEqual(results.map((result) => result.status).sort(), [200, 409]);
-  assert.equal(
-    await fixture.db.membership.count({ where: { organizationId: organization, role: 'OWNER' } }),
-    1,
+  await fixture.identity.handle(
+    fixture.staffMessage(organization, 'late-staff', {
+      eventType: IDENTITY_EVENTS.staffUpdated,
+      version: 2,
+      staffCode: code,
+      givenName: 'Vecchio',
+    }),
   );
-  assert.ok(
-    (await fixture.db.auditEntry.count({
-      where: { organizationId: organization, action: 'membership.role_changed' },
-    })) >= 2,
-  );
+  const member = await fixture.db.membership.findUniqueOrThrow({
+    where: {
+      organizationId_userSubject: { organizationId: organization, userSubject: 'late-staff' },
+    },
+  });
+  assert.equal(member.active, false);
+  assert.equal(member.givenName, 'Addetto');
+  assert.equal(member.version, 3);
 });

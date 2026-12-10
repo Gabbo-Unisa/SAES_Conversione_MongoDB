@@ -4,6 +4,7 @@ import { OpsController } from './ops.controller';
 import { AuthModule } from './auth/auth.module';
 import type { AuthConfig } from './auth/config';
 import { CatalogController } from './catalog.controller';
+import { IdentityController } from './identity.controller';
 import { SessionStore } from './auth/session-store';
 import { CoverProxyController, CoverSessionGuard } from './covers.controller';
 import { PublicController } from './public.controller';
@@ -28,6 +29,7 @@ export class AppModule {
       imports: [AuthModule.configure(config)],
       controllers: [
         SwaggerController,
+        IdentityController,
         UpdatesController,
         CoverProxyController,
         PublicController,

@@ -20,9 +20,7 @@ before(async () => {
     S3_COVERS_BUCKET: bucket,
   });
   token = await fixture.token();
-  organizationId = (
-    await fixture.request('/api/v1/organizations', token, 'POST', { name: 'Команда афиш' })
-  ).body.id;
+  organizationId = await fixture.organization({ name: 'Squadra delle copertine' });
   client = new S3Client({
     endpoint: process.env.S3_ENDPOINT,
     region: 'us-east-1',

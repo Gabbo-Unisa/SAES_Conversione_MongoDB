@@ -36,7 +36,8 @@ const configuration = {
 before(async () => {
   catalog = await catalogFixture({ AMQP_URL: process.env.AMQP_URL, MESSAGE_NAMESPACE: namespace });
   owner = await catalog.token();
-  const org = await catalog.request('/api/v1/organizations', owner, 'POST', { name: 'Publisher' });
+  // L'organizzatore arriva da Identity (UC-ADM-01), come in produzione.
+  const org = { body: { id: await catalog.organization({ name: 'Publisher' }) } };
   eventPath = `/api/v1/organizations/${org.body.id}/events`;
   const draft = await catalog.request(eventPath, owner, 'POST', {
     title: 'Summer concert',

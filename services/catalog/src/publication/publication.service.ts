@@ -15,7 +15,7 @@ export class PublicationService {
   async publish(actor: UserIdentity, organizationId: string, eventId: string, revision: number) {
     return this.db.$transaction(async (tx) => {
       await lockOrganization(tx, organizationId);
-      await requireMembership(tx, actor, organizationId, ['OWNER', 'MANAGER']);
+      await requireMembership(tx, actor, organizationId, ['OWNER']);
       const event = await tx.eventDraft.findFirst({
         where: { id: eventId, organizationId },
         include: { publication: { select: publicationSelect } },
@@ -92,7 +92,7 @@ export class PublicationService {
   ) {
     return this.db.$transaction(async (tx) => {
       await lockOrganization(tx, organizationId);
-      await requireMembership(tx, actor, organizationId, ['OWNER', 'MANAGER']);
+      await requireMembership(tx, actor, organizationId, ['OWNER']);
       const event = await tx.eventDraft.findFirst({
         where: { id: eventId, organizationId },
         include: { publication: true },

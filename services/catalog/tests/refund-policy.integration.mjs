@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import { catalogFixture } from './fixture.mjs';
 
-test('refund policy admits current owners and managers while excluding assigned staff and foreign scopes', async () => {
+test('refund policy admits only the current owner, excluding legacy managers, assigned staff and foreign scopes', async () => {
   const fixture = await catalogFixture();
   try {
     const org = await fixture.db.organization.create({
@@ -36,7 +36,8 @@ test('refund policy admits current owners and managers while excluding assigned 
         ...extra,
       });
     assert.equal((await check('owner')).body.allowed, true);
-    assert.equal((await check('manager')).body.allowed, true);
+    // Il ruolo MANAGER («Collaboratore» di EventFlow) non dà più permessi (passo 2b).
+    assert.equal((await check('manager')).body.allowed, false);
     assert.equal((await check('staff')).body.allowed, false);
     assert.equal((await check('outsider')).body.allowed, false);
     assert.equal((await check('owner', { eventId: randomUUID() })).body.allowed, false);
