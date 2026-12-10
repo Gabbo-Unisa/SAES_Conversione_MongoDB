@@ -254,7 +254,7 @@ file non ci sono più.
 
 | File | Origine | Note |
 |---|---|---|
-| `apps/bff/src/gateway-store.ts` | nostro, prende il posto di `session-store.ts` di EventFlow | Database `bff` su MongoDB; limiti di richieste con un aggiornamento atomico e l'ora del database |
+| `apps/bff/src/gateway-store.ts` | nostro, prende il posto di `session-store.ts` di EventFlow | Database `bff` su MongoDB; limiti di richieste con un aggiornamento atomico e l'ora del database; nuovo client se il primo collegamento fallisce |
 | `apps/bff/src/mongo-schema.ts` | nostro | Validatori e indici TTL di contatori e connessioni |
 | `apps/bff/src/realtime/quota.ts` | EventFlow, riscritto | Massimo di connessioni per persona e per indirizzo su MongoDB invece che su Redis |
 | `apps/bff/src/realtime/bus.ts` | EventFlow, riscritto | Una coda RabbitMQ temporanea per ogni copia del BFF, al posto della coda comune ripetuta con Redis |

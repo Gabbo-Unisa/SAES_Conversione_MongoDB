@@ -7,6 +7,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
+import { connect as tcpConnect, createServer as createTcpServer } from 'node:net';
 import { after, before, test } from 'node:test';
 import {
   createApplication,
@@ -27,6 +28,7 @@ import {
   uniqueEmail,
   withIdentityDb,
 } from '../../../tests/helpers/identity-live.mjs';
+import { eventually } from '../../../tests/helpers/eventually.mjs';
 
 const config = readAuthConfig({
   ...process.env,
@@ -338,29 +340,74 @@ test('tempo reale: 12 connessioni nello stesso istante, ne entrano solo quante a
   assert.equal(await quota.acquire(principal, randomUUID()), true);
 });
 
-test('se MongoDB del BFF non risponde: 503 sulle API, ma la sessione resta leggibile', async () => {
+/**
+ * Un MongoDB «in ritardo»: una porta che all'inizio rifiuta i collegamenti e, dopo open(), li
+ * inoltra alla prima copia vera del replica set. Il driver poi trova da solo le altre copie.
+ */
+async function lateMongo() {
+  const [, hosts] = /^mongodb:\/\/[^@]*@([^/]+)\//.exec(config.BFF_MONGODB_URL);
+  const [host, port = '27017'] = hosts.split(',')[0].split(':');
+  const probe = createTcpServer();
+  await new Promise((done) => probe.listen(0, '127.0.0.1', done));
+  const free = probe.address().port;
+  await new Promise((done) => probe.close(done));
+  const sockets = new Set();
+  const proxy = createTcpServer((socket) => {
+    const upstream = tcpConnect(Number(port), host);
+    for (const [one, other] of [
+      [socket, upstream],
+      [upstream, socket],
+    ]) {
+      sockets.add(one);
+      one.on('error', () => other.destroy());
+      one.on('close', () => {
+        sockets.delete(one);
+        other.destroy();
+      });
+    }
+    socket.pipe(upstream).pipe(socket);
+  });
+  return {
+    url: config.BFF_MONGODB_URL.replace(`@${hosts}/`, `@127.0.0.1:${free}/`),
+    open: () => new Promise((done) => proxy.listen(free, '127.0.0.1', done)),
+    async close() {
+      for (const socket of sockets) socket.destroy();
+      if (proxy.listening) await new Promise((done) => proxy.close(done));
+    },
+  };
+}
+
+test('MongoDB del BFF non ancora pronto all’avvio: 503 sulle API e sessione leggibile; quando MongoDB arriva, il BFF si riprende da solo', async () => {
   const { cookie } = await login('outsider');
-  // Una copia del BFF con un database irraggiungibile: parte lo stesso, ma non è pronta.
-  const broken = await createApplication(
-    AppModule.configure({
-      ...config,
-      BFF_MONGODB_URL: 'mongodb://bff:x@127.0.0.1:9/bff?authSource=bff',
-      AMQP_URL: undefined,
-    }),
+  const mongo = await lateMongo();
+  // Una copia del BFF che parte prima di MongoDB, come quando tutti i container ripartono insieme.
+  const late = await createApplication(
+    AppModule.configure({ ...config, BFF_MONGODB_URL: mongo.url, AMQP_URL: undefined }),
   );
-  broken.useLogger(false);
-  await broken.listen(0, '127.0.0.1');
-  const origin = `http://127.0.0.1:${broken.getHttpServer().address().port}`;
+  late.useLogger(false);
+  await late.listen(0, '127.0.0.1');
+  const origin = `http://127.0.0.1:${late.getHttpServer().address().port}`;
   try {
     assert.equal((await fetch(`${origin}/health/ready`)).status, 503);
     assert.equal((await fetch(`${origin}/health/live`)).status, 200);
     const session = await fetch(`${origin}/api/v1/auth/session`, { headers: { cookie } });
     assert.equal(session.status, 200);
     assert.equal((await session.json()).user.email, 'outsider@eventflow.test');
-    const api = await fetch(`${origin}/api/v1/organizations`, { headers: { cookie } });
-    assert.equal(api.status, 503);
-    assert.equal((await api.json()).code, 'GATEWAY_UNAVAILABLE');
+    const unavailable = await fetch(`${origin}/api/v1/organizations`, { headers: { cookie } });
+    assert.equal(unavailable.status, 503);
+    assert.equal((await unavailable.json()).code, 'GATEWAY_UNAVAILABLE');
+    // MongoDB diventa raggiungibile: senza riavviare il BFF, tornano prontezza e API.
+    await mongo.open();
+    await eventually(
+      async () => (await fetch(`${origin}/health/ready`)).status,
+      (status) => status === 200,
+    );
+    assert.equal(
+      (await fetch(`${origin}/api/v1/organizations`, { headers: { cookie } })).status,
+      200,
+    );
   } finally {
-    await broken.close();
+    await late.close();
+    await mongo.close();
   }
 });

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { MongoServerError, type Document } from 'mongodb';
+import { MongoServerError, type Db, type Document, type MongoClient } from 'mongodb';
 import { createMongoClient, databaseName, pingMongo } from '@eventflow/mongo';
 import { ApiError } from '@eventflow/service-runtime';
 import type { AuthConfig } from './auth/config';
@@ -31,34 +31,64 @@ export const storeKey = (value: string) => createHash('sha256').update(value).di
  * qui: le tiene Identity.
  */
 export class GatewayStore {
-  readonly client;
-  readonly db;
-  constructor(config: AuthConfig) {
-    this.client = createMongoClient(config.BFF_MONGODB_URL, 'bff', {
+  private client: MongoClient;
+  private connection: Promise<Db> | undefined;
+  private closed = false;
+  private readonly database: string;
+  constructor(private readonly config: AuthConfig) {
+    this.database = databaseName(config.BFF_MONGODB_URL);
+    this.client = this.createClient();
+  }
+  private createClient() {
+    return createMongoClient(this.config.BFF_MONGODB_URL, 'bff', {
       // Se MongoDB non risponde, meglio un 503 subito che una richiesta appesa.
       serverSelectionTimeoutMS: SERVER_SELECTION_TIMEOUT_MS,
     });
-    this.db = this.client.db(databaseName(config.BFF_MONGODB_URL));
   }
   get rateCounters() {
-    return this.db.collection<RateCounter>('rate_limit');
+    return this.client.db(this.database).collection<RateCounter>('rate_limit');
   }
   get streamLeases() {
-    return this.db.collection<StreamLeases>('stream_lease');
+    return this.client.db(this.database).collection<StreamLeases>('stream_lease');
   }
   /**
-   * Il BFF parte anche se MongoDB non risponde ancora: il driver si collega alla prima operazione
-   * e intanto il controllo di prontezza (/health/ready) risponde 503.
+   * Il collegamento a MongoDB, aperto alla prima richiesta che ne ha bisogno.
+   *
+   * Se il primo collegamento fallisce (per esempio quando tutti i container ripartono insieme e
+   * MongoDB non è ancora pronto), il driver chiude il client e non riprova più: ogni operazione
+   * successiva fallirebbe con «Topology is closed». Per questo il client fallito si butta e la
+   * richiesta successiva ne crea uno nuovo. Le richieste che arrivano insieme aspettano lo stesso
+   * tentativo. Una volta collegato, cadute e cambi della copia principale li gestisce il driver.
+   */
+  private connect(): Promise<Db> {
+    if (this.closed) return Promise.reject(new Error('Il database del BFF è già chiuso'));
+    this.connection ??= this.client.connect().then(
+      (client) => client.db(this.database),
+      async (error: unknown) => {
+        const failed = this.client;
+        this.client = this.createClient();
+        this.connection = undefined;
+        await failed.close().catch(() => {});
+        throw error;
+      },
+    );
+    return this.connection;
+  }
+  /**
+   * Il BFF parte anche se MongoDB non risponde ancora: intanto le API rispondono 503, il
+   * controllo di prontezza (/health/ready) pure, e ogni richiesta ritenta il collegamento.
    */
   async onModuleInit() {
-    await this.client.connect().catch(() => {});
+    await this.connect().catch(() => {});
   }
   async onModuleDestroy() {
+    this.closed = true;
     await this.client.close();
   }
   /** Esegue un'operazione sul database; se MongoDB non risponde, la richiesta riceve un 503. */
   async execute<T>(operation: () => Promise<T>): Promise<T> {
     try {
+      await this.connect();
       return await operation();
     } catch (error) {
       if (error instanceof ApiError) throw error;
@@ -69,8 +99,8 @@ export class GatewayStore {
       );
     }
   }
-  ping() {
-    return pingMongo(this.db);
+  async ping() {
+    await pingMongo(await this.connect());
   }
   /**
    * Al massimo `limit` richieste al minuto per `identity`. Lettura e aumento del contatore sono

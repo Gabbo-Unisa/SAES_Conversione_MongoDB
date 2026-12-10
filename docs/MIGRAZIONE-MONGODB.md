@@ -233,7 +233,8 @@ Cosa c'è di nuovo:
   all'avvio.
 - **Se MongoDB non risponde al BFF**, le API rispondono 503 con «Il servizio non è disponibile al
   momento. Riprova tra poco.». Il BFF però parte lo stesso, la sessione resta leggibile e
-  `/health/ready` segnala il problema.
+  `/health/ready` segnala il problema. Quando MongoDB torna, il BFF si ricollega da solo (vedi la
+  correzione qui sotto).
 
 **Test su dati separati.** `tests/helpers/identity-sandbox.mjs` prepara per i test un Identity di
 prova e poi cancella tutto. In ordine:
@@ -257,7 +258,8 @@ Test nuovi o riscritti:
   coda comune sparisce; un avviso senza copie collegate non blocca chi lo pubblica;
 - **guasti**: cade il collegamento con RabbitMQ o si ferma il consumatore, e le connessioni si
   chiudono, le API restano, la copia si ricollega e riceve di nuovo gli avvisi; MongoDB del BFF
-  fermo dà 503 sulle API ma non blocca la sessione;
+  non ancora pronto all'avvio dà 503 sulle API ma non blocca la sessione, e quando arriva il BFF si
+  riprende senza riavvio;
 - **accessi**: le connessioni private usano account veri dell'Identity di prova (proprietario
   dell'ordine, permessi dell'organizzatore, origine del sito). Dopo l'uscita, le connessioni di
   tutte le copie si chiudono entro un minuto: ogni copia tiene la sessione in memoria al massimo un
@@ -270,6 +272,25 @@ lo schema `bff`, il container di Redis è tolto, la vecchia coda comune non c'è
 sua coda temporanea. Nel browser: la pagina di un evento si collega al tempo reale; un avviso
 pubblicato su RabbitMQ per quell'evento fa rileggere i dati alla pagina da sola; registrazione di un
 cliente, «I miei ordini» e uscita funzionano, e i contatori compaiono nel database `bff`.
+
+**Correzione dopo la verifica (10/12/2026).** Dopo un riavvio di tutti i container, la pagina di un
+evento diceva «Impossibile caricare gli ordini». Il motivo:
+
+- quando Docker riavvia tutto da solo non rispetta l'ordine di partenza di `compose.yaml`, quindi
+  il BFF è partito insieme a MongoDB, prima che fosse pronto;
+- se il primo collegamento fallisce, il driver di MongoDB chiude il client e non riprova più: ogni
+  richiesta successiva fallisce subito con «Topology is closed»;
+- il BFF ignorava quell'errore, quindi restava acceso ma rispondeva 503 a ogni API.
+
+Ora `apps/bff/src/gateway-store.ts` butta il client fallito e ne crea uno nuovo alla richiesta
+successiva, un tentativo alla volta. Una volta collegato, cadute e cambi della copia principale li
+gestisce il driver. Gli altri servizi su MongoDB (per ora Identity) non hanno il problema: se non si
+collegano all'avvio si fermano, e Docker li riavvia finché ci riescono.
+
+Verifica della correzione: il nuovo test (MongoDB raggiungibile solo dopo l'avvio del BFF) fallisce
+con il codice di prima e passa con quello nuovo; 35 test di Identity e del BFF, 6 del tempo reale e
+`pnpm check` superati. Sul sito avviato: fermati MongoDB e BFF e fatti ripartire con il BFF per
+primo, il BFF è tornato pronto da solo in 15 secondi, senza riavvio del container.
 
 ## Prossimi passi
 
