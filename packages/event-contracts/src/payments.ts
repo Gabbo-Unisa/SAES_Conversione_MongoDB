@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { saleRoutes } from './sales.js';
+import { identityEventTypes } from './identity.js';
 import { orderRoutes } from './orders.js';
 import { statisticsEventTypes } from './statistics.js';
 import { refundRoutes } from './refunds.js';
@@ -65,7 +66,9 @@ export const orderConfirmedSchema = z.strictObject({
 export const commerceRoutes = {
   realtime: realtimeEventTypes,
   ...refundRoutes,
-  catalog: saleRoutes.catalog,
+  catalog: [...saleRoutes.catalog, ...identityEventTypes],
+  // Identity pubblica e basta: la sua coda resta vuota.
+  identity: [],
   booking: [
     ...saleRoutes.booking,
     'PaymentSucceeded.v1',

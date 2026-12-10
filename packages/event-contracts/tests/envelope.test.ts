@@ -17,6 +17,10 @@ describe('event envelope', () => {
   it('accepts a versioned event with explicit producer and UTC time', () => {
     expect(eventEnvelopeSchema.parse(event)).toEqual(event);
   });
+  it('accepts the Italian routing keys published by Identity', () => {
+    const registered = { ...event, eventType: 'organizzatore.registrato', producer: 'identity' };
+    expect(eventEnvelopeSchema.parse(registered)).toEqual(registered);
+  });
   it.each([
     { eventId: 'not-an-id' },
     { eventType: 'order-confirmed' },

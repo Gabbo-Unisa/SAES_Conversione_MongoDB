@@ -2,7 +2,8 @@ import { z } from 'zod';
 
 export const eventEnvelopeSchema = z.strictObject({
   eventId: z.uuid(),
-  eventType: z.string().regex(/^[A-Z][A-Za-z]+\.v1$/),
+  // Nomi di EventFlow (OrderConfirmed.v1) o chiavi italiane del gruppo (organizzatore.registrato).
+  eventType: z.string().regex(/^(?:[A-Z][A-Za-z]+\.v1|[a-z]+\.[a-z]+)$/),
   schemaVersion: z.literal(1),
   aggregateId: z.uuid(),
   aggregateVersion: z.number().int().positive(),
@@ -13,7 +14,7 @@ export const eventEnvelopeSchema = z.strictObject({
     .string()
     .regex(/^00-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$/)
     .optional(),
-  producer: z.enum(['catalog', 'booking', 'payments', 'tickets']),
+  producer: z.enum(['catalog', 'booking', 'payments', 'tickets', 'identity']),
   data: z.record(z.string(), z.json()),
 });
 
@@ -31,3 +32,4 @@ export * from './operations.js';
 export * from './search.js';
 export * from './seat-map.js';
 export * from './cover.js';
+export * from './identity.js';

@@ -61,6 +61,8 @@ services:
     command: ['node', 'scripts/deploy/secrets.mjs']
     environment:
       SITE_URL: ${SITE_URL:-http://localhost:8080}
+      # Facoltativa: email del primo amministratore (predefinita admin@saes-ops.test).
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
       # Facoltative: accesso con Google e pagamenti con Stripe in modalità test (docs/DEPLOY.md).
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
@@ -453,6 +455,7 @@ services:
       - --test-concurrency=1
       - --test-timeout=120000
       - services/identity/tests/identity.integration.mjs
+      - services/identity/tests/accounts.integration.mjs
       - apps/bff/tests/auth.integration.mjs
 
 volumes:
