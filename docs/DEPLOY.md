@@ -297,6 +297,19 @@ docker compose run --rm test-realtime
 - `test-identity` e `test-realtime` avviano un Identity di prova con database MongoDB e code
   RabbitMQ temporanei, e alla fine li cancellano: i dati del sito non vengono toccati.
 
+## Eventi di esempio
+
+```bash
+docker compose run --rm demo-events
+```
+
+- Crea e pubblica due eventi dell'organizzatore di prova, con sale a settori quadrati:
+  - «Concerto d’inverno all’Auditorium»: palco in alto, tre settori di platea e tre di galleria;
+  - «Finale del torneo di pallavolo»: campo al centro e otto settori tutto intorno.
+- Lo script (`scripts/demo-events.mjs`) entra con l'account `owner` e usa le stesse API del sito:
+  bozza, configurazione, locandina (disegnata dalla piantina) e pubblicazione.
+- Si può rilanciare: gli eventi già pubblicati si saltano.
+
 ## Comandi utili
 
 ```bash

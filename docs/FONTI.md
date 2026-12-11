@@ -107,7 +107,12 @@ curvi attorno al palco, posti colorati per categoria.
 - `packages/seat-map/src/draw.ts`, `interactions.ts`, `view.tsx`, `presentation.ts`: forme dei
   settori nella mappa generale; la forma sotto il mouse si illumina; posti come pallini colorati
   per categoria (uno sprite per posto, con una sola texture); etichette con il nome del settore
-  e, al passaggio del mouse, i posti liberi; legenda con gli stessi colori.
+  e, al passaggio del mouse, i posti liberi; legenda con gli stessi colori. Zoom solo con Ctrl +
+  rotellina (o due dita): la rotellina da sola fa scorrere la pagina e sotto la piantina compare
+  come ingrandire.
+- `scripts/demo-events.mjs` (nostro) e servizio `demo-events` in `compose.yaml`: due eventi di
+  esempio con sale a settori quadrati (auditorium e arena con il campo al centro), creati con le
+  API del sito; la locandina è la piantina stessa, disegnata con sharp.
 - Organizzatore: `apps/organizer/src/venue/theater.ts` (nuovo: sala e categorie Premium,
   Standard, Economica, Accessibile), `sectors.tsx` (settori curvi: distanza dal palco e angoli).
 - Cliente: `apps/storefront/app/booking/seat-grid.tsx` (nuovo: griglia dei posti del settore

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createGridMap, screenToWorld } from '../src/geometry.js';
-import { bindInteractions } from '../src/interactions.js';
+import { bindInteractions, WHEEL_ZOOM_HINT } from '../src/interactions.js';
 import type { SceneState } from '../src/draw.js';
 
 class Host extends EventTarget {
@@ -42,7 +42,8 @@ function setup(edit = false) {
     map = createGridMap(2, 3),
     onSelect = vi.fn(),
     onMove = vi.fn(),
-    onBoxSelect = vi.fn();
+    onBoxSelect = vi.fn(),
+    hover = vi.fn();
   const state: SceneState = {
     props: {
       map,
@@ -67,10 +68,10 @@ function setup(edit = false) {
     bindInteractions(host as unknown as HTMLElement, {
       get: () => state,
       draw: vi.fn(),
-      hover: vi.fn(),
+      hover,
     }),
   );
-  return { host, state, onSelect, onMove, onBoxSelect, first: map.seats[0]! };
+  return { host, state, onSelect, onMove, onBoxSelect, hover, first: map.seats[0]! };
 }
 
 describe('pointer interactions', () => {
@@ -140,10 +141,22 @@ describe('pointer interactions', () => {
     expect(onSelect).not.toHaveBeenCalled();
     const anchor = { x: 100, y: 100 },
       before = screenToWorld(anchor, state.view);
-    expect(host.pointer('wheel', anchor.x, anchor.y, { deltaY: -50 }).defaultPrevented).toBe(true);
+    const scale = state.view.scale;
+    expect(
+      host.pointer('wheel', anchor.x, anchor.y, { deltaY: -50, ctrlKey: true }).defaultPrevented,
+    ).toBe(true);
+    expect(state.view.scale).toBeGreaterThan(scale);
     const after = screenToWorld(anchor, state.view);
     expect(after.x).toBeCloseTo(before.x);
     expect(after.y).toBeCloseTo(before.y);
+  });
+  it('zooms only with Ctrl + wheel: the wheel alone scrolls the page and shows how to zoom', () => {
+    const { host, state, hover } = setup();
+    const view = { ...state.view };
+    const event = host.pointer('wheel', 100, 100, { deltaY: -50 });
+    expect(event.defaultPrevented).toBe(false);
+    expect(state.view).toEqual(view);
+    expect(hover).toHaveBeenLastCalledWith(WHEEL_ZOOM_HINT);
   });
   it('allows disabled chairs to be selected only in editor mode', () => {
     const { host, state, onSelect, first } = setup();

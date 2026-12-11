@@ -192,8 +192,8 @@ export function VenueMapView(props: VenueMapViewProps) {
         <p style={{ minHeight: '1.5em', fontSize: 14, margin: '6px 0' }}>
           {tooltip ||
             (props.overview
-              ? 'Passa con il mouse su un settore per evidenziarlo, poi cliccalo per vedere i suoi posti. Rotellina o due dita: zoom; trascina per spostarti.'
-              : 'Clicca su un posto per sceglierlo. Rotellina o due dita: zoom; trascina per spostarti.')}
+              ? 'Passa con il mouse su un settore per evidenziarlo, poi cliccalo per vedere i suoi posti. Ctrl + rotellina o due dita: zoom; trascina per spostarti.'
+              : 'Clicca su un posto per sceglierlo. Ctrl + rotellina o due dita: zoom; trascina per spostarti.')}
         </p>
       )}
       {listVisible && props.overview && (

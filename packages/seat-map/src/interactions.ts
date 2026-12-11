@@ -22,6 +22,8 @@ type Gesture = {
   moved: boolean;
 };
 type Control = { get: () => SceneState; draw: () => void; hover: (label: string) => void };
+/** Compare sotto la piantina se si usa la rotellina senza Ctrl. */
+export const WHEEL_ZOOM_HINT = 'Per ingrandire la piantina tieni premuto Ctrl e usa la rotellina.';
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 const midpoint = (a: Point, b: Point): Point => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
 
@@ -207,7 +209,16 @@ export function bindInteractions(host: HTMLElement, control: Control): () => voi
     clearPreview();
     control.draw();
   };
+  /**
+   * Zoom solo con Ctrl + rotellina. Anche il gesto con due dita sul touchpad arriva con Ctrl
+   * premuto, quindi funziona lo stesso. La rotellina da sola fa scorrere la pagina, come fuori
+   * dalla piantina, e sotto la piantina compare come ingrandirla.
+   */
   const wheel = (event: WheelEvent) => {
+    if (!event.ctrlKey) {
+      control.hover(WHEEL_ZOOM_HINT);
+      return;
+    }
     event.preventDefault();
     const state = control.get();
     state.view = zoomViewport(

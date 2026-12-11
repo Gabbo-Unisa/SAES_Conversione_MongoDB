@@ -477,6 +477,25 @@ services:
         export MONGO_ROOT_PASSWORD="$$(node -p "require('/config/secrets.json').MONGO_ROOT_PASSWORD")" &&
         node --env-file=/config/.env tests/helpers/identity-sandbox.mjs tests/realtime/*.integration.mjs
 
+  # Eventi di esempio con sale a settori quadrati, pubblicati dall'organizzatore di prova come
+  # dal sito (scripts/demo-events.mjs). Non parte con `up`: si lancia a mano con
+  #   docker compose run --rm demo-events
+  # Si può rilanciare: gli eventi già presenti si saltano.
+  demo-events:
+    image: ${SAES_IMAGE:-saes-ops:latest}
+    profiles: ['demo']
+    init: true
+    volumes:
+      - config:/config:ro
+    depends_on:
+      <<: *ready
+      identity: { condition: service_healthy }
+      bff: { condition: service_healthy }
+      catalog: { condition: service_healthy }
+      booking: { condition: service_healthy }
+    entrypoint: ['node', '--env-file=/config/.env']
+    command: ['scripts/demo-events.mjs']
+
 volumes:
   config:
   postgres-data:
