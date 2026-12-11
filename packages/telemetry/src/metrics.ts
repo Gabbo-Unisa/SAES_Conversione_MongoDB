@@ -25,7 +25,6 @@ const consumers = new Set([
   'realtime',
   'booking-refunds',
   'payment-refunds',
-  'ticket-refunds',
 ]);
 
 export class Metrics {

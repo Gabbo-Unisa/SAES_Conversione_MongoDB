@@ -128,17 +128,8 @@ export class IdentityConsumer {
       create: { ...key, ...fields, role: 'STAFF' },
       update: fields,
     });
-    // UC-STF-01, flusso 3b: l'addetto disattivato esce dalle assegnazioni agli eventi non ancora
-    // conclusi. Quelle degli eventi conclusi restano, come gli ingressi che ha registrato.
-    if (!data.active)
-      await tx.$executeRaw`
-        DELETE FROM "StaffAssignment" AS assignment
-        USING "EventDraft" AS event
-        WHERE assignment."organizationId" = ${organizationId}::uuid
-          AND assignment."userSubject" = ${data.userId}
-          AND event."id" = assignment."eventId"
-          AND (event."configuration" IS NULL
-            OR (event."configuration"->>'endsAt')::timestamptz > now())`;
+    // UC-STF-01, flusso 3b: dal passo 4a l'uscita dalle assegnazioni la gestisce Ticket, che
+    // riceve lo stesso messaggio.
     const action = {
       [IDENTITY_EVENTS.staffCreated]: 'staff.created',
       [IDENTITY_EVENTS.staffUpdated]: 'staff.updated',

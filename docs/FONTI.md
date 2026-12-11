@@ -263,3 +263,33 @@ file non ci sono più.
 | `compose.yaml`, `infra/compose/compose.yaml`, `scripts/deploy/secrets.mjs`, `scripts/mongo-setup.mjs`, `scripts/local-env.mjs`, `.env.example` | EventFlow e passi precedenti, modificati | Via Redis; utente e schema del database `bff`; servizio `test-realtime` |
 | `tests/helpers/identity-sandbox.mjs` | nostro | Identity di prova con database, utenti e code temporanei, cancellati alla fine |
 | `tests/helpers/realtime.mjs`, `tests/realtime/*`, `apps/bff/tests/auth.*` | EventFlow, riscritti | Sessioni vere dell'Identity di prova, più copie del BFF, limiti e connessioni contati su MongoDB |
+
+### Passo 4a: Ticket su MongoDB, staff degli eventi e ingressi
+
+| File | Origine | Note |
+|---|---|---|
+| `services/tickets/src/collections.ts`, `mongo-schema.ts` | nostri | Raccolte di Ticket (biglietti, copie di eventi e addetti, assegnazioni, email) con validatori e indici; prendono il posto di `prisma/` |
+| `services/tickets/src/check-in.ts`, `check-in.controller.ts` | EventFlow, riscritti su MongoDB | Verifica e ingresso in una transazione, esito «recuperato» con `requestId`, controlli nell'ordine della traccia |
+| `services/tickets/src/admission.ts` | nostro, prende il posto di `admission-policy.ts` di EventFlow | Finestra di ingresso dal parametro `ADMISSION_LEAD_MINUTES`; stati In corso e Concluso |
+| `services/tickets/src/assignments.ts`, `event-staff.controller.ts`, `assigned-events.ts`, `access.ts` | nostri; prendono il posto delle assegnazioni del catalogo di EventFlow | UC-STF-02 e UC-ACS-01, isolamento dei tenant |
+| `services/tickets/src/projections.ts`, `messages.ts` | nostri, sul modello dei consumatori di EventFlow | Copie locali di eventi e addetti dai messaggi, con inbox e versioni; uscita dagli eventi non conclusi alla disattivazione |
+| `services/tickets/src/mail-queue.ts` | nostro, stesse regole della coda su PostgreSQL di EventFlow | Coda delle email con i biglietti su MongoDB |
+| `services/tickets/src/issue.ts`, `deliver.ts`, `controller.ts`, `qr-credentials.ts`, `config.ts`, `app.module.ts`, `main.ts`, `worker-providers.ts`, `openapi.json`, `package.json` | EventFlow, modificati | MongoDB al posto di Prisma; via rimborsi, verifica senza connessione e pagine della console operatore |
+| `services/tickets/src/refunds.ts`, `ops.controller.ts`, `ops/detail.ts`, `database.ts`, `prisma/` | EventFlow, tolti | Rimborsi e console esclusi dalla traccia; Prisma non serve più a Ticket |
+| `packages/event-contracts/src/events.ts` | nostro | Messaggi `evento.creato`, `evento.modificato`, `evento.pubblicato` con lo stato completo dell'evento |
+| `packages/event-contracts/src/check-in.ts`, `identity.ts`, `payments.ts`, `refunds.ts`, `index.ts` | EventFlow e passi precedenti, modificati | Richieste ed esiti del varco; messaggi ricevuti da Ticket; via `ticket-refunds` |
+| `packages/messaging/src/broker.ts` | EventFlow, modificato | Consumatori dismessi (`retired`): le loro code si cancellano a ogni collegamento |
+| `packages/service-runtime/src/mail.ts`, `index.ts`, `packages/telemetry/src/metrics.ts` | EventFlow, modificati | La coda delle email accetta anche la versione su MongoDB; via la metrica di `ticket-refunds` |
+| `services/catalog/src/events/announce.ts`, `prisma/migrations/202612110001_event_announcements` | nostri | Annuncio degli eventi agli altri servizi nella stessa transazione, più l'annuncio una tantum di quelli già esistenti |
+| `services/catalog/src/events/draft.service.ts`, `publication/consumer.ts`, `worker-providers.ts`, `organizations/*`, `policy/*`, `prisma/schema.prisma`, `openapi.json` | EventFlow e passo 2b, modificati | Annunci degli eventi; via assegnazioni dello staff e regole di ingresso del catalogo |
+| `services/identity/src/seed.ts`, `mongo-schema.ts` | nostri (passi 2a e 2b), modificati | Annuncio una tantum degli addetti esistenti, segnato nella raccolta `backfills` |
+| `services/booking/src/refunds/controller.ts`, `openapi.json` | EventFlow, modificati | Via la richiesta di rimborso dell'organizzatore |
+| `apps/bff/src/catalog.routes.ts`, `catalog.controller.ts`, `check-in.controller.ts`, `ops.controller.ts`, `openapi.json`, `ops.openapi.json` | EventFlow, modificati | Staff degli eventi e varco verso Ticket; via le pagine di Ticket nella console |
+| `apps/organizer/src/staff-area.tsx`, `event-staff.tsx`, `zone-time.ts` | nostri | Area dello staff con gli eventi assegnati; pannello «Staff dell'evento»; orari nel fuso dell'evento |
+| `apps/organizer/src/check-in.tsx` | EventFlow, riscritto | Verifica, ingresso, «Ripeti la richiesta» con lo stesso `requestId`, «Esito recuperato» |
+| `apps/organizer/src/organizer-orders.tsx` (era `order-refunds.tsx`), `events.tsx`, `organizations.tsx`, `team.tsx`, `ops/*`, `styles.css` | EventFlow e passo 2b, modificati | Ordini senza rimborsi; staff dall'evento; l'addetto vede solo la sua area |
+| `apps/storefront/app/booking/tickets-panel.tsx`, `styles.css` | EventFlow, modificati | Biglietto «Emesso» o «Utilizzato» con data e ora |
+| `compose.yaml`, `scripts/migrate.mjs` | EventFlow e passi precedenti, modificati | Servizio `test-tickets`; parametro `ADMISSION_LEAD_MINUTES`; Ticket fuori dalle migrazioni di PostgreSQL |
+| `tests/helpers/tickets-world.mjs`, `tests/tickets/assignments.integration.mjs`, `http.integration.mjs` | nostri | Mondo di prova di Ticket; staff degli eventi; il servizio intero con messaggi e token |
+| `tests/helpers/tickets-database.mjs`, `tickets-service.mjs`, `tests/tickets/check-in.integration.mjs`, `issue.integration.mjs` | EventFlow, riscritti su MongoDB | Database temporaneo; concorrenza degli ingressi; emissione dei biglietti e coda delle email |
+| test dei rimborsi e del vecchio varco (`tests/tickets/refunds.*`, `realtime.*`, `tests/e2e/refunds.*`, `check-in.*`, `camera.mjs`, `tests/payments/confirmed-refund.*`, `tests/operators/ticket-mail.*`, helper collegati) | EventFlow, tolti | Coprivano parti escluse dalla traccia o tolte |

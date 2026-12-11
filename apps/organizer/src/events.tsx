@@ -12,18 +12,28 @@ import { EventPublication } from './event-publication';
 const EventConfiguration = lazy(() =>
   import('./event-configuration').then((module) => ({ default: module.EventConfiguration })),
 );
-const CheckIn = lazy(() => import('./check-in').then(({ CheckIn }) => ({ default: CheckIn })));
+const EventStaff = lazy(() =>
+  import('./event-staff').then(({ EventStaff }) => ({ default: EventStaff })),
+);
 
 const input = z.object({
   title: z.string().trim().min(2, 'Almeno 2 caratteri').max(160, 'Al massimo 160 caratteri'),
   description: z.string().trim().max(5000),
 });
-export function Events({ id, role }: { id: string; role: Schemas['Role'] }) {
+export function Events({
+  id,
+  role,
+  onOpenTeam,
+}: {
+  id: string;
+  role: Schemas['Role'];
+  onOpenTeam: () => void;
+}) {
   const events = useQuery(eventListOptions(id));
   const [editing, setEditing] = useState<Schemas['Draft'] | 'new' | null>(null);
   const [configuring, setConfiguring] = useState<Schemas['Draft'] | null>(null);
   const [cover, setCover] = useState<Schemas['Draft'] | null>(null);
-  const [admission, setAdmission] = useState<Schemas['Draft'] | null>(null);
+  const [staffOf, setStaffOf] = useState<Schemas['Draft'] | null>(null);
   const form = useForm({
     resolver: zodResolver(input),
     defaultValues: { title: '', description: '' },
@@ -59,11 +69,7 @@ export function Events({ id, role }: { id: string; role: Schemas['Role'] }) {
       <div className="section-heading">
         <div>
           <h3>Eventi</h3>
-          <p className="muted">
-            {canEdit
-              ? 'Salva l’idea del tuo prossimo evento.'
-              : 'Vedi solo gli eventi che ti sono stati assegnati.'}
-          </p>
+          <p className="muted">Salva l’idea del tuo prossimo evento.</p>
         </div>
         {canEdit && <Button onClick={() => edit('new')}>Nuovo evento</Button>}
       </div>
@@ -71,9 +77,7 @@ export function Events({ id, role }: { id: string; role: Schemas['Role'] }) {
       {events.isPending && <Loading />}
       {events.data?.events.length === 0 && (
         <EmptyState title="Ancora nessun evento">
-          {canEdit
-            ? 'Crea la prima bozza: aggiungi nome e descrizione.'
-            : 'Chiedi al gestore di assegnarti un evento.'}
+          Crea la prima bozza: aggiungi nome e descrizione.
         </EmptyState>
       )}
       <div className="event-grid">
@@ -90,9 +94,9 @@ export function Events({ id, role }: { id: string; role: Schemas['Role'] }) {
             <EventPublication id={id} event={event} canEdit={canEdit} />
             <h3>{event.title}</h3>
             <p>{event.description || 'Descrizione non ancora aggiunta.'}</p>
-            {event.publication?.state === 'PUBLISHED' && (
-              <Button variant="secondary" onClick={() => setAdmission(event)}>
-                Controllo ingressi
+            {role === 'OWNER' && (
+              <Button variant="secondary" onClick={() => setStaffOf(event)}>
+                Staff dell’evento
               </Button>
             )}
             {canEdit && (
@@ -148,16 +152,24 @@ export function Events({ id, role }: { id: string; role: Schemas['Role'] }) {
         </form>
       </Dialog>
       <Dialog
-        open={admission !== null}
+        open={staffOf !== null}
         onOpenChange={(open) => {
-          if (!open) setAdmission(null);
+          if (!open) setStaffOf(null);
         }}
-        title="Controllo ingressi"
-        description={admission ? admission.title : 'Verifica dei biglietti'}
+        title="Staff dell’evento"
+        description={staffOf ? staffOf.title : 'Addetti assegnati'}
       >
-        {admission && (
+        {staffOf && (
           <Suspense fallback={<Loading />}>
-            <CheckIn key={admission.id} organizationId={id} eventId={admission.id} />
+            <EventStaff
+              key={staffOf.id}
+              organizerId={id}
+              eventId={staffOf.id}
+              onOpenTeam={() => {
+                setStaffOf(null);
+                onOpenTeam();
+              }}
+            />
           </Suspense>
         )}
       </Dialog>

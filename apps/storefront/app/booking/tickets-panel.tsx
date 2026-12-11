@@ -73,11 +73,13 @@ function Ticket({
   ticket,
   api,
   buyer,
+  timeZone,
 }: {
   orderId: string;
   ticket: Schemas['OrderTicket'];
   api: BuyerApi;
   buyer: string;
+  timeZone: string | undefined;
 }) {
   const [showQr, setShowQr] = useState(false);
   const [imageFailed, setImageFailed] = useState(false);
@@ -88,6 +90,21 @@ function Ticket({
     <li className="buyer-ticket">
       <h3>{seat}</h3>
       <p>{ticket.categoryName}</p>
+      {/* UC-ACQ-05: stato del biglietto; se è stato usato, data e ora dell'ingresso. */}
+      <p className={`buyer-ticket-status${ticket.usedAt ? ' used' : ''}`}>
+        {ticket.usedAt ? (
+          <>
+            Utilizzato:{' '}
+            <time dateTime={ticket.usedAt}>
+              {timeZone
+                ? formatEventDateTime(ticket.usedAt, timeZone)
+                : new Date(ticket.usedAt).toLocaleString('it')}
+            </time>
+          </>
+        ) : (
+          'Emesso'
+        )}
+      </p>
       <Button
         variant="secondary"
         aria-expanded={showQr}
@@ -187,7 +204,14 @@ export function TicketsPanel({
           <p>Mostra all’ingresso il QR del tuo posto.</p>
           <ul className="buyer-tickets">
             {tickets.data.map((ticket) => (
-              <Ticket key={ticket.id} ticket={ticket} orderId={order.id} api={api} buyer={buyer} />
+              <Ticket
+                key={ticket.id}
+                ticket={ticket}
+                orderId={order.id}
+                api={api}
+                buyer={buyer}
+                timeZone={event.data?.timeZone}
+              />
             ))}
           </ul>
         </>

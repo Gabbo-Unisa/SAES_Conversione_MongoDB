@@ -34,6 +34,13 @@ export type BrokerConfig = {
   namespace: string;
   consumer: string;
   routes: Record<string, readonly string[]>;
+  /**
+   * Consumatori dismessi: le loro code (con scarti e riprove) si cancellano a ogni apertura.
+   * Nessuno le legge più: se restassero, si riempirebbero fino al massimo e da lì RabbitMQ
+   * rifiuterebbe i messaggi destinati anche a loro (reject-publish), pure per chi li legge davvero.
+   * Cancellare una coda che non c'è non è un errore.
+   */
+  retired?: readonly string[];
 };
 
 export class Broker {
@@ -43,7 +50,10 @@ export class Broker {
   private pending = new Map<string, { returned: boolean }>();
   private jobs = new Set<Promise<void>>();
   ready = false;
-  constructor(readonly config: BrokerConfig) {}
+  constructor(readonly config: BrokerConfig) {
+    const alive = config.retired?.find((consumer) => consumer in config.routes);
+    if (alive) throw new Error(`Il consumatore ${alive} è sia attivo sia dismesso`);
+  }
   get exchange() {
     return `${this.config.namespace}.events`;
   }
@@ -72,6 +82,11 @@ export class Broker {
       if (item) item.returned = true;
     });
     await channel.assertExchange(this.exchange, 'topic', { durable: true });
+    for (const consumer of this.config.retired ?? []) {
+      const queue = this.queue(consumer);
+      for (const name of [queue, `${queue}.dlq`, ...retryDelays.map((d) => `${queue}.retry.${d}`)])
+        await channel.deleteQueue(name);
+    }
     for (const [consumer, types] of Object.entries(this.config.routes)) {
       const queue = this.queue(consumer);
       const args = {

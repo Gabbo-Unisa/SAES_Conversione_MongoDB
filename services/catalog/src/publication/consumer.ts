@@ -1,4 +1,8 @@
-import { provisionResultSchema, type EventEnvelope } from '@eventflow/event-contracts';
+import {
+  EVENT_EVENTS,
+  provisionResultSchema,
+  type EventEnvelope,
+} from '@eventflow/event-contracts';
 import { PermanentMessageError } from '@eventflow/messaging';
 import { Database } from '../database';
 import { lockOrganization } from '../organizations/access';
@@ -6,6 +10,7 @@ import { AvailabilityConsumer } from './availability-consumer';
 import { publicProjection } from '../public-catalog/projection';
 import { FailureConsumer } from './failure-consumer';
 import { IdentityConsumer } from '../organizations/identity-consumer';
+import { announceEvent } from '../events/announce';
 
 export class PublicationConsumer {
   constructor(private readonly db: Database) {}
@@ -39,6 +44,8 @@ export class PublicationConsumer {
           where: { eventId: draft.id },
           data: { state: 'PUBLISHED', publishedAt: new Date(), failureCode: null },
         });
+        // UC-EVT-04: l'evento pubblicato diventa visibile allo staff assegnato (Ticket).
+        await announceEvent(tx, draft.id, EVENT_EVENTS.published);
         if (current.coverId)
           await tx.coverAsset.update({ where: { id: current.coverId }, data: { isPublic: true } });
       }

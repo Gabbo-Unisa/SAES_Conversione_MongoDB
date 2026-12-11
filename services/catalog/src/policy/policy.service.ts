@@ -8,14 +8,6 @@ export type PolicyRequest = {
 };
 export class PolicyService {
   constructor(private readonly db: Database) {}
-  async admission(scope: Omit<PolicyRequest, 'action' | 'eventId'> & { eventId: string }) {
-    if (!(await this.check({ ...scope, action: 'check-in' })).allowed) return null;
-    const publication = await this.db.publication.findFirst({
-      where: { eventId: scope.eventId, state: 'PUBLISHED' },
-      select: { snapshot: true },
-    });
-    return publication?.snapshot;
-  }
   async check(input: PolicyRequest) {
     const { organizationId, actorSubject, eventId, action } = input;
     const member = await this.db.membership.findUnique({
@@ -28,21 +20,8 @@ export class PolicyService {
       !(await this.db.eventDraft.findFirst({ where: { id: eventId, organizationId } }))
     )
       return { allowed: false };
-    if (action === 'members:manage') return { allowed: member.role === 'OWNER' };
-    if (action === 'check-in' && !eventId) return { allowed: false };
-    if (member.role === 'OWNER') return { allowed: true };
-    if (action === 'events:write' || action === 'orders:refund' || !eventId)
-      return { allowed: false };
-    return {
-      allowed: !!(await this.db.staffAssignment.findUnique({
-        where: {
-          organizationId_userSubject_eventId: {
-            organizationId,
-            userSubject: actorSubject,
-            eventId,
-          },
-        },
-      })),
-    };
+    if (action === 'check-in') return { allowed: false };
+    // Dal passo 4a lo staff lavora solo in Ticket (assegnazioni e ingressi): qui decide il gestore.
+    return { allowed: member.role === 'OWNER' };
   }
 }

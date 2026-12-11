@@ -12,6 +12,12 @@ import { ChangeAvailability } from '../services/booking/dist/availability.js';
 import { SaleReader, salesState } from '../services/booking/dist/sale-reader.js';
 import { saleRoutes } from '../packages/event-contracts/dist/index.js';
 
+// Dal passo 4a l'outbox del catalogo contiene anche i messaggi evento.*: qui contano solo le
+// richieste di messa in vendita.
+const provisioning = {
+  where: { envelope: { path: ['eventType'], equals: 'SaleProvisionRequested.v1' } },
+};
+
 const namespace = `eventflow-test-${randomUUID()}`;
 let catalog, booking, owner, eventPath, eventId, coverId, envelope;
 const configuration = {
@@ -57,7 +63,7 @@ test('publication validates completeness, revision and access before writing any
     (await catalog.request(eventPath + '/publication', owner, 'POST', { revision: 0 })).status,
     422,
   );
-  assert.equal(await catalog.db.outbox.count(), 0);
+  assert.equal(await catalog.db.outbox.count(provisioning), 0);
   assert.equal(
     (
       await catalog.request(eventPath + '/configuration', owner, 'PUT', {
@@ -88,7 +94,7 @@ test('publication validates completeness, revision and access before writing any
     (await catalog.request(eventPath + '/publication', outsider, 'POST', { revision: 1 })).status,
     404,
   );
-  assert.equal(await catalog.db.outbox.count(), 0);
+  assert.equal(await catalog.db.outbox.count(provisioning), 0);
 });
 test('Booking outage leaves publication pending; retry cannot change frozen prices or seats', async () => {
   const first = await catalog.request(eventPath + '/publication', owner, 'POST', { revision: 1 });
@@ -98,7 +104,7 @@ test('Booking outage leaves publication pending; retry cannot change frozen pric
   assert.equal((await catalog.request('/api/v1/events')).body.total, 0);
   const second = await catalog.request(eventPath + '/publication', owner, 'POST', { revision: 1 });
   assert.equal(second.body.eventId, first.body.eventId);
-  assert.equal(await catalog.db.outbox.count(), 1);
+  assert.equal(await catalog.db.outbox.count(provisioning), 1);
   assert.equal(
     (
       await catalog.request(eventPath + '/configuration', owner, 'PUT', {
@@ -109,7 +115,7 @@ test('Booking outage leaves publication pending; retry cannot change frozen pric
     'SALE_FROZEN',
   );
   const row = await eventually(
-    () => catalog.db.outbox.findFirst(),
+    () => catalog.db.outbox.findFirst(provisioning),
     (row) => row?.sentAt,
   );
   envelope = row.envelope;

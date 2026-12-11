@@ -45,5 +45,6 @@ test('confirmed refund commands have a fixed full amount and an explicit organiz
 });
 test('refund protocol has dedicated queues for each service', () => {
   expect(refundRoutes['payment-refunds']).toEqual(['ConfirmedOrderRefundRequested.v1']);
-  expect(refundRoutes['ticket-refunds']).toContain('OrderRefunded.v1');
+  // Ticket non partecipa più ai rimborsi (passo 4a): nessuno li può avviare.
+  expect(refundRoutes).not.toHaveProperty('ticket-refunds');
 });

@@ -1,11 +1,11 @@
-import { ApiError, type UserIdentity } from '@eventflow/service-runtime';
+import type { UserIdentity } from '@eventflow/service-runtime';
 import { Database } from '../database';
-import { lockOrganization, requireMembership } from './access';
+import { requireMembership } from './access';
 
 /**
  * Le persone dell'organizzazione: il gestore e gli addetti. Le crea, rinomina, disattiva e
- * riattiva Identity (UC-STF-01); qui il gestore le vede e assegna gli addetti agli eventi
- * (UC-STF-02).
+ * riattiva Identity (UC-STF-01); qui il gestore vede se il catalogo è allineato. Le assegnazioni
+ * agli eventi (UC-STF-02) sono in Ticket dal passo 4a.
  */
 export class MembershipService {
   constructor(private readonly db: Database) {}
@@ -24,56 +24,8 @@ export class MembershipService {
           familyName: true,
           staffCode: true,
           active: true,
-          assignments: { select: { eventId: true } },
         },
       }),
     };
-  }
-  async assignEvent(
-    actor: UserIdentity,
-    organizationId: string,
-    userSubject: string,
-    eventId: string,
-    assigned: boolean,
-  ) {
-    return this.db.$transaction(async (tx) => {
-      await lockOrganization(tx, organizationId);
-      await requireMembership(tx, actor, organizationId, ['OWNER']);
-      const member = await tx.membership.findUnique({
-        where: { organizationId_userSubject: { organizationId, userSubject } },
-      });
-      const event = await tx.eventDraft.findFirst({ where: { organizationId, id: eventId } });
-      if (!member || !event) throw new ApiError(404, 'NOT_FOUND', 'Membro o evento non trovato.');
-      if (member.role !== 'STAFF')
-        throw new ApiError(
-          409,
-          'NOT_CHECK_IN_STAFF',
-          'L’assegnazione serve solo agli addetti agli ingressi.',
-        );
-      if (assigned && !member.active)
-        throw new ApiError(
-          409,
-          'STAFF_DEACTIVATED',
-          'L’addetto è disattivato: riattivalo prima di assegnarlo a un evento.',
-        );
-      const key = { organizationId, userSubject, eventId };
-      if (assigned)
-        await tx.staffAssignment.upsert({
-          where: { organizationId_userSubject_eventId: key },
-          create: key,
-          update: {},
-        });
-      else await tx.staffAssignment.deleteMany({ where: key });
-      await tx.auditEntry.create({
-        data: {
-          organizationId,
-          actorSubject: actor.subject,
-          action: assigned ? 'staff.assigned' : 'staff.unassigned',
-          targetId: userSubject,
-          details: { eventId },
-        },
-      });
-      return { assigned };
-    });
   }
 }

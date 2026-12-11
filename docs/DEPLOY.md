@@ -205,8 +205,14 @@ docker compose run --rm --no-deps secrets cat /config/demo-users.json
 5. Il cliente paga con il pagamento simulato. L'ordine diventa confermato e arrivano i biglietti
    con il QR (anche per email, visibile in `/mail/`).
 6. Il gestore, nella scheda "Staff", crea l'account di un addetto (codice e password temporanea,
-   mostrati una volta sola) e gli assegna l'evento. L'addetto entra, sceglie la sua password, apre
-   "Controllo ingressi" e verifica i biglietti col codice o con la fotocamera.
+   mostrati una volta sola). Poi, sulla scheda dell'evento, apre "Staff dell'evento" e lo assegna.
+7. L'addetto entra, sceglie la sua password e trova l'evento in "I tuoi eventi". Da 120 minuti
+   prima dell'inizio fino alla fine apre "Controllo ingressi": verifica i biglietti col codice o
+   con la fotocamera e registra gli ingressi. Il cliente vede il biglietto "Utilizzato".
+
+I 120 minuti sono un parametro di sistema. Per cambiarli, scrivi nel file `.env` accanto a
+`compose.yaml` una riga come `ADMISSION_LEAD_MINUTES=90` (da 0 a 1440) e poi lancia
+`docker compose up -d`: Compose ricrea solo il container di Ticket, l'unico che lo usa.
 
 ## 6. Accesso con Google e pagamenti con Stripe
 
@@ -248,10 +254,11 @@ docker compose run --rm --no-deps test-concorrenza
   in `compose.yaml` ma non parte con `up`: si lancia solo così.
 - `--rm` cancella il container alla fine.
 - `--no-deps` non riavvia gli altri servizi: devono essere già in esecuzione.
-- Alla fine deve stampare `pass 9` e `fail 0`. I test usano un database temporaneo e code
-  RabbitMQ separate: i dati del sito non vengono toccati.
+- Alla fine deve stampare `pass 14` e `fail 0`. I test usano database temporanei (PostgreSQL per
+  le prenotazioni, MongoDB per i biglietti) e code RabbitMQ separate: i dati del sito non vengono
+  toccati.
 
-Cosa controllano i 9 test:
+Cosa controllano i 14 test (8 sulle prenotazioni, 6 sugli ingressi):
 
 - 100 clienti chiedono nello stesso istante l'ultimo posto, divisi tra due copie del servizio di
   prenotazione: uno solo lo ottiene, gli altri 99 ricevono "posti non disponibili";
@@ -260,19 +267,28 @@ Cosa controllano i 9 test:
 - lo stesso cliente, da due dispositivi, non ottiene due prenotazioni per lo stesso evento;
 - prenotazioni che si sovrappongono, mentre altre scadono o vengono annullate, non si bloccano a
   vicenda e non riservano mai solo una parte dei posti;
-- più addetti verificano insieme lo stesso biglietto: l'ingresso viene registrato una volta sola,
-  e chi ritenta riceve l'esito originale.
+- 8 addetti registrano insieme lo stesso biglietto: l'ingresso viene registrato una volta sola,
+  gli altri 7 ricevono "Biglietto già utilizzato" con i dati del primo ingresso;
+- la stessa richiesta di ingresso ripetuta (anche 5 volte nello stesso istante) restituisce
+  l'esito originale, segnato come "recuperato";
+- una revoca dell'assegnazione nello stesso istante di un ingresso: o l'ingresso arriva prima, o
+  viene rifiutato;
+- l'ordine dei controlli, l'addetto disattivato e i confini della finestra di ingresso.
 
 ## Altri test con il sito avviato
 
 ```bash
 docker compose run --rm test-mongo
+docker compose run --rm test-tickets
 docker compose run --rm test-identity
 docker compose run --rm test-realtime
 ```
 
 - `test-mongo` controlla il replica set di MongoDB, l'isolamento dei database dei servizi,
   transazioni, outbox e inbox.
+- `test-tickets` controlla Ticket: ingressi, staff degli eventi, emissione dei biglietti, coda
+  delle email e API con i token. Ogni file usa un database MongoDB temporaneo e code RabbitMQ
+  separate, cancellati alla fine.
 - `test-identity` controlla Identity (registrazione, accesso, organizzatori, staff) e il login nel
   BFF, compresi i limiti di richieste contati su MongoDB.
 - `test-realtime` controlla gli aggiornamenti in tempo reale con più copie del BFF: ogni avviso

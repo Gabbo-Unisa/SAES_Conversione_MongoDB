@@ -5,6 +5,7 @@ import { MailQueue, MailWorker, Readiness, SecretBox } from '@eventflow/service-
 import type { CatalogConfig } from './config';
 import { Database } from './database';
 import { DeliverInvitation } from './organizations/deliver-invitation';
+import { announcePendingEvents } from './events/announce';
 import { PublicationConsumer } from './publication/consumer';
 import { StatisticsConsumer } from './statistics/consumer';
 
@@ -25,6 +26,12 @@ export function catalogMailWorker(config: CatalogConfig): FactoryProvider {
 
 export function catalogWorkerProviders(config: CatalogConfig): Provider[] {
   return [
+    {
+      // Passo 4a: gli eventi nati prima dei messaggi evento.* vengono annunciati una volta a Ticket.
+      provide: 'EVENT_ANNOUNCEMENTS',
+      inject: [Database],
+      useFactory: (db: Database) => announcePendingEvents(db),
+    },
     {
       provide: MessageWorker,
       inject: [Database, PublicationConsumer],

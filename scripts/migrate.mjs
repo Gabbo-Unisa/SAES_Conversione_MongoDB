@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
-for (const service of ['catalog', 'booking', 'payments', 'tickets']) {
+// Ticket è su MongoDB dal passo 4a: le sue raccolte le prepara scripts/mongo-setup.mjs.
+for (const service of ['catalog', 'booking', 'payments']) {
   execFileSync(
     process.execPath,
     [

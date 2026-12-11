@@ -1,73 +1,77 @@
-import { Module, type DynamicModule } from '@nestjs/common';
-import {
-  HealthModule,
-  MailOperator,
-  MailQueue,
-  Readiness,
-  TokenVerifier,
-} from '@eventflow/service-runtime';
+import { Inject, Module, type DynamicModule } from '@nestjs/common';
+import { HealthModule, Readiness, TokenVerifier } from '@eventflow/service-runtime';
+import { MONGO_CLIENT, MONGO_DATABASE, MongoModule, pingMongo } from '@eventflow/mongo';
+import type { Db, MongoClient } from 'mongodb';
 import type { TicketsConfig } from './config';
-import { Database } from './database';
 import { TicketController } from './controller';
+import { CheckInController } from './check-in.controller';
+import { EventStaffController } from './event-staff.controller';
 import { IssueTickets } from './issue';
 import { QrCredentials } from './qr-credentials';
-import { AdmissionPolicy } from './admission-policy';
-import { CheckInController } from './check-in.controller';
-import { CheckInTicket } from './check-in';
-import { TicketOps } from './ops.controller';
-
+import { CheckIn } from './check-in';
+import { StaffAssignments } from './assignments';
+import { AssignedEvents } from './assigned-events';
+import { Projections } from './projections';
+import { TicketMessages } from './messages';
 import { ticketsBrokerReadiness, ticketsWorkerProviders } from './worker-providers';
 
-@Module({ imports: [HealthModule.forService('tickets')] })
+class TicketsReadiness {
+  constructor(@Inject(Readiness) readiness: Readiness, @Inject(MONGO_DATABASE) db: Db) {
+    readiness.register('mongodb', () => pingMongo(db));
+  }
+}
+
+/**
+ * Servizio Ticket (passo 4a, su MongoDB): biglietti e QR, assegnazioni dello staff agli eventi,
+ * verifica dei biglietti e registrazione degli ingressi.
+ */
+@Module({})
 export class AppModule {
   static configure(config: TicketsConfig): DynamicModule {
     const runWorkers = config.EVENTFLOW_WORKLOAD !== 'http';
     return {
       module: AppModule,
+      imports: [
+        HealthModule.forService('tickets'),
+        MongoModule.forService({ url: config.TICKETS_MONGODB_URL, appName: 'tickets' }),
+      ],
       controllers:
         config.EVENTFLOW_WORKLOAD === 'worker'
           ? []
-          : [TicketController, MailOperator, CheckInController, TicketOps],
+          : [TicketController, CheckInController, EventStaffController],
       providers: [
-        ...(runWorkers ? ticketsWorkerProviders(config) : []),
-        {
-          provide: Database,
-          useFactory: () => new Database(config.TICKETS_DATABASE_URL, config.DATABASE_POOL_SIZE),
-        },
+        TicketsReadiness,
         {
           provide: TokenVerifier,
           useFactory: () => new TokenVerifier(config.IDENTITY_ISSUER, 'eventflow-tickets'),
         },
         { provide: QrCredentials, useFactory: () => new QrCredentials(config.TICKET_QR_KEYS) },
-        IssueTickets,
-        { provide: AdmissionPolicy, useFactory: () => new AdmissionPolicy(config) },
         {
-          provide: CheckInTicket,
-          inject: [Database],
-          useFactory: (db: Database) => new CheckInTicket(db),
+          provide: CheckIn,
+          inject: [MONGO_DATABASE, MONGO_CLIENT],
+          useFactory: (db: Db, client: MongoClient) =>
+            new CheckIn(db, client, config.ADMISSION_LEAD_MINUTES),
         },
         {
-          provide: MailQueue,
-          inject: [Database],
-          useFactory: (db: Database) =>
-            new MailQueue(
-              (sql, ...values) => db.$queryRawUnsafe(sql, ...values),
-              (operation) =>
-                db.$transaction((tx) =>
-                  operation((sql, ...values) => tx.$queryRawUnsafe(sql, ...values)),
-                ),
+          provide: StaffAssignments,
+          inject: [MONGO_DATABASE, MONGO_CLIENT],
+          useFactory: (db: Db, client: MongoClient) => new StaffAssignments(db, client),
+        },
+        {
+          provide: AssignedEvents,
+          inject: [MONGO_DATABASE],
+          useFactory: (db: Db) => new AssignedEvents(db, config.ADMISSION_LEAD_MINUTES),
+        },
+        {
+          provide: TicketMessages,
+          inject: [MONGO_DATABASE, MONGO_CLIENT, QrCredentials],
+          useFactory: (db: Db, client: MongoClient, credentials: QrCredentials) =>
+            new TicketMessages(
+              new IssueTickets(db, client, credentials),
+              new Projections(db, client),
             ),
         },
-        {
-          provide: 'TICKETS_READINESS',
-          inject: [Database, Readiness],
-          useFactory: (db: Database, readiness: Readiness) => {
-            readiness.register('postgres', () =>
-              db.ticket.count({ where: { id: '00000000-0000-0000-0000-000000000000' } }),
-            );
-            return readiness;
-          },
-        },
+        ...(runWorkers ? ticketsWorkerProviders(config) : []),
         ...(config.EVENTFLOW_WORKLOAD === 'worker' ? [ticketsBrokerReadiness] : []),
       ],
     };

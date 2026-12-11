@@ -292,19 +292,151 @@ con il codice di prima e passa con quello nuovo; 35 test di Identity e del BFF, 
 `pnpm check` superati. Sul sito avviato: fermati MongoDB e BFF e fatti ripartire con il BFF per
 primo, il BFF è tornato pronto da solo in 15 secondi, senza riavvio del container.
 
+## Passo 4a: Ticket su MongoDB (fatto)
+
+Ticket ora usa MongoDB (database `tickets`, con utente proprio creato dal setup). Prisma e le
+migrazioni di Ticket non ci sono più. Le raccolte, con regole e indici in
+`services/tickets/src/mongo-schema.ts`:
+
+- `tickets`: i biglietti. Un biglietto è Emesso finché il campo `entry` è vuoto, Utilizzato dopo
+  l'ingresso. Del codice del QR si salvano solo l'impronta (per cercarlo) e una copia cifrata (per
+  mostrarlo di nuovo al cliente), come in EventFlow;
+- `events` e `staff`: copie locali di eventi e addetti, aggiornate dai messaggi (vedi sotto);
+- `assignments`: gli addetti assegnati agli eventi (UC-STF-02), che prima stavano nel catalogo;
+- `deliveries`: la coda delle email con i biglietti, con le stesse regole di prima (un invio alla
+  volta per ordine, tentativi ripetuti, «DEAD» dopo l'ultimo);
+- `outbox` e `inbox`, come negli altri servizi su MongoDB.
+
+**Ingresso al varco (UC-ACS-03)** (`services/tickets/src/check-in.ts`). Controllo e marcatura
+stanno in un'unica transazione di MongoDB. I controlli sono sempre gli stessi, nello stesso ordine:
+
+1. l'addetto è attivo ed è assegnato all'evento;
+2. l'evento è pubblicato e la finestra di ingresso è aperta;
+3. il biglietto esiste ed è di quell'evento;
+4. il biglietto non è ancora usato.
+
+Se due addetti leggono insieme lo stesso biglietto, MongoDB lascia passare una sola scrittura. La
+transazione dell'altro si ripete e trova il biglietto già usato: «Biglietto già utilizzato», con
+ora e codice dell'addetto del primo ingresso. La verifica (UC-ACS-02) fa gli stessi controlli senza
+scrivere niente.
+
+**Esito «recuperato».** Il dispositivo dell'addetto sceglie un identificativo per ogni
+registrazione (`requestId`). Se la risposta si perde e l'addetto preme «Ripeti la richiesta», parte
+lo stesso identificativo: Ticket trova l'ingresso già registrato e restituisce l'esito originale,
+segnato come «Esito recuperato». Un indice unico su `entry.requestId` impedisce che la stessa
+richiesta segni due biglietti. Lo stesso identificativo usato per un altro biglietto o da un altro
+addetto riceve un errore 409.
+
+**Finestra di ingresso.** Va da `ADMISSION_LEAD_MINUTES` minuti prima dell'inizio (incluso) alla
+fine dell'evento (esclusa). È un parametro di sistema: di base 120 minuti, si cambia nel file
+`.env` accanto a `compose.yaml`. Gli istanti di inizio e fine sono assoluti, quindi valgono già nel
+fuso orario del luogo. Ticket ricava da soli anche gli stati In corso e Concluso.
+
+**Gare tra operazioni.** Due coppie di operazioni non devono incrociarsi:
+
+- una revoca e un ingresso dello stesso addetto: tutte e due scrivono sul documento
+  dell'assegnazione, quindi MongoDB le mette in fila. O l'ingresso arriva prima della revoca, o
+  viene rifiutato con «non assegnato»;
+- un'assegnazione e una disattivazione: tutte e due scrivono sul documento dell'addetto.
+
+**Staff degli eventi (UC-STF-02).** Nell'area organizzatori ogni evento ha il pulsante «Staff
+dell'evento». Il gestore vede gli assegnati e gli addetti attivi ancora da assegnare, e assegna o
+revoca con un clic. Valgono le regole della traccia:
+
+- si possono assegnare anche le bozze, ma l'addetto le vede solo dopo la pubblicazione;
+- per gli eventi conclusi l'elenco si può solo consultare;
+- il gestore vede e cambia solo il proprio organizzatore (`organizer_id` del token);
+- quando Identity annuncia la disattivazione di un addetto, Ticket lo toglie dagli eventi non
+  ancora conclusi (UC-STF-01, flusso 3b).
+
+Le caselle di assegnazione nella scheda «Staff» non ci sono più: l'assegnazione parte dall'evento.
+
+**Area dello staff (UC-ACS-01).** L'addetto vede «I tuoi eventi»: pubblicati o in corso, in ordine
+di data, con lo stato dei varchi. «Controllo ingressi» apre verifica e registrazione, con il codice
+scritto a mano o letto con la fotocamera. Gli orari sono nel fuso orario dell'evento. La scheda
+«Eventi» del gestore non compare più all'addetto.
+
+**Cliente.** Ogni biglietto mostra «Emesso» oppure «Utilizzato» con data e ora dell'ingresso.
+L'ingresso manda anche un avviso in tempo reale per l'ordine del cliente, come già l'emissione dei
+biglietti.
+
+**Messaggi.** Ticket conosce eventi e addetti dai messaggi, senza leggere i database degli altri:
+
+- il catalogo (il futuro servizio Event) pubblica ora `evento.creato`, `evento.modificato` e
+  `evento.pubblicato` (`packages/event-contracts/src/events.ts`). Ogni messaggio porta lo stato
+  completo dell'evento e una versione: un messaggio vecchio arrivato dopo uno nuovo non cambia
+  nulla;
+- gli addetti arrivano con i messaggi `addetto.*` di Identity, già pubblicati dal passo 2b.
+
+**Dati di prima del passo 4a.** Eventi e addetti creati prima non erano mai stati annunciati. Due
+annunci una tantum li portano a Ticket:
+
+- il catalogo, all'avvio, annuncia gli eventi mai annunciati (colonna `announcedVersion`,
+  migrazione `202612110001_event_announcements`, file `services/catalog/src/events/announce.ts`);
+- Identity, all'installazione, annuncia gli addetti esistenti una volta sola. Lo segna nella
+  raccolta `backfills` con il nome `passo-4a-addetti-a-ticket`.
+
+Sul sito avviato sono arrivati tutti: 4 eventi e 38 addetti, gli stessi di Identity.
+
+**Gateway.** Il BFF manda a Ticket `/api/v1/check-in/...` e
+`/api/v1/organizations/{id}/events/{id}/staff`.
+
+**Tolto perché escluso dalla traccia:**
+
+- i rimborsi dei biglietti: la richiesta di rimborso dell'organizzatore, il pulsante nella scheda
+  «Ordini» (ora si chiama solo «Ordini» e mostra gli ordini) e la coda RabbitMQ `ticket-refunds`.
+  Ticket la cancella all'avvio: il Broker ha ora un elenco di consumatori dismessi
+  (`retired`), le cui code si cancellano a ogni collegamento. Senza, la coda orfana avrebbe
+  raccolto i messaggi `OrderRefunded.v1` e, una volta piena, RabbitMQ li avrebbe rifiutati anche
+  al catalogo;
+- la verifica senza connessione (check-in offline);
+- le pagine di Ticket nella console operatore.
+
+**Test.** Nuovo servizio `test-tickets` in `compose.yaml` (`docker compose run --rm test-tickets`).
+Ogni file usa un database MongoDB temporaneo e code RabbitMQ separate, cancellati alla fine:
+
+- `tests/tickets/check-in.integration.mjs` (6 test): 8 addetti sullo stesso biglietto, un solo
+  ingresso; la stessa richiesta 5 volte insieme, un solo esito non recuperato; ordine dei controlli;
+  addetto disattivato; revoca e ingresso nello stesso istante; confini della finestra e parametro
+  `ADMISSION_LEAD_MINUTES`;
+- `tests/tickets/assignments.integration.mjs` (7 test): assegnare e revocare, isolamento dei tenant,
+  eventi conclusi solo da consultare, bozze visibili dopo la pubblicazione, ordine degli eventi
+  dell'addetto, disattivazione, assegnazione e disattivazione nello stesso istante, versioni dei
+  messaggi;
+- `tests/tickets/issue.integration.mjs` (3 test): solo conferme valide di Booking emettono
+  biglietti, una volta sola, anche in parallelo; coda delle email;
+- `tests/tickets/http.integration.mjs` (1 test): il servizio intero, con messaggi da RabbitMQ e API
+  con i token; all'avvio la vecchia coda `ticket-refunds` sparisce.
+
+`test-concorrenza` esegue anche `check-in.integration.mjs`, ora su MongoDB. In Identity c'è un test
+nuovo per l'annuncio una tantum degli addetti.
+
+Verifica dell'11/12/2026: superati `pnpm check`, 17 test di Ticket, 14 di concorrenza, 36 di
+Identity e del BFF, 6 del tempo reale, 16 di MongoDB, 46 del catalogo e della pubblicazione e i 3
+test rimasti sugli ordini dell'organizzatore. Nel browser, su `http://localhost:8081`:
+
+1. il gestore pubblica un evento che inizia entro un'ora e assegna l'addetto da «Staff
+   dell'evento»;
+2. il cliente compra un biglietto (pagamento simulato): «Emesso»;
+3. l'addetto vede l'evento in «I tuoi eventi» con «Varchi aperti»; la verifica dice «Biglietto
+   valido», la registrazione «Ingresso registrato», la seconda lettura «Biglietto già
+   utilizzato»;
+4. con una risposta persa simulata nella pagina, la schermata dice «Nessuna risposta» e «Ripeti la
+   richiesta» porta a «Esito recuperato» con l'orario originale;
+5. il cliente vede «Utilizzato» con data e ora; nel database ogni biglietto ha un solo ingresso.
+
 ## Prossimi passi
 
 Ogni servizio si riscrive una volta sola: passaggio a MongoDB e allineamento alla traccia insieme.
 
-- **4a. Ticket.** Ingresso al varco con controllo e marcatura in un'unica operazione, esito
-  «recuperato» se lo staff ritenta; le assegnazioni dello staff (UC-STF-02) passano dal catalogo a
-  Ticket.
 - **4b. Event.** Il catalogo diventa Event: stati In corso e Concluso automatici nel fuso del luogo,
   categorie di evento (UC-ADM-02), ricerca dell'amministratore (UC-ADM-04); via inviti e console
-  operativa.
+  operativa; via gli orari dei varchi dalla configurazione dell'evento e la tabella
+  `StaffAssignment`.
 - **4c. Reservation, Order e Payment.** La prenotazione si divide in Reservation e Order; stati della
   traccia con l'attesa di 2 minuti del pagamento; parametri in configurazione; commissione con
-  storico (UC-ADM-03); pagamenti su MongoDB con Stripe in modalità test.
+  storico (UC-ADM-03); pagamenti su MongoDB con Stripe in modalità test; via i rimborsi automatici
+  e le loro code (con `retired`, come per `ticket-refunds`).
 - **5.** Via PostgreSQL e Prisma.
 - **6.** Notification e Analytics. **7.** Le Could che mancano. **8.** DevOps (Dockerfile per
   servizio, Kubernetes, Jenkinsfile), anche in parallelo dopo il 4c.
@@ -313,6 +445,14 @@ Ogni servizio si riscrive una volta sola: passaggio a MongoDB e allineamento all
 
 - **Inviti del catalogo.** La tabella `Invitation` e l'invio delle email degli inviti restano, ma
   non si usano più. Si tolgono quando il catalogo passa a MongoDB.
+- **Orari dei varchi nella configurazione dell'evento.** In «Configura la vendita» l'organizzatore
+  sceglie ancora «Apertura dei varchi» e «Chiusura dei varchi», ma dal passo 4a Ticket non li usa:
+  vale il parametro di sistema. I due campi si tolgono nel 4b, con il resto del catalogo.
+- **Resti fermi fino ai passi successivi.** Il vecchio database PostgreSQL `tickets` (e
+  `TICKETS_DATABASE_URL`) non lo usa più nessuno: si toglie nel passo 5. La tabella
+  `StaffAssignment` del catalogo è ferma: si toglie nel 4b. I rimborsi automatici dei pagamenti
+  arrivati in ritardo restano in Booking e Payments fino al 4c. La console operatore mostra ancora
+  catalogo, prenotazioni e pagamenti.
 
 - **CPU delle VM: controllata.** MongoDB dalla 5.0 in poi richiede le istruzioni AVX sui
   processori x86. Sulle VM del dipartimento `grep -c avx /proc/cpuinfo` dà 4: MongoDB 8 parte.
@@ -327,4 +467,6 @@ Ogni servizio si riscrive una volta sola: passaggio a MongoDB e allineamento all
   indirizzo da cui si apre il sito (VM, tunnel).
 - **End-to-end con il browser** (`tests/e2e`). Erano già fermi prima della migrazione: cercano i
   testi russi di EventFlow, tradotti in Fase 0. Ora usano anche la pagina di Keycloak. Vanno
-  riscritti per i testi italiani e per la pagina `/accedi`.
+  riscritti per i testi italiani e per la pagina `/accedi`. Nel passo 4a sono stati tolti quelli
+  dei rimborsi e del vecchio varco (`refunds.test.mjs`, `check-in.test.mjs`): il varco nuovo va
+  coperto quando si riscrivono.

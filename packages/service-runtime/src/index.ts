@@ -13,7 +13,7 @@ export { routeIdentityRequests } from './identity-routing';
 export { requirePolicy, type PolicyQuery } from './policy-client';
 export { SecretBox } from './secret-box';
 export { ClientCredentials } from './client-credentials';
-export { MailQueue, MailWorker } from './mail';
+export { MailQueue, MailWorker, mailDelivery, type MailJob, type MailJobs } from './mail';
 export { MailOperator } from './mail-operator';
 export { Mailpit, mailConfig } from './mail-transport';
 export { workloadConfig } from './workload';

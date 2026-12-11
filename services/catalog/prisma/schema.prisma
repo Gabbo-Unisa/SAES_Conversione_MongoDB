@@ -119,8 +119,11 @@ model EventDraft {
   publicEntry    PublicEvent?
   assets         CoverAsset[] @relation("EventAssets")
   revision       Int @default(0)
+  // Versione dell'ultimo messaggio evento.* inviato agli altri servizi (passo 4a).
+  announcedVersion Int @default(0)
   createdAt      DateTime @default(now()) @db.Timestamptz
   organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  // Non più usate dal passo 4a: le assegnazioni dello staff sono in Ticket (UC-STF-02).
   assignments    StaffAssignment[]
 
   @@unique([organizationId, id])

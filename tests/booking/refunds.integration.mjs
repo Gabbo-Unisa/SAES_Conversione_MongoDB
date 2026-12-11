@@ -12,17 +12,13 @@ import { RefundAccess } from '../../services/booking/dist/refunds/access.js';
 import { message } from '../../packages/event-contracts/dist/index.js';
 
 const namespace = `eventflow-test-${randomUUID()}`;
-let fixture,
-  identity,
-  buyer,
-  allowed = true;
+let fixture, identity, buyer;
 before(async () => {
   identity = await testIdentity();
   fixture = await bookingFixture(namespace, 0, { IDENTITY_ISSUER: identity.issuer });
   buyer = await identity.token();
   mock.method(fixture.app.get(RefundAccess), 'check', async (actor) => {
-    if (!allowed || !['owner', 'manager'].includes(actor))
-      throw new ApiError(403, 'FORBIDDEN', 'Forbidden');
+    if (!['owner', 'manager'].includes(actor)) throw new ApiError(403, 'FORBIDDEN', 'Forbidden');
   });
 });
 after(async () => {
@@ -58,170 +54,8 @@ async function confirmed(token = buyer, subject = 'buyer') {
   return { sale, order, path };
 }
 
-test('concurrent organizer retries persist one fence command and recheck access before replay', async () => {
-  const { order, path } = await confirmed();
-  const owner = await identity.token('owner'),
-    key = randomUUID();
-  const results = await Promise.all(
-    Array.from({ length: 8 }, () =>
-      request(`${path}/${order.id}/refund`, owner, 'POST', { reason: 'Event cancelled' }, key),
-    ),
-  );
-  assert.ok(
-    results.every((r) => r.status === 202),
-    JSON.stringify(results),
-  );
-  assert.equal(new Set(results.map((r) => r.body.id)).size, 1);
-  assert.equal(results[0].body.state, 'FENCING');
-  assert.equal(await fixture.db.orderRefund.count({ where: { orderId: order.id } }), 1);
-  const emitted = (await fixture.db.outbox.findMany()).filter(
-    (r) =>
-      r.envelope.eventType === 'TicketRefundLockRequested.v1' &&
-      r.envelope.aggregateId === order.id,
-  );
-  assert.equal(emitted.length, 1);
-  assert.equal(
-    (await request(`${path}/${order.id}/refund`, owner, 'POST', { reason: 'Other reason' }, key))
-      .body.code,
-    'IDEMPOTENCY_CONFLICT',
-  );
-  assert.equal(
-    (
-      await request(
-        `${path}/${order.id}/refund`,
-        owner,
-        'POST',
-        { reason: 'Event cancelled' },
-        randomUUID(),
-      )
-    ).body.id,
-    results[0].body.id,
-  );
-  const list = await request(path, owner);
-  assert.equal(list.body.orders[0].refund.id, results[0].body.id);
-  assert.equal(list.body.orders[0].canRequestRefund, false);
-  assert.equal('buyerSubject' in list.body.orders[0], false);
-  assert.equal(list.body.pageSize, 20);
-  const lastPage = await request(`${path}?page=10000`, owner);
-  assert.equal(lastPage.body.page, 10_000);
-  assert.deepEqual(lastPage.body.orders, []);
-  assert.equal((await request(`${path}?page=10001`, owner)).status, 422);
-  assert.equal(
-    (await request(`/api/v1/orders/${order.id}`, buyer)).body.refund.id,
-    results[0].body.id,
-  );
-  allowed = false;
-  try {
-    assert.equal(
-      (
-        await request(
-          `${path}/${order.id}/refund`,
-          owner,
-          'POST',
-          { reason: 'Event cancelled' },
-          key,
-        )
-      ).status,
-      403,
-    );
-  } finally {
-    allowed = true;
-  }
-});
-
-test('refunds reject staff, foreign events, missing keys and forged amounts', async () => {
-  const { order, path } = await confirmed();
-  const owner = await identity.token('owner');
-  for (const token of [buyer, await identity.token('staff')])
-    assert.equal(
-      (
-        await request(
-          `${path}/${order.id}/refund`,
-          token,
-          'POST',
-          { reason: 'Refund' },
-          randomUUID(),
-        )
-      ).status,
-      403,
-    );
-  assert.equal((await request(path)).status, 401);
-  assert.equal(
-    (
-      await request(
-        `${path}/${randomUUID()}/refund`,
-        owner,
-        'POST',
-        { reason: 'Refund' },
-        randomUUID(),
-      )
-    ).status,
-    404,
-  );
-  assert.equal(
-    (await request(`${path}/${order.id}/refund`, owner, 'POST', { reason: 'Refund' })).status,
-    422,
-  );
-  assert.equal(
-    (
-      await request(
-        `${path}/${order.id}/refund`,
-        owner,
-        'POST',
-        { reason: 'Refund', amountMinor: 1 },
-        randomUUID(),
-      )
-    ).status,
-    422,
-  );
-  assert.equal(await fixture.db.orderRefund.count({ where: { orderId: order.id } }), 0);
-});
-
-test('refund deadline and confirmed payment binding are checked before issuing a fence', async () => {
-  const owner = await identity.token('owner');
-  const expired = await confirmed();
-  await fixture.db.sale.update({
-    where: { id: expired.sale.id },
-    data: {
-      startsAt: new Date(Date.now() - 1),
-      salesEndsAt: new Date(Date.now() - 2),
-      admissionStartsAt: new Date(Date.now() - 3),
-    },
-  });
-  assert.equal(
-    (
-      await request(
-        `${expired.path}/${expired.order.id}/refund`,
-        owner,
-        'POST',
-        { reason: 'Refund' },
-        randomUUID(),
-      )
-    ).body.code,
-    'REFUND_WINDOW_CLOSED',
-  );
-  const missing = await confirmed();
-  await fixture.db.paymentAuthorization.delete({ where: { orderId: missing.order.id } });
-  assert.equal(
-    (
-      await request(
-        `${missing.path}/${missing.order.id}/refund`,
-        owner,
-        'POST',
-        { reason: 'Refund' },
-        randomUUID(),
-      )
-    ).body.code,
-    'PAYMENT_NOT_READY',
-  );
-  assert.equal(
-    await fixture.db.orderRefund.count({
-      where: { orderId: { in: [expired.order.id, missing.order.id] } },
-    }),
-    0,
-  );
-});
-
+// Le prove del rimborso chiesto dall'organizzatore non ci sono più: il rimborso non è nella traccia
+// e dal passo 4a non si può più chiedere. Il resto del codice dei rimborsi si toglie al passo 4c.
 test('pre-refund reservation snapshots replay unchanged while current order reads include refund status', async () => {
   const sale = await seedSale(fixture.db),
     key = randomUUID();

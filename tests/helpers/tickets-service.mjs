@@ -4,6 +4,7 @@ import { AppModule } from '../../services/tickets/dist/app.module.js';
 import { readTicketsConfig } from '../../services/tickets/dist/config.js';
 import { ticketsDatabase } from './tickets-database.mjs';
 
+/** Il servizio Ticket vero, su un database MongoDB temporaneo e code RabbitMQ separate. */
 export async function ticketsService(namespace, overrides = {}) {
   const fixture = await ticketsDatabase();
   let app;
@@ -17,7 +18,7 @@ export async function ticketsService(namespace, overrides = {}) {
   try {
     const config = readTicketsConfig({
       ...process.env,
-      TICKETS_DATABASE_URL: fixture.url,
+      TICKETS_MONGODB_URL: fixture.url,
       MESSAGE_NAMESPACE: namespace,
       ...overrides,
     });
@@ -25,6 +26,7 @@ export async function ticketsService(namespace, overrides = {}) {
     await app.listen(0, '127.0.0.1');
     return {
       db: fixture.db,
+      client: fixture.client,
       origin: await app.getUrl(),
       worker: app.get(MessageWorker),
       close,

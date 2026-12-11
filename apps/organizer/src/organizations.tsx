@@ -6,7 +6,8 @@ import { ErrorMessage } from './feedback';
 import { Events } from './events';
 import { Team } from './team';
 import { SalesStatistics } from './sales-statistics';
-import { OrderRefunds } from './order-refunds';
+import { OrganizerOrders } from './organizer-orders';
+import { StaffArea } from './staff-area';
 
 /**
  * L'organizzatore del gestore o dell'addetto. Gli organizzatori li registra l'amministratore della
@@ -94,26 +95,31 @@ function Organization({ id }: { id: string }) {
             Statistiche
           </Button>
         )}
-        <Button
-          variant={tab === 'events' ? 'primary' : 'secondary'}
-          onClick={() => setTab('events')}
-        >
-          Eventi
-        </Button>
+        {org.data.role !== 'STAFF' && (
+          <Button
+            variant={tab === 'events' ? 'primary' : 'secondary'}
+            onClick={() => setTab('events')}
+          >
+            Eventi
+          </Button>
+        )}
         {org.data.role === 'OWNER' && (
           <Button variant={tab === 'team' ? 'primary' : 'secondary'} onClick={() => setTab('team')}>
             Staff
           </Button>
         )}
       </nav>
-      {tab === 'orders' && org.data.role !== 'STAFF' ? (
-        <OrderRefunds key={id} id={id} />
-      ) : tab === 'statistics' && org.data.role !== 'STAFF' ? (
+      {org.data.role === 'STAFF' ? (
+        // L'addetto lavora solo con gli eventi assegnati, serviti da Ticket (UC-ACS-01).
+        <StaffArea />
+      ) : tab === 'orders' ? (
+        <OrganizerOrders key={id} id={id} />
+      ) : tab === 'statistics' ? (
         <SalesStatistics key={id} id={id} />
       ) : tab === 'team' && org.data.role === 'OWNER' ? (
         <Team id={id} />
       ) : (
-        <Events id={id} role={org.data.role} />
+        <Events id={id} role={org.data.role} onOpenTeam={() => setTab('team')} />
       )}
     </section>
   );

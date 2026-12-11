@@ -65,7 +65,7 @@ test(
       payments.reconciler.start();
       await page.getByRole('button', { name: /^Оплатить .* в демо$/ }).click();
       await expect(page.getByText('Готовим билеты…')).toBeVisible({ timeout: 20000 });
-      assert.equal(await stack.tickets.db.ticket.count(), 0);
+      assert.equal(await stack.tickets.db.collection('tickets').countDocuments(), 0);
       await expect(page.getByText('Кишинёв, Улица Музыки, 12')).toBeVisible();
 
       stack.tickets.worker.start();
@@ -100,9 +100,9 @@ test(
         await page.evaluate(() => document.documentElement.scrollWidth > innerWidth),
         false,
       );
-      const stored = await stack.tickets.db.ticket.findUnique({ where: { id: tickets[0].id } });
+      const stored = await stack.tickets.db.collection('tickets').findOne({ _id: tickets[0].id });
       assert.ok(stored.qrHash === createHash('sha256').update(credential).digest('hex'));
-      assert.ok(!Buffer.from(stored.qrEncrypted).includes(Buffer.from(credential)));
+      assert.ok(!Buffer.from(stored.qrEncrypted.value()).includes(Buffer.from(credential)));
       assert.ok(!(await page.content()).includes(credential));
       assert.ok(
         (await readQr(await page.request.get(`${listUrl}/${tickets[1].id}/qr`))) !== credential,

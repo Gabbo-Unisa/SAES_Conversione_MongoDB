@@ -1,47 +1,34 @@
-import { execFileSync } from 'node:child_process';
+/**
+ * Database MongoDB temporaneo per i test di Ticket, con lo schema del servizio (raccolte, regole e
+ * indici, come li prepara mongo-setup all'avvio). I test si collegano come amministratore a un
+ * database nuovo, cancellato alla fine: i dati del sito non vengono toccati.
+ */
 import { randomUUID } from 'node:crypto';
-import pg from 'pg';
-import { Database } from '../../services/tickets/dist/database.js';
+import { createMongoClient } from '../../packages/mongo/dist/index.js';
+import { applyMongoSchema } from '../../services/tickets/dist/mongo-schema.js';
+
+function rootUrl(database) {
+  const { MONGO_ROOT_PASSWORD, MONGO_HOSTS, MONGO_REPLICA_SET } = process.env;
+  if (!MONGO_ROOT_PASSWORD || !MONGO_HOSTS || !MONGO_REPLICA_SET)
+    throw new Error('Mancano le variabili di MongoDB: lancia i test con il servizio test-tickets');
+  return `mongodb://root:${encodeURIComponent(MONGO_ROOT_PASSWORD)}@${MONGO_HOSTS}/${database}?replicaSet=${MONGO_REPLICA_SET}&authSource=admin`;
+}
 
 export async function ticketsDatabase() {
-  const name = `eventflow_test_${randomUUID().replaceAll('-', '')}`;
-  const admin = new pg.Client({
-    host: '127.0.0.1',
-    port: Number(new URL(process.env.TICKETS_DATABASE_URL).port || 5432),
-    user: 'eventflow_admin',
-    password: process.env.POSTGRES_ADMIN_PASSWORD,
-    database: 'eventflow_admin',
-  });
-  const url = new URL(process.env.TICKETS_DATABASE_URL);
-  url.pathname = `/${name}`;
-  const db = new Database(url.href);
-  await admin.connect();
+  const name = `test-tickets-${randomUUID()}`;
+  const url = rootUrl(name);
+  const client = await createMongoClient(url, 'saes-test').connect();
+  const db = client.db(name);
   async function close() {
     try {
-      await db.$disconnect();
-      await admin.query(`DROP DATABASE IF EXISTS "${name}"`);
+      await db.dropDatabase();
     } finally {
-      await admin.end();
+      await client.close();
     }
   }
   try {
-    await admin.query(`CREATE DATABASE "${name}" OWNER tickets`);
-    execFileSync(
-      process.execPath,
-      [
-        'node_modules/prisma/build/index.js',
-        'migrate',
-        'deploy',
-        '--config=services/tickets/prisma.config.ts',
-      ],
-      {
-        env: { ...process.env, TICKETS_DATABASE_URL: url.href },
-        stdio: 'pipe',
-        windowsHide: true,
-      },
-    );
-    await db.$connect();
-    return { db, url: url.href, close };
+    await applyMongoSchema(db);
+    return { client, db, url, close };
   } catch (error) {
     await close();
     throw error;

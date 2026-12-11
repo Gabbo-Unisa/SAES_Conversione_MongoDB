@@ -1,7 +1,7 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "EventFlow Tickets",
+    "title": "SAES-OPS Ticket",
     "version": "1.0.0"
   },
   "security": [
@@ -12,7 +12,8 @@
   "paths": {
     "/api/v1/check-in": {
       "post": {
-        "operationId": "checkInTicket",
+        "operationId": "registerEntry",
+        "summary": "UC-ACS-03: registra un ingresso",
         "requestBody": {
           "required": true,
           "content": {
@@ -25,11 +26,306 @@
         },
         "responses": {
           "200": {
-            "description": "The authoritative admission result",
+            "description": "Esito della registrazione (o quello originale, se la richiesta si ripete)",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CheckInResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Addetto non assegnato all’evento",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "requestId già usato per un altro biglietto",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/check-in/verify": {
+      "post": {
+        "operationId": "verifyTicket",
+        "summary": "UC-ACS-02: verifica un biglietto senza registrare l’ingresso",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TicketVerificationInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Esito della verifica",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckInResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Addetto non assegnato all’evento",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/check-in/events": {
+      "get": {
+        "operationId": "listAssignedEvents",
+        "summary": "UC-ACS-01: eventi assegnati all’addetto",
+        "responses": {
+          "200": {
+            "description": "Eventi pubblicati o in corso, in ordine di data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssignedEventList"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/check-in/events/{eventId}": {
+      "get": {
+        "operationId": "getAssignedEvent",
+        "summary": "UC-ACS-01: un evento assegnato, con lo stato dei varchi",
+        "parameters": [
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "L’evento assegnato",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssignedEvent"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Assegnazione revocata o evento non più aperto allo staff",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{organizerId}/events/{eventId}/staff": {
+      "get": {
+        "operationId": "getEventStaff",
+        "summary": "UC-STF-02: lo staff di un evento",
+        "parameters": [
+          {
+            "name": "organizerId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Addetti assegnati e addetti assegnabili",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventStaff"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Evento non trovato",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{organizerId}/events/{eventId}/staff/{userId}": {
+      "put": {
+        "operationId": "assignEventStaff",
+        "summary": "UC-STF-02: assegna un addetto all’evento",
+        "parameters": [
+          {
+            "name": "organizerId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w:-]{1,128}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Lo staff dell’evento aggiornato",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventStaff"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Evento o addetto non trovato",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Evento concluso o addetto disattivato",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "unassignEventStaff",
+        "summary": "UC-STF-02: revoca l’assegnazione, con effetto immediato",
+        "parameters": [
+          {
+            "name": "organizerId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w:-]{1,128}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Lo staff dell’evento aggiornato",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventStaff"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Evento non trovato",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Evento concluso",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
                 }
               }
             }
@@ -47,7 +343,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Issued tickets for the authenticated buyer",
+            "description": "I biglietti dell’ordine, solo per chi l’ha comprato (UC-ACQ-05)",
             "content": {
               "application/json": {
                 "schema": {
@@ -67,7 +363,14 @@
             }
           },
           "404": {
-            "description": "No tickets available to this buyer"
+            "description": "Nessun biglietto di questo ordine per questo cliente (o non ancora emessi)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
         }
       }
@@ -85,7 +388,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The ticket credential for authorized manual entry",
+            "description": "Il codice del biglietto, da mostrare se il QR non si legge",
             "content": {
               "application/json": {
                 "schema": {
@@ -117,7 +420,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Private, non-cacheable ticket QR image",
+            "description": "Il QR del biglietto (immagine privata, non salvata in cache)",
             "content": {
               "image/png": {
                 "schema": {
@@ -128,7 +431,14 @@
             }
           },
           "404": {
-            "description": "No matching ticket available to this buyer"
+            "description": "Biglietto non trovato per questo cliente",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
         }
       }
@@ -162,18 +472,31 @@
       }
     },
     "schemas": {
-      "CheckInInput": {
+      "TicketVerificationInput": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["requestId", "organizationId", "eventId", "credential"],
+        "required": ["eventId", "credential"],
         "properties": {
-          "requestId": {
+          "eventId": {
             "type": "string",
             "format": "uuid"
           },
-          "organizationId": {
+          "credential": {
             "type": "string",
-            "format": "uuid"
+            "pattern": "^[A-Za-z0-9_-]{32}$",
+            "description": "Il codice del biglietto: quello del QR o quello stampato sotto il QR."
+          }
+        }
+      },
+      "CheckInInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["requestId", "eventId", "credential"],
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Scelto dal dispositivo; resta lo stesso quando la richiesta si ripete."
           },
           "eventId": {
             "type": "string",
@@ -181,36 +504,249 @@
           },
           "credential": {
             "type": "string",
-            "pattern": "^[A-Za-z0-9_-]{32}$"
+            "pattern": "^[A-Za-z0-9_-]{32}$",
+            "description": "Il codice del biglietto: quello del QR o quello stampato sotto il QR."
           }
         }
       },
       "CheckInResponse": {
         "type": "object",
-        "required": ["result", "admittedAt"],
+        "additionalProperties": false,
+        "required": ["result", "recovered", "checkedAt", "window", "ticket", "entry"],
         "properties": {
           "result": {
             "type": "string",
             "enum": [
               "ADMITTED",
+              "VALID",
               "ALREADY_USED",
               "WRONG_EVENT",
               "INVALID_TICKET",
-              "WINDOW_CLOSED",
-              "REFUND_PENDING",
-              "REFUNDED"
+              "WINDOW_CLOSED"
             ]
           },
-          "admittedAt": {
-            "type": ["string", "null"],
+          "recovered": {
+            "type": "boolean",
+            "description": "true se è l’esito originale di una richiesta ripetuta (UC-ACS-03, flusso 1b)."
+          },
+          "checkedAt": {
+            "type": "string",
             "format": "date-time"
+          },
+          "window": {
+            "type": ["object", "null"],
+            "additionalProperties": false,
+            "required": ["opensAt", "closesAt"],
+            "properties": {
+              "opensAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "closesAt": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "description": "Orari dei varchi, quando sono chiusi."
+          },
+          "ticket": {
+            "type": ["object", "null"],
+            "additionalProperties": false,
+            "required": ["categoryName", "sectorName", "row", "number"],
+            "properties": {
+              "categoryName": {
+                "type": "string"
+              },
+              "sectorName": {
+                "type": "string"
+              },
+              "row": {
+                "type": "integer"
+              },
+              "number": {
+                "type": "integer"
+              }
+            },
+            "description": "Categoria e posto, senza dati di chi ha comprato."
+          },
+          "entry": {
+            "type": ["object", "null"],
+            "additionalProperties": false,
+            "required": ["at", "staffCode"],
+            "properties": {
+              "at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "staffCode": {
+                "type": "string"
+              }
+            },
+            "description": "Data, ora e codice dell’addetto dell’ingresso."
+          }
+        }
+      },
+      "AdmissionWindowView": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["opensAt", "closesAt", "open"],
+        "properties": {
+          "opensAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "closesAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "open": {
+            "type": "boolean"
+          }
+        },
+        "description": "Finestra di ingresso: dall’apertura dei varchi (inclusa) alla fine dell’evento (esclusa)."
+      },
+      "AssignedEvent": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "eventId",
+          "title",
+          "state",
+          "startsAt",
+          "endsAt",
+          "timeZone",
+          "city",
+          "address",
+          "window"
+        ],
+        "properties": {
+          "eventId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": ["BOZZA", "PUBBLICATO", "IN_CORSO", "CONCLUSO"]
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "timeZone": {
+            "type": "string"
+          },
+          "city": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "window": {
+            "$ref": "#/components/schemas/AdmissionWindowView"
+          }
+        }
+      },
+      "AssignedEventList": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["events"],
+        "properties": {
+          "events": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AssignedEvent"
+            }
+          }
+        }
+      },
+      "EventStaffMember": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["userId", "staffCode", "givenName", "familyName", "email", "active"],
+        "properties": {
+          "userId": {
+            "type": "string",
+            "pattern": "^[\\w:-]{1,128}$"
+          },
+          "staffCode": {
+            "type": "string"
+          },
+          "givenName": {
+            "type": "string"
+          },
+          "familyName": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "active": {
+            "type": "boolean"
+          }
+        }
+      },
+      "EventStaff": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["event", "assigned", "available"],
+        "properties": {
+          "event": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["eventId", "title", "state", "startsAt", "endsAt", "readOnly"],
+            "properties": {
+              "eventId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "title": {
+                "type": "string"
+              },
+              "state": {
+                "type": "string",
+                "enum": ["BOZZA", "PUBBLICATO", "IN_CORSO", "CONCLUSO"]
+              },
+              "startsAt": {
+                "type": ["string", "null"],
+                "format": "date-time"
+              },
+              "endsAt": {
+                "type": ["string", "null"],
+                "format": "date-time"
+              },
+              "readOnly": {
+                "type": "boolean",
+                "description": "true per gli eventi conclusi."
+              }
+            }
+          },
+          "assigned": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EventStaffMember"
+            }
+          },
+          "available": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EventStaffMember"
+            },
+            "description": "Addetti attivi dell’organizzatore non ancora assegnati."
           }
         }
       },
       "OrderTicket": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["id", "sectorName", "row", "number", "categoryName"],
+        "required": ["id", "sectorName", "row", "number", "categoryName", "status", "usedAt"],
         "properties": {
           "id": {
             "type": "string",
@@ -227,8 +763,44 @@
           },
           "categoryName": {
             "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["EMESSO", "UTILIZZATO"]
+          },
+          "usedAt": {
+            "type": ["string", "null"],
+            "format": "date-time"
           }
         }
+      },
+      "ApiError": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "requestId": {
+            "type": "string"
+          },
+          "retryable": {
+            "type": "boolean"
+          },
+          "fieldErrors": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "required": ["code", "message", "requestId", "retryable"],
+        "additionalProperties": false
       }
     }
   }

@@ -112,6 +112,26 @@ test('il primo amministratore esiste dall’installazione, con le credenziali ne
   assert.ok(process.env.ADMIN_CREDENTIALS_FILE);
 });
 
+test('passo 4a: l’installazione annuncia una volta gli addetti già esistenti, per Ticket', async () => {
+  const done = await db.collection('backfills').findOne({ _id: 'passo-4a-addetti-a-ticket' });
+  assert.ok(done, 'manca il lavoro di installazione');
+  const staff = await db
+    .collection('user')
+    .find({ staffCode: { $type: 'string' }, createdAt: { $lte: done.doneAt } })
+    .toArray();
+  assert.ok(staff.length >= 1, 'manca l’addetto di prova');
+  assert.equal(done.count, staff.length);
+  for (const member of staff) {
+    const [sent] = (await outbox('addetto.modificato', member.organizerId)).filter(
+      (item) => item.envelope.data.userId === member._id.toHexString(),
+    );
+    assert.ok(sent, 'addetto non annunciato');
+    assert.equal(sent.envelope.aggregateVersion, member.staffVersion ?? 1);
+    assert.equal(sent.envelope.data.staffCode, member.staffCode);
+    assert.equal(sent.envelope.data.active, member.banned !== true);
+  }
+});
+
 test('organizzatori: solo l’amministratore li registra e li vede', async () => {
   const customer = await signUp({ email: uniqueEmail('cliente-admin') });
   const { token } = await userTokenOf(customer.cookie);

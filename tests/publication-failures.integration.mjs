@@ -9,6 +9,12 @@ import { MessageWorker } from '../packages/messaging/dist/index.js';
 import { ProvisionSale } from '../services/booking/dist/provision.js';
 import { PublicationConsumer } from '../services/catalog/dist/publication/consumer.js';
 
+// Dal passo 4a l'outbox del catalogo contiene anche i messaggi evento.*: qui contano solo le
+// richieste di messa in vendita.
+const provisioning = {
+  where: { envelope: { path: ['eventType'], equals: 'SaleProvisionRequested.v1' } },
+};
+
 const namespace = `eventflow-test-${randomUUID()}`;
 let catalog, booking, owner, eventId, path, original, failure, key;
 before(async () => {
@@ -60,7 +66,7 @@ test('a known provisioning conflict is durable and private without overwriting e
     (await catalog.request(path + '/publication', owner, 'POST', { revision: 1 })).status,
     201,
   );
-  original = (await catalog.db.outbox.findFirst()).envelope;
+  original = (await catalog.db.outbox.findFirst(provisioning)).envelope;
   // Simulate a conflicting legacy row inside the isolated test database.
   await new ProvisionSale(booking.db).handle({
     ...original,
@@ -117,9 +123,11 @@ test('retry requires membership and an idempotency key, reuses the snapshot and 
     );
   const results = await Promise.all([retry(), retry()]);
   assert.ok(results.every((result) => result.status === 201 && result.body.attempt === 2));
-  assert.equal(await catalog.db.outbox.count(), 2);
+  assert.equal(await catalog.db.outbox.count(provisioning), 2);
   assert.equal(await catalog.db.publicationRetry.count(), 1);
-  const publications = (await catalog.db.outbox.findMany()).map((item) => item.envelope);
+  const publications = (await catalog.db.outbox.findMany(provisioning)).map(
+    (item) => item.envelope,
+  );
   assert.deepEqual(publications[0].data, publications[1].data);
   assert.equal(
     (
@@ -149,7 +157,7 @@ test('retry requires membership and an idempotency key, reuses the snapshot and 
   assert.equal(await booking.db.seatInventory.count(), 2);
   assert.equal((await booking.db.seatInventory.findFirst()).priceMinor, 2500);
   assert.equal((await retry()).status, 201);
-  assert.equal(await catalog.db.outbox.count(), 2);
+  assert.equal(await catalog.db.outbox.count(provisioning), 2);
   assert.equal(
     await catalog.db.outbox.count({
       where: { envelope: { path: ['eventType'], equals: 'SaleProvisionRequested.v1' } },

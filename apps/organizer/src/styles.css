@@ -420,22 +420,29 @@ h3 {
   font-weight: 400;
   font-size: 12px;
 }
-.assignments {
-  margin-top: 16px;
-  border: 1px solid #d6e0d7;
-  border-radius: 8px;
-  padding: 12px;
+/* UC-STF-02: lo staff di un evento (assegnati e da assegnare). */
+.event-staff h4 {
+  margin: 18px 0 8px;
 }
-.assignments label {
+.staff-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.staff-list li {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 8px 0;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  border: 1px solid #d6e0d7;
+  border-radius: 8px;
+  overflow-wrap: anywhere;
 }
-.assignments input {
-  width: 20px;
-  height: 20px;
-  accent-color: #22654c;
+.assigned-event .ef-badge {
+  justify-self: start;
 }
 .invite-panel {
   margin-top: 32px;

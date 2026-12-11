@@ -19,8 +19,21 @@ type Query = <T>(sql: string, ...values: unknown[]) => Promise<T>;
 type Transaction = <T>(operation: (query: Query) => Promise<T>) => Promise<T>;
 type Job = { id: string; lease: string; attempts: number; traceparent: string | null };
 type Send = (id: string) => Promise<'SENT' | 'SKIPPED'>;
+export type MailJob = Job;
 
-export class MailQueue {
+/** Tentativi e attese delle email: gli stessi per la coda su PostgreSQL e per quella su MongoDB. */
+export const mailDelivery = { retryDelaysMs, maxAttempts, jobLeaseSeconds } as const;
+
+/**
+ * Quello che serve al MailWorker: prendere un invio da fare (claim) e chiuderlo (settle).
+ * MailQueue lo fa su PostgreSQL; Ticket ha una sua coda su MongoDB (passo 4a).
+ */
+export interface MailJobs {
+  claim(): Promise<MailJob | undefined>;
+  settle(job: MailJob, result?: 'SENT' | 'SKIPPED'): Promise<void>;
+}
+
+export class MailQueue implements MailJobs {
   constructor(
     private readonly query: Query,
     private readonly transaction?: Transaction,
@@ -159,7 +172,7 @@ export class MailWorker {
   private running?: Promise<void>;
 
   constructor(
-    private readonly queue: MailQueue,
+    private readonly queue: MailJobs,
     private readonly send: Send,
     private readonly enabled = true,
   ) {}

@@ -5,9 +5,7 @@ import { paymentsFixture } from '../helpers/payments.mjs';
 import { pendingRefund } from '../helpers/payment-flow.mjs';
 import { realtimeFixture } from '../helpers/realtime.mjs';
 import { operatorSession } from '../helpers/operator.mjs';
-import { jsonRequest, testIdentity } from '../helpers/identity.mjs';
-import { ticketsService } from '../helpers/tickets-service.mjs';
-import { cleanBroker } from '../helpers/broker.mjs';
+import { jsonRequest } from '../helpers/identity.mjs';
 import { ProcessRefund } from '../../services/payments/dist/refunds/process.js';
 
 test(
@@ -150,78 +148,6 @@ test(
       assert.equal(await fixture.db.fakePayment.count(), 0);
     } finally {
       await fixture.close();
-    }
-  },
-);
-
-test(
-  'concurrent mail recovery reuses one job and audit, and a later incident requires a fresh version',
-  { timeout: 120000 },
-  async () => {
-    const identity = await testIdentity(),
-      namespace = `eventflow-test-${randomUUID()}`;
-    let fixture;
-    try {
-      fixture = await ticketsService(namespace, {
-        IDENTITY_ISSUER: identity.issuer,
-        MAIL_DELIVERY_DISABLED: 'true',
-      });
-      const token = await identity.token('mail-operator', {
-          aud: 'eventflow-tickets',
-          roles: ['ops-view', 'ops-recover'],
-        }),
-        id = randomUUID(),
-        at = new Date(Date.now() - 60000);
-      await fixture.db.deliveryJob.create({
-        data: { id, state: 'DEAD', attempts: 4, nextRunAt: at },
-      });
-      const path = `/internal/ops/issues/mail/${id}`,
-        detail = (await jsonRequest(fixture.origin, path, token)).body,
-        key = randomUUID(),
-        data = { reason: 'Mail transport restored after outage', version: detail.version };
-      const responses = await Promise.all(
-        Array.from({ length: 10 }, () =>
-          jsonRequest(fixture.origin, path + '/recover', token, 'POST', data, key),
-        ),
-      );
-      assert.ok(responses.every((response) => response.status === 202));
-      assert.equal(await fixture.db.deliveryRetry.count(), 1);
-      assert.equal(await fixture.db.deliveryJob.count(), 1);
-      const audit = await fixture.db.deliveryRetry.findUnique({ where: { requestId: key } });
-      assert.equal(audit.actorSubject, 'mail-operator');
-      assert.equal(audit.actorType, 'HUMAN');
-      assert.equal(
-        (
-          await jsonRequest(
-            fixture.origin,
-            path + '/recover',
-            token,
-            'POST',
-            { ...data, reason: 'Different request reason' },
-            key,
-          )
-        ).status,
-        409,
-      );
-      await fixture.db.deliveryJob.update({
-        where: { id },
-        data: { state: 'DEAD', attempts: 4, nextRunAt: at },
-      });
-      assert.equal(
-        (await jsonRequest(fixture.origin, path + '/recover', token, 'POST', data, randomUUID()))
-          .status,
-        409,
-      );
-      assert.equal(
-        (await jsonRequest(fixture.origin, path + '/recover', token, 'POST', data, key)).status,
-        202,
-      );
-      assert.equal((await fixture.db.deliveryJob.findUnique({ where: { id } })).state, 'DEAD');
-      assert.equal(await fixture.db.deliveryRetry.count(), 1);
-    } finally {
-      await fixture?.close();
-      await identity.close();
-      await cleanBroker(namespace);
     }
   },
 );

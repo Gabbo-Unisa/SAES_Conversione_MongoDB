@@ -176,85 +176,6 @@
         }
       }
     },
-    "/api/v1/organizations/{id}/members/{user}/events/{eventId}": {
-      "put": {
-        "operationId": "assignEvent",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "user",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "eventId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "assigned": {
-                    "type": "boolean"
-                  }
-                },
-                "required": ["assigned"],
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "assigned": {
-                      "type": "boolean"
-                    }
-                  },
-                  "required": ["assigned"],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Request failed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/organizations/{id}/events": {
       "get": {
         "operationId": "listDrafts",
@@ -1257,20 +1178,6 @@
           "active": {
             "type": "boolean",
             "description": "False per gli addetti disattivati."
-          },
-          "assignments": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "eventId": {
-                  "type": "string",
-                  "format": "uuid"
-                }
-              },
-              "required": ["eventId"],
-              "additionalProperties": false
-            }
           }
         },
         "required": [
@@ -1280,8 +1187,7 @@
           "givenName",
           "familyName",
           "staffCode",
-          "active",
-          "assignments"
+          "active"
         ],
         "additionalProperties": false
       },

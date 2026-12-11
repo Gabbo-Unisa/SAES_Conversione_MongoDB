@@ -1,14 +1,4 @@
-import {
-  Body,
-  Controller,
-  Get,
-  Headers,
-  HttpCode,
-  Inject,
-  Param,
-  Post,
-  Query,
-} from '@nestjs/common';
+import { Controller, Get, Headers, Inject, Param, Query } from '@nestjs/common';
 import { parseInput, TokenVerifier } from '@eventflow/service-runtime';
 import { z } from 'zod';
 import { OrganizerRefunds } from './organizer';
@@ -40,26 +30,8 @@ export class OrganizerOrdersController {
       page,
     );
   }
-  @Post(':id/refund')
-  @HttpCode(202)
-  async request(
-    @Headers('authorization') auth: string | undefined,
-    @Headers('idempotency-key') key: string | undefined,
-    @Param('organizationId') org: string,
-    @Param('eventId') event: string,
-    @Param('id') id: string,
-    @Body() body: unknown,
-  ) {
-    const actor = await this.actor(auth);
-    return this.refunds.request(
-      actor,
-      parseInput(z.uuid(), org).toLowerCase(),
-      parseInput(z.uuid(), event).toLowerCase(),
-      parseInput(z.uuid(), id).toLowerCase(),
-      key,
-      body,
-    );
-  }
+  // Passo 4a: niente più richieste di rimborso (non sono nella traccia). Il resto del flusso dei
+  // rimborsi esce con il passo 4c.
 }
 
 @Controller('internal/organizations/:organizationId/events/:eventId/order-updates-access')

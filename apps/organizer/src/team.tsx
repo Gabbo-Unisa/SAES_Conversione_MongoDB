@@ -7,7 +7,6 @@ import { Badge, Button, Dialog, EmptyState, Field, Loading } from '@eventflow/ui
 import { formatLocalDateTime } from '@eventflow/ui/format';
 import { api, queryClient, unwrap, type Schemas } from './api';
 import { ErrorMessage } from './feedback';
-import { eventListOptions } from './event-queries';
 import { CredentialsDialog, type IssuedCredentials } from './credentials';
 
 const personName = z
@@ -45,8 +44,8 @@ function outOfSync(staff: StaffList | undefined, members: MemberList | undefined
 }
 
 /**
- * Lo staff dell'organizzatore (UC-STF-01) e le assegnazioni agli eventi (UC-STF-02). Gli account
- * li gestisce Identity, le assegnazioni il catalogo.
+ * Lo staff dell'organizzatore (UC-STF-01). Gli account li gestisce Identity; le assegnazioni agli
+ * eventi (UC-STF-02) si fanno dal pulsante «Staff dell’evento» della scheda Eventi (Ticket).
  */
 export function Team({ id }: { id: string }) {
   const staff = useQuery({
@@ -64,7 +63,6 @@ export function Team({ id }: { id: string }) {
         ? SYNC_INTERVAL_MS
         : false,
   });
-  const events = useQuery(eventListOptions(id));
   const [adding, setAdding] = useState(false);
   const [issued, setIssued] = useState<IssuedCredentials | null>(null);
   const form = useForm({
@@ -93,8 +91,9 @@ export function Team({ id }: { id: string }) {
         <div>
           <h3>Staff dell’organizzatore</h3>
           <p className="muted">
-            Gli addetti controllano i biglietti agli ingressi degli eventi a cui li assegni. Gli
-            account non si cancellano: si disattivano e si riattivano, con lo stesso codice.
+            Gli addetti controllano i biglietti agli ingressi degli eventi a cui li assegni (dalla
+            scheda Eventi, pulsante «Staff dell’evento»). Gli account non si cancellano: si
+            disattivano e si riattivano, con lo stesso codice.
           </p>
         </div>
         <Button
@@ -108,7 +107,6 @@ export function Team({ id }: { id: string }) {
       </div>
       <ErrorMessage error={staff.error} />
       <ErrorMessage error={members.error} />
-      <ErrorMessage error={events.error} />
       {staff.isPending && <Loading />}
       {staff.data?.staff.length === 0 && (
         <EmptyState title="Nessun addetto">
@@ -122,7 +120,6 @@ export function Team({ id }: { id: string }) {
             organizationId={id}
             person={person}
             member={members.data?.members.find((item) => item.userSubject === person.userId)}
-            events={events.data?.events ?? []}
           />
         ))}
       </div>
@@ -171,12 +168,10 @@ function StaffCard({
   organizationId,
   person,
   member,
-  events,
 }: {
   organizationId: string;
   person: Schemas['StaffMember'];
   member: Schemas['Member'] | undefined;
-  events: Schemas['Draft'][];
 }) {
   const [editing, setEditing] = useState(false);
   const form = useForm({
@@ -205,18 +200,8 @@ function StaffCard({
       ),
     onSuccess: refresh,
   });
-  const assign = useMutation({
-    mutationFn: async ({ eventId, assigned }: { eventId: string; assigned: boolean }) =>
-      unwrap(
-        await api.client.PUT('/api/v1/organizations/{id}/members/{user}/events/{eventId}', {
-          params: { path: { id: organizationId, user: person.userId, eventId } },
-          body: { assigned },
-        }),
-      ),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['members', organizationId] }),
-  });
   const fullName = `${person.givenName} ${person.familyName}`;
-  const busy = rename.isPending || toggle.isPending || assign.isPending;
+  const busy = rename.isPending || toggle.isPending;
   return (
     <article className="member-card" aria-label={fullName}>
       <div className="member-row">
@@ -257,35 +242,11 @@ function StaffCard({
           </Button>
         )}
       </div>
-      <ErrorMessage error={toggle.error || assign.error} />
-      {!person.active ? (
-        <p className="muted">Per assegnarlo agli eventi, prima riattivalo.</p>
-      ) : !member || !member.active ? (
+      <ErrorMessage error={toggle.error} />
+      {person.active && (!member || !member.active) && (
         <p className="muted" role="status">
-          Aggiornamento delle assegnazioni in corso…
+          Aggiornamento in corso…
         </p>
-      ) : (
-        <fieldset className="assignments">
-          <legend>Eventi assegnati</legend>
-          {events.length === 0 && <p className="muted">Prima crea un evento.</p>}
-          {events.map((event) => (
-            <label key={event.id}>
-              <input
-                type="checkbox"
-                disabled={busy}
-                checked={
-                  assign.isPending && assign.variables.eventId === event.id
-                    ? assign.variables.assigned
-                    : member.assignments.some((item) => item.eventId === event.id)
-                }
-                onChange={(changeEvent) =>
-                  assign.mutate({ eventId: event.id, assigned: changeEvent.target.checked })
-                }
-              />
-              {event.title}
-            </label>
-          ))}
-        </fieldset>
       )}
       <Dialog
         open={editing}
@@ -323,12 +284,13 @@ const auditLabels: Record<string, string> = {
   'staff.updated': 'Nome dell’addetto cambiato',
   'staff.deactivated': 'Addetto disattivato',
   'staff.reactivated': 'Addetto riattivato',
+  // Assegnazioni fatte prima del passo 4a: ora sono in Ticket.
   'staff.assigned': 'Evento assegnato a un addetto',
   'staff.unassigned': 'Assegnazione tolta',
   'draft.created': 'Bozza creata',
   'draft.updated': 'Bozza aggiornata',
 };
-/** Registro del catalogo; si ricarica ogni volta che arrivano addetti o assegnazioni nuove. */
+/** Registro del catalogo; si ricarica ogni volta che arrivano addetti nuovi o cambiati. */
 function Audit({ id, membersUpdatedAt }: { id: string; membersUpdatedAt: number }) {
   const audit = useQuery({
     queryKey: ['audit', id],

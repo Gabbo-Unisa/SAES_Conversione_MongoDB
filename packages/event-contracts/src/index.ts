@@ -33,3 +33,4 @@ export * from './search.js';
 export * from './seat-map.js';
 export * from './cover.js';
 export * from './identity.js';
+export * from './events.js';

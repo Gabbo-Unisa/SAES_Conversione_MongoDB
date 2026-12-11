@@ -3,7 +3,7 @@ import type { Request, Response } from 'express';
 import { ApiError } from '@eventflow/service-runtime';
 import { AuthService } from './auth/auth.service';
 import { requireProxySession } from './auth/proxy-session';
-import { isCatalogRoute, isOrganizerOrderRoute } from './catalog.routes';
+import { isCatalogRoute, isEventStaffRoute, isOrganizerOrderRoute } from './catalog.routes';
 import { upstreamUrl } from './upstream-url';
 
 const CATALOG_API_RATE = { scope: 'api', limit: 120 };
@@ -15,34 +15,33 @@ export class CatalogController {
   @All(['organizations', 'organizations/{*path}', 'admin/published-events'])
   async forward(@Req() request: Request, @Res() response: Response) {
     const organizerOrder = isOrganizerOrderRoute(request.method, request.path);
-    if (!organizerOrder && !isCatalogRoute(request.method, request.path))
+    const eventStaff = isEventStaffRoute(request.method, request.path);
+    if (!organizerOrder && !eventStaff && !isCatalogRoute(request.method, request.path))
       throw new ApiError(404, 'NOT_FOUND', 'Percorso non trovato.');
+    const service = organizerOrder
+      ? this.auth.config.BOOKING_URL
+      : eventStaff
+        ? this.auth.config.TICKETS_URL
+        : this.auth.config.CATALOG_URL;
     const session = await requireProxySession(this.auth, request, CATALOG_API_RATE);
     let upstream: globalThis.Response;
     const idempotencyKey = request.header('idempotency-key');
     try {
-      upstream = await fetch(
-        upstreamUrl(
-          organizerOrder ? this.auth.config.BOOKING_URL : this.auth.config.CATALOG_URL,
-          request.path,
-          request.originalUrl,
-        ),
-        {
-          method: request.method,
-          headers: {
-            authorization: `Bearer ${session.accessToken}`,
-            'content-type': 'application/json',
-            ...(idempotencyKey ? { 'idempotency-key': idempotencyKey } : {}),
-            'x-request-id': response.locals.requestId,
-            traceparent: response.locals.traceparent,
-          },
-          ...(request.method === 'GET' || request.body === undefined
-            ? {}
-            : { body: JSON.stringify(request.body) }),
-          signal: AbortSignal.timeout(CATALOG_PROXY_TIMEOUT_MS),
-          redirect: 'error',
+      upstream = await fetch(upstreamUrl(service, request.path, request.originalUrl), {
+        method: request.method,
+        headers: {
+          authorization: `Bearer ${session.accessToken}`,
+          'content-type': 'application/json',
+          ...(idempotencyKey ? { 'idempotency-key': idempotencyKey } : {}),
+          'x-request-id': response.locals.requestId,
+          traceparent: response.locals.traceparent,
         },
-      );
+        ...(request.method === 'GET' || request.body === undefined
+          ? {}
+          : { body: JSON.stringify(request.body) }),
+        signal: AbortSignal.timeout(CATALOG_PROXY_TIMEOUT_MS),
+        redirect: 'error',
+      });
     } catch {
       throw new ApiError(
         503,

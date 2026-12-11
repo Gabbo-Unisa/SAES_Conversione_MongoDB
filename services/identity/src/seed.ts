@@ -5,6 +5,7 @@
  *    password temporanea da cambiare al primo accesso, salvata in ADMIN_CREDENTIALS_FILE.
  * 2. Account di prova, come prima (DEMO_USERS_FILE), con un organizzatore di prova: "owner" ne è
  *    il gestore e "staff" il suo addetto. Così le prove e i test di prima continuano a valere.
+ * 3. Una volta sola: annuncia di nuovo gli addetti già esistenti, per Ticket (passo 4a).
  */
 import { randomBytes, randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -162,6 +163,47 @@ async function seedDemoStaff(
   });
 }
 
+const STAFF_BACKFILL = 'passo-4a-addetti-a-ticket';
+
+/**
+ * Dal passo 4a Ticket tiene una copia degli addetti, per le assegnazioni e gli ingressi. Gli
+ * addetti creati prima non gli sono mai arrivati: si annunciano di nuovo, una volta sola, con la
+ * versione che hanno già. Il catalogo li conosce già e li ignora (versione non più nuova); Ticket
+ * li salva. Il documento in «backfills» dice che il lavoro è fatto.
+ */
+async function announceExistingStaff(db: Db, client: MongoClient) {
+  const backfills = db.collection<{ _id: string; doneAt: Date; count: number }>('backfills');
+  if (await backfills.findOne({ _id: STAFF_BACKFILL })) return;
+  await runTransaction(client, async (session) => {
+    if (await backfills.findOne({ _id: STAFF_BACKFILL }, { session })) return;
+    const staff = await db
+      .collection('user')
+      .find({ staffCode: { $type: 'string' }, organizerId: { $type: 'string' } }, { session })
+      .toArray();
+    for (const member of staff)
+      await publish(
+        db,
+        session,
+        IDENTITY_EVENTS.staffUpdated,
+        String(member['organizerId']),
+        Number(member['staffVersion'] ?? 1),
+        {
+          organizerId: String(member['organizerId']),
+          userId: member._id.toHexString(),
+          staffCode: String(member['staffCode']),
+          email: String(member['email']),
+          givenName: String(member['givenName'] ?? 'staff'),
+          familyName: String(member['familyName'] ?? 'Demo'),
+          active: member['banned'] !== true,
+        },
+      );
+    await backfills.insertOne(
+      { _id: STAFF_BACKFILL, doneAt: new Date(), count: staff.length },
+      { session },
+    );
+  });
+}
+
 export async function seedIdentity(env: NodeJS.ProcessEnv) {
   const config = readIdentityConfig(env);
   const client = await createMongoClient(config.IDENTITY_MONGODB_URL, 'identity-seed').connect();
@@ -171,6 +213,7 @@ export async function seedIdentity(env: NodeJS.ProcessEnv) {
     await seedAdmin(db, client, auth, config);
     await seedDemoUsers(db, auth);
     await seedDemoOrganizer(db, client);
+    await announceExistingStaff(db, client);
   } finally {
     await client.close();
   }

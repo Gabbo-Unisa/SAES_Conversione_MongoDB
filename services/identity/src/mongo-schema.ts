@@ -148,6 +148,21 @@ export const identitySchema: SchemaDefinition = {
     },
     indexes: [{ name: 'rate_limit_key', key: { key: 1 }, options: { unique: true } }],
   },
+  // Lavori dell'installazione da fare una volta sola: un documento per lavoro, con la data.
+  backfills: {
+    validator: {
+      $jsonSchema: {
+        bsonType: 'object',
+        required: ['_id', 'doneAt'],
+        properties: {
+          _id: text(100),
+          doneAt: { bsonType: 'date' },
+          count: { bsonType: ['int', 'long'], minimum: 0 },
+        },
+      },
+    },
+    indexes: [],
+  },
   // Messaggi in uscita verso RabbitMQ (organizzatori e addetti), salvati insieme al dato.
   ...messagingSchema,
 };

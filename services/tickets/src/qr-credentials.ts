@@ -11,11 +11,12 @@ export class QrCredentials {
   constructor(keyring: string) {
     for (const entry of keyring.split(',')) {
       const [, id, material] = /^([a-z0-9-]{1,32}):([0-9a-f]{64})$/.exec(entry) ?? [];
-      if (!id || !material || this.keys.has(id)) throw new Error('Invalid ticket QR keyring');
+      if (!id || !material || this.keys.has(id))
+        throw new Error('Chiavi dei QR dei biglietti non valide (TICKET_QR_KEYS)');
       this.keys.set(id, Buffer.from(material, 'hex'));
     }
     const active = this.keys.keys().next().value;
-    if (!active) throw new Error('Missing ticket QR key');
+    if (!active) throw new Error('Manca la chiave dei QR dei biglietti');
     this.activeKeyId = active;
   }
 
@@ -49,7 +50,7 @@ export class QrCredentials {
 
   private key(id: string) {
     const key = this.keys.get(id);
-    if (!key) throw new Error('Ticket QR key unavailable');
+    if (!key) throw new Error('Chiave del QR del biglietto non disponibile');
     return key;
   }
 }

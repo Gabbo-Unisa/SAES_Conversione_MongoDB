@@ -118,23 +118,23 @@ test('Catalog and Orders check the route, session and CSRF in order and use sepa
     await upstream.close();
   }
 });
-test('organizer refunds route to Booking and reject invalid CSRF before forwarding', async () => {
+test('UC-STF-02: lo staff di un evento va a Ticket e una CSRF non valida si ferma prima', async () => {
   const received = [];
   const upstream = await server((req, res) => {
-    received.push({ path: req.url, key: req.headers['idempotency-key'] });
+    received.push({ method: req.method, path: req.url });
     res.setHeader('content-type', 'application/json');
-    res.statusCode = 202;
+    res.statusCode = 200;
     res.end('{}');
   });
   try {
+    // Catalogo e Booking non rispondono: la richiesta deve arrivare solo a Ticket.
     const authorization = auth('http://127.0.0.1:1');
-    authorization.config.BOOKING_URL = upstream.origin;
+    authorization.config.TICKETS_URL = upstream.origin;
     authorization.config.PUBLIC_ORIGIN = 'https://eventflow.test';
     authorization.assertCsrf = AuthService.prototype.assertCsrf;
     const controller = new CatalogController(authorization);
-    const path = `/api/v1/organizations/${randomUUID()}/events/${randomUUID()}/orders/${randomUUID()}/refund`;
-    const key = randomUUID();
-    const req = request('POST', path, path, { reason: 'Event cancelled' });
+    const path = `/api/v1/organizations/${randomUUID()}/events/${randomUUID()}/staff/${randomUUID()}`;
+    const req = request('PUT', path, path);
     for (const [origin, csrf] of [
       ['https://attacker.test', 'csrf-fixture'],
       ['https://eventflow.test', 'wrong'],
@@ -147,15 +147,21 @@ test('organizer refunds route to Booking and reject invalid CSRF before forwardi
     }
     assert.equal(received.length, 0);
     req.header = (name) =>
-      ({
-        origin: 'https://eventflow.test',
-        'x-csrf-token': 'csrf-fixture',
-        'idempotency-key': key,
-      })[name];
+      ({ origin: 'https://eventflow.test', 'x-csrf-token': 'csrf-fixture' })[name];
     const res = response();
     await controller.forward(req, res);
-    assert.equal(res.statusCode, 202);
-    assert.deepEqual(received, [{ path, key }]);
+    assert.equal(res.statusCode, 200);
+    assert.deepEqual(received, [{ method: 'PUT', path }]);
+    // Il vecchio rimborso dell'organizzatore non passa più (passo 4a).
+    const refund = `/api/v1/organizations/${randomUUID()}/events/${randomUUID()}/orders/${randomUUID()}/refund`;
+    await assert.rejects(
+      controller.forward(
+        request('POST', refund, refund, { reason: 'Evento annullato' }),
+        response(),
+      ),
+      (error) => error.getStatus() === 404,
+    );
+    assert.equal(received.length, 1);
   } finally {
     await upstream.close();
   }

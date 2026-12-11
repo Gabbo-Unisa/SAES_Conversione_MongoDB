@@ -1,32 +1,47 @@
 import { Controller, Get, Headers, Inject, Param, Res } from '@nestjs/common';
-import { ApiError, parseInput, TokenVerifier } from '@eventflow/service-runtime';
+import { ApiError, TokenVerifier } from '@eventflow/service-runtime';
+import { MONGO_DATABASE } from '@eventflow/mongo';
 import type { Response } from 'express';
+import type { Db } from 'mongodb';
 import { toBuffer } from 'qrcode';
-import { z } from 'zod';
-import { Database } from './database';
+import { uuidParam } from './access';
+import { collections, type Collections, type TicketDocument } from './collections';
 import { QrCredentials } from './qr-credentials';
 
 const missingTicket = () => new ApiError(404, 'NOT_FOUND', 'Biglietto non trovato.');
 
+/** UC-ACQ-05: i biglietti di un ordine, visibili solo al cliente che l'ha comprato. */
 @Controller('api/v1/orders/:id/tickets')
 export class TicketController {
+  private readonly c: Collections;
+
   constructor(
-    @Inject(Database) private readonly db: Database,
+    @Inject(MONGO_DATABASE) db: Db,
     @Inject(TokenVerifier) private readonly verifier: TokenVerifier,
     @Inject(QrCredentials) private readonly credentials: QrCredentials,
-  ) {}
+  ) {
+    this.c = collections(db);
+  }
 
   @Get()
   async list(@Headers('authorization') authorization: string | undefined, @Param('id') id: string) {
-    const where = await this.ownedOrder(authorization, id);
-    const tickets = await this.db.ticket.findMany({
-      where,
-      select: { id: true, sectorName: true, row: true, number: true, categoryName: true },
-      orderBy: [{ sectorName: 'asc' }, { row: 'asc' }, { number: 'asc' }],
-    });
+    const tickets = await this.c.tickets
+      .find(await this.ownedOrder(authorization, id))
+      .sort({ sectorName: 1, row: 1, number: 1 })
+      .toArray();
+    // Nessun biglietto: l'ordine non è del cliente, oppure i biglietti non sono ancora emessi.
     if (!tickets.length) throw missingTicket();
-    await this.assertActive(where.orderId);
-    return { tickets };
+    return {
+      tickets: tickets.map((ticket) => ({
+        id: ticket._id,
+        sectorName: ticket.sectorName,
+        row: ticket.row,
+        number: ticket.number,
+        categoryName: ticket.categoryName,
+        status: ticket.entry ? ('UTILIZZATO' as const) : ('EMESSO' as const),
+        usedAt: ticket.entry?.at.toISOString() ?? null,
+      })),
+    };
   }
 
   @Get(':ticketId/qr')
@@ -37,7 +52,7 @@ export class TicketController {
     @Res() response: Response,
   ) {
     const ticket = await this.ownedTicket(authorization, id, ticketId);
-    const png = await toBuffer(this.credentials.reveal(ticket), { scale: 8 });
+    const png = await toBuffer(this.reveal(ticket), { scale: 8 });
     response.set('content-type', 'image/png');
     response.set('cross-origin-resource-policy', 'same-origin');
     response.end(png);
@@ -49,30 +64,28 @@ export class TicketController {
     @Param('id') id: string,
     @Param('ticketId') ticketId: string,
   ) {
-    return { code: this.credentials.reveal(await this.ownedTicket(authorization, id, ticketId)) };
+    return { code: this.reveal(await this.ownedTicket(authorization, id, ticketId)) };
+  }
+
+  private reveal(ticket: TicketDocument) {
+    return this.credentials.reveal({
+      id: ticket._id,
+      qrKeyId: ticket.qrKeyId,
+      qrEncrypted: ticket.qrEncrypted.value(),
+    });
   }
 
   private async ownedTicket(authorization: string | undefined, id: string, ticketId: string) {
-    const where = await this.ownedOrder(authorization, id);
-    const ticket = await this.db.ticket.findFirst({
-      where: { ...where, id: parseInput(z.uuid(), ticketId) },
-      select: { id: true, qrEncrypted: true, qrKeyId: true },
+    const ticket = await this.c.tickets.findOne({
+      ...(await this.ownedOrder(authorization, id)),
+      _id: uuidParam(ticketId),
     });
     if (!ticket) throw missingTicket();
-    await this.assertActive(where.orderId);
     return ticket;
-  }
-
-  private async assertActive(orderId: string) {
-    const gate = await this.db.refundGate.findUnique({ where: { orderId } });
-    if (gate?.state === 'LOCKED')
-      throw new ApiError(409, 'REFUND_PENDING', 'Biglietti bloccati durante il rimborso.');
-    if (gate?.state === 'REVOKED')
-      throw new ApiError(410, 'REFUNDED', 'Biglietti annullati dopo il rimborso.');
   }
 
   private async ownedOrder(authorization: string | undefined, id: string) {
     const user = await this.verifier.user(authorization);
-    return { orderId: parseInput(z.uuid(), id), buyerSubject: user.subject };
+    return { orderId: uuidParam(id), buyerSubject: user.subject };
   }
 }

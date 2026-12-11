@@ -1,7 +1,7 @@
 # Stato del sistema rispetto alla traccia
 
 Cosa fa oggi il sito avviato con `docs/DEPLOY.md`, come l'abbiamo verificato e cosa manca.
-Aggiornato al 10/12/2026 (ramo `migrazione-mongodb`, passo 3: gateway senza Redis).
+Aggiornato all'11/12/2026 (ramo `migrazione-mongodb`, passo 4a: Ticket su MongoDB).
 
 ## Cosa funziona
 
@@ -23,9 +23,10 @@ gestore dell'organizzazione, addetto). Tutti i testi sono in italiano.
 | Pagamento simulato | UC-ACQ-03 | Ordine confermato |
 | Pagamento con Stripe in modalità test: carta (Visa, Mastercard…) o PayPal | UC-ACQ-03 | Attivo quando chi installa ha messo le chiavi di test in `.env` (`docs/STRIPE.md`); webhook tramite il container `stripe` (Stripe CLI). Test di contratto superati contro un finto Stripe; la prova con le chiavi vere è ancora da fare |
 | Ordini dell'evento visti dall'organizzatore, con nome, cognome ed email del cliente | UC-REP-01 (in parte) | Nome e cognome vengono dall'account del cliente (registrazione o Google) e sono salvati cifrati nell'ordine, come l'email. Mancano ancora la ricerca per codice, nome o email e il filtro sugli ordini Completati |
-| Biglietti con QR e codice | UC-ACQ-05 | Visibili nell'account del cliente e arrivati per email (`/mail/`) |
-| Addetto creato dal gestore e assegnato all'evento | UC-STF-02, UC-ACS-01 | L'addetto vede solo l'evento assegnato |
-| Verifica e ingresso al varco | UC-ACS-02, UC-ACS-03 | "Ingresso consentito"; la seconda volta "Biglietto già utilizzato" |
+| Biglietti con QR e codice | UC-ACQ-05 | Visibili nell'account del cliente e arrivati per email (`/mail/`); ogni biglietto dice «Emesso» oppure «Utilizzato» con data e ora dell'ingresso |
+| Staff degli eventi | UC-STF-02 | Il gestore apre «Staff dell'evento» sulla scheda dell'evento: assegna e revoca gli addetti attivi. Bozze assegnabili ma visibili all'addetto solo dopo la pubblicazione; eventi conclusi solo da consultare. Le assegnazioni stanno in Ticket, su MongoDB |
+| Eventi assegnati all'addetto | UC-ACS-01 | «I tuoi eventi»: pubblicati o in corso, in ordine di data, con lo stato dei varchi e gli orari nel fuso dell'evento |
+| Verifica e ingresso al varco | UC-ACS-02, UC-ACS-03 | «Biglietto valido», poi «Ingresso registrato»; la seconda volta «Biglietto già utilizzato» con ora e codice dell'addetto. Se la risposta si perde, «Ripeti la richiesta» dà «Esito recuperato» con l'esito originale. Varchi aperti da 120 minuti prima dell'inizio (parametro `ADMISSION_LEAD_MINUTES`) fino alla fine |
 
 Regole della traccia già rispettate:
 
@@ -34,18 +35,24 @@ Regole della traccia già rispettate:
 - richiesta ripetuta senza doppioni (chiave di idempotenza);
 - controllo della disponibilità e riserva dei posti in un'unica transazione: niente vendite oltre
   la capienza;
-- controllo "non ancora usato" e registrazione dell'ingresso in un'unica operazione;
+- controllo "non ancora usato" e registrazione dell'ingresso in un'unica transazione di MongoDB;
+  lo staff che ritenta la stessa richiesta riceve l'esito originale, segnato come "recuperato";
 - isolamento dei tenant: ogni organizzazione vede solo i propri eventi, l'addetto solo quelli
   assegnati, il gestore solo i propri addetti;
 - organizzatori con la stessa denominazione, gestori o addetti con la stessa email e codici addetto
   uguali: impossibili anche con richieste nello stesso istante (indici unici di MongoDB).
 
-Test automatici di concorrenza superati contro PostgreSQL e RabbitMQ dei container
+Test automatici di concorrenza superati contro PostgreSQL, MongoDB e RabbitMQ dei container
 (`docker compose run --rm --no-deps test-concorrenza`, dettagli in `docs/DEPLOY.md`):
 
 - `tests/booking/concurrency.integration.mjs`: 8 test, tra cui 100 clienti che chiedono insieme
   l'ultimo posto su due copie del servizio (vince uno solo);
-- `tests/tickets/check-in.integration.mjs`: più addetti sullo stesso biglietto, un solo ingresso.
+- `tests/tickets/check-in.integration.mjs`: 6 test, tra cui 8 addetti sullo stesso biglietto (un
+  solo ingresso), la stessa richiesta ripetuta 5 volte insieme e una revoca nello stesso istante
+  di un ingresso.
+
+Gli altri test di Ticket (staff degli eventi, emissione dei biglietti, API con i token) si lanciano
+con `docker compose run --rm test-tickets`.
 
 ## Cosa manca rispetto alla traccia
 
@@ -54,15 +61,23 @@ Test automatici di concorrenza superati contro PostgreSQL e RabbitMQ dei contain
 | Stato "In pagamento" e attesa massima di 2 minuti per l'esito | Il pagamento deve arrivare entro i 10 minuti della prenotazione. Se arriva dopo, EventFlow rimborsa da solo, ma la traccia esclude il rimborso automatico | Fase 1, con la divisione di booking in Reservation e Order |
 | Stati dell'ordine (In attesa di pagamento, Pagato, Completato, Annullato) | Un solo record per prenotazione e ordine, con stati `HELD`, `CONFIRMED`, `EXPIRED`, `CANCELLED`, `REFUNDED` | Fase 1 |
 | Commissione della piattaforma (5%, con storico) | Non esiste | Fase 2 |
-| Parametri di sistema in configurazione | Durata della prenotazione e massimo di 4 posti sono costanti nel codice; l'orario di apertura dei varchi lo sceglie l'organizzatore per ogni evento | Fase 1 |
-| Stati dell'evento In corso e Concluso, automatici | Solo bozza e pubblicato, con il calendario di vendita | Fase 1 |
+| Parametri di sistema in configurazione | L'anticipo dei varchi è già un parametro (`ADMISSION_LEAD_MINUTES`). Durata della prenotazione e massimo di 4 posti sono ancora costanti nel codice. In «Configura la vendita» l'organizzatore sceglie ancora gli orari dei varchi, che però non contano più | Passi 4b (via i campi dei varchi) e 4c |
+| Stati dell'evento In corso e Concluso, automatici | Ticket li ricava da inizio e fine per lo staff; il catalogo conosce solo bozza e pubblicato | Passo 4b |
 | Pagina dell'organizzatore per l'amministratore con l'elenco dei suoi eventi | L'amministratore vede il numero di eventi pubblicati, non l'elenco | Fase 2, con UC-ADM-04 |
 | Notification, Analytics, Review come servizi separati | Email dentro tickets, statistiche dentro catalog, recensioni assenti | Fasi 3 e 4 |
 
-Da togliere ancora (esclusi dalla traccia): la console "operatore" (`ops`) e i rimborsi.
+Da togliere ancora (esclusi dalla traccia): la console "operatore" (`ops`), che ora mostra solo
+catalogo, prenotazioni e pagamenti, e i rimborsi automatici dei pagamenti arrivati in ritardo
+(Booking e Payments, passo 4c). I rimborsi dei biglietti chiesti dall'organizzatore e la verifica
+senza connessione sono già tolti (passo 4a).
+
+Resti fermi: il vecchio database PostgreSQL di Ticket (fino al passo 5) e la tabella
+`StaffAssignment` del catalogo (fino al passo 4b). Gli addetti e gli eventi creati prima del passo
+4a sono stati annunciati a Ticket una volta sola, all'avvio.
 
 Test da tradurre: i test end-to-end con il browser (`tests/e2e`, Playwright) cercano ancora i
-testi russi dell'interfaccia; alcuni test di integrazione controllano messaggi russi.
+testi russi dell'interfaccia; alcuni test di integrazione controllano messaggi russi. Quello del
+vecchio varco è stato tolto: il varco nuovo va coperto quando si riscrivono.
 
 Gli inviti per email di EventFlow non ci sono più (passo 2b della migrazione): gli addetti li crea
 il gestore. La tabella `Invitation` e la spedizione delle email di invito restano nel catalogo,

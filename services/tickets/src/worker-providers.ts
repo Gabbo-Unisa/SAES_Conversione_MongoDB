@@ -1,60 +1,45 @@
 import type { FactoryProvider, Provider } from '@nestjs/common';
 import { commerceRoutes } from '@eventflow/event-contracts';
-import { Broker, MessageWorker, Outbox } from '@eventflow/messaging';
-import { MailQueue, MailWorker, Readiness } from '@eventflow/service-runtime';
+import { Broker, MessageWorker } from '@eventflow/messaging';
+import { MONGO_DATABASE, MongoOutbox } from '@eventflow/mongo';
+import { MailWorker, Readiness } from '@eventflow/service-runtime';
+import type { Db } from 'mongodb';
 import type { TicketsConfig } from './config';
-import { Database } from './database';
-import { IssueTickets } from './issue';
 import { DeliverTickets } from './deliver';
-import { TicketRefunds } from './refunds';
+import { MongoMailQueue } from './mail-queue';
+import { TicketMessages } from './messages';
 
 export function ticketsWorkerProviders(config: TicketsConfig): Provider[] {
   return [
     {
-      provide: 'TICKETS_REFUNDS_WORKER',
-      inject: [Database],
-      useFactory: (db: Database) =>
-        new MessageWorker(
-          new Broker({
-            url: config.AMQP_URL,
-            namespace: config.MESSAGE_NAMESPACE,
-            consumer: 'ticket-refunds',
-            routes: commerceRoutes,
-          }),
-          undefined,
-          (event) => new TicketRefunds(db).handle(event),
-        ),
-    },
-    {
+      // Email con i biglietti, dalla coda su MongoDB.
       provide: MailWorker,
-      inject: [MailQueue, Database],
-      useFactory: (queue: MailQueue, db: Database) => {
+      inject: [MONGO_DATABASE],
+      useFactory: (db: Db) => {
         const delivery = new DeliverTickets(config);
         return new MailWorker(
-          queue,
-          async (id) => {
-            const gate = await db.refundGate.findUnique({ where: { operationId: id } });
-            return gate?.state === 'REVOKED'
-              ? delivery.refund(id, gate.orderId)
-              : delivery.send(id);
-          },
+          new MongoMailQueue(db),
+          (id) => delivery.send(id),
           config.MAIL_DELIVERY_DISABLED !== 'true',
         );
       },
     },
     {
+      // Riceve ordini, eventi e addetti; pubblica l'outbox (avvisi in tempo reale).
       provide: MessageWorker,
-      inject: [IssueTickets, Database],
-      useFactory: (issue: IssueTickets, db: Database) =>
+      inject: [MONGO_DATABASE, TicketMessages],
+      useFactory: (db: Db, messages: TicketMessages) =>
         new MessageWorker(
           new Broker({
             url: config.AMQP_URL,
             namespace: config.MESSAGE_NAMESPACE,
             consumer: 'tickets',
             routes: commerceRoutes,
+            // I rimborsi dei biglietti sono esclusi dalla traccia (passo 4a): via la loro coda.
+            retired: ['ticket-refunds'],
           }),
-          new Outbox((sql, ...values) => db.$queryRawUnsafe(sql, ...values)),
-          (event) => issue.handle(event),
+          new MongoOutbox(db),
+          (event) => messages.handle(event),
         ),
     },
   ];
@@ -62,11 +47,10 @@ export function ticketsWorkerProviders(config: TicketsConfig): Provider[] {
 
 export const ticketsBrokerReadiness: FactoryProvider = {
   provide: 'BROKER_READINESS',
-  inject: [Readiness, MessageWorker, 'TICKETS_REFUNDS_WORKER'],
-  useFactory: (readiness: Readiness, worker: MessageWorker, refunds: MessageWorker) => {
+  inject: [Readiness, MessageWorker],
+  useFactory: (readiness: Readiness, worker: MessageWorker) => {
     readiness.register('rabbitmq', async () => {
-      if (!worker.broker.ready || !refunds.broker.ready)
-        throw new Error('RabbitMQ consumer unavailable');
+      if (!worker.broker.ready) throw new Error('RabbitMQ non raggiungibile');
     });
     return readiness;
   },

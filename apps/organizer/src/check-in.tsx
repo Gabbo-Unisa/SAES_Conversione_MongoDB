@@ -1,106 +1,221 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { useMutation } from '@tanstack/react-query';
-import { Alert, Button, Field, Loading } from '@eventflow/ui';
-import { formatLocalDateTime } from '@eventflow/ui/format';
+import { lazy, Suspense, useCallback, useRef, useState, type FormEvent } from 'react';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { Alert, Badge, Button, Field, Loading } from '@eventflow/ui';
+import { seatLabel } from '@eventflow/event-contracts';
 import { api, ApiRequestError, unwrap, type Schemas } from './api';
+import { ErrorMessage } from './feedback';
+import { eventStates } from './staff-area';
+import { formatInZone } from './zone-time';
 
 const Camera = lazy(() =>
   import('./check-in-camera').then(({ CheckInCamera }) => ({ default: CheckInCamera })),
 );
 const codePattern = /^[A-Za-z0-9_-]{32}$/;
+const EVENT_REFRESH_MS = 30_000;
 const results = {
-  ADMITTED: 'Ingresso consentito',
+  ADMITTED: 'Ingresso registrato',
+  VALID: 'Biglietto valido',
   ALREADY_USED: 'Biglietto già utilizzato',
-  WRONG_EVENT: 'Biglietto per un altro evento',
+  WRONG_EVENT: 'Biglietto di un altro evento',
   INVALID_TICKET: 'Biglietto non trovato',
   WINDOW_CLOSED: 'Varchi chiusi in questo momento',
-  REFUND_PENDING: 'Biglietto bloccato durante il rimborso',
-  REFUNDED: 'Biglietto annullato dopo il rimborso',
 } satisfies Record<Schemas['CheckInResponse']['result'], string>;
 
-export function CheckIn({ organizationId, eventId }: { organizationId: string; eventId: string }) {
+const notAssigned = (error: unknown) =>
+  error instanceof ApiRequestError && error.problem.code === 'NOT_ASSIGNED';
+const retryable = (error: unknown) =>
+  !!error && (!(error instanceof ApiRequestError) || error.problem.retryable);
+
+/**
+ * Controllo ingressi di un evento assegnato: verifica del biglietto (UC-ACS-02) e registrazione
+ * dell'ingresso (UC-ACS-03). Se la registrazione resta senza risposta, «Ripeti la richiesta»
+ * rimanda la stessa richiesta: il server non registra due volte e restituisce l'esito originale.
+ */
+export function CheckIn({ eventId, onLeave }: { eventId: string; onLeave: () => void }) {
+  const event = useQuery({
+    queryKey: ['assigned-event', eventId],
+    queryFn: async () =>
+      unwrap(
+        await api.client.GET('/api/v1/check-in/events/{eventId}', {
+          params: { path: { eventId } },
+        }),
+      ),
+    refetchInterval: EVENT_REFRESH_MS,
+  });
   const [code, setCode] = useState('');
   const [camera, setCamera] = useState(false);
+  const [result, setResult] = useState<Schemas['CheckInResponse'] | null>(null);
   const input = useRef<HTMLInputElement>(null);
-  const check = useMutation({
-    mutationFn: async (body: Schemas['CheckInInput']) =>
-      unwrap(await api.client.POST('/api/v1/check-in', { body })),
+  const done = (response: Schemas['CheckInResponse']) => {
+    setResult(response);
+    input.current?.focus({ preventScroll: true });
+  };
+  const verify = useMutation({
+    mutationFn: async (body: Schemas['TicketVerificationInput']) =>
+      unwrap(await api.client.POST('/api/v1/check-in/verify', { body })),
+    onSuccess: done,
     gcTime: 0,
   });
-  useEffect(() => {
-    if (check.data) input.current?.focus({ preventScroll: true });
-  }, [check.data]);
-  const { mutate } = check;
-  const submit = useCallback(
+  const register = useMutation({
+    mutationFn: async (body: Schemas['CheckInInput']) =>
+      unwrap(await api.client.POST('/api/v1/check-in', { body })),
+    onSuccess: (response) => {
+      done(response);
+      if (response.result === 'ADMITTED') setCode('');
+    },
+    gcTime: 0,
+  });
+  const busy = verify.isPending || register.isPending;
+  const { mutate: check } = verify;
+  const scanned = useCallback(
     (credential: string) => {
       if (!codePattern.test(credential)) return;
-      const request = { credential, organizationId, eventId, requestId: crypto.randomUUID() };
       setCamera(false);
-      setCode('');
-      mutate(request);
+      setCode(credential);
+      setResult(null);
+      register.reset();
+      check({ eventId, credential });
     },
-    [eventId, organizationId, mutate],
+    [eventId, check, register],
   );
-  function manual(event: FormEvent<HTMLFormElement>) {
+  function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!check.isPending) submit(code.trim());
+    const credential = code.trim();
+    if (busy || !codePattern.test(credential)) return;
+    setResult(null);
+    register.reset();
+    check({ eventId, credential });
+  }
+  function admit() {
+    const credential = code.trim();
+    if (busy || !codePattern.test(credential)) return;
+    setResult(null);
+    verify.reset();
+    // Il requestId nasce qui e resta lo stesso se la richiesta va ripetuta.
+    register.mutate({ eventId, credential, requestId: crypto.randomUUID() });
   }
 
-  const retryable =
-    check.error && (!(check.error instanceof ApiRequestError) || check.error.problem.retryable);
+  const lost = [event.error, verify.error, register.error].some(notAssigned);
+  if (lost)
+    return (
+      <section className="check-in">
+        <Alert>
+          Non sei più assegnato a questo evento, oppure l’evento non è più aperto allo staff.
+        </Alert>
+        <Button onClick={onLeave}>Torna ai tuoi eventi</Button>
+      </section>
+    );
+  if (event.isPending) return <Loading />;
+  if (!event.data)
+    return (
+      <section className="check-in">
+        <ErrorMessage error={event.error} />
+        <Button onClick={onLeave}>Torna ai tuoi eventi</Button>
+      </section>
+    );
+  const { timeZone, window } = event.data;
+  const valid = codePattern.test(code.trim());
   return (
-    <div className="check-in">
-      <form onSubmit={manual}>
+    <section className="check-in">
+      <div className="section-heading">
+        <div>
+          <p className="eyebrow">Controllo ingressi</p>
+          <h3>{event.data.title}</h3>
+          <p>
+            {formatInZone(event.data.startsAt, timeZone)} · {event.data.address}, {event.data.city}
+          </p>
+          <Badge>{eventStates[event.data.state]}</Badge>
+        </div>
+        <Button variant="secondary" onClick={onLeave}>
+          Torna ai tuoi eventi
+        </Button>
+      </div>
+      {!window.open && (
+        <Alert>
+          Varchi chiusi. Aprono {formatInZone(window.opensAt, timeZone)} e chiudono{' '}
+          {formatInZone(window.closesAt, timeZone)}.
+        </Alert>
+      )}
+      <form onSubmit={submit}>
         <Field
           ref={input}
           label="Codice del biglietto"
           value={code}
-          disabled={check.isPending}
-          onChange={(event) => setCode(event.target.value)}
+          disabled={busy || !window.open}
+          onChange={(change) => {
+            setCode(change.target.value);
+            setResult(null);
+          }}
           autoComplete="off"
           spellCheck={false}
           autoCapitalize="off"
         />
-        <Button type="submit" disabled={check.isPending || !codePattern.test(code.trim())}>
+        <Button type="submit" variant="secondary" disabled={busy || !valid || !window.open}>
           Verifica il biglietto
         </Button>
-        <Button variant="secondary" disabled={check.isPending} onClick={() => setCamera(!camera)}>
-          {camera ? 'Spegni la fotocamera' : 'Accendi la fotocamera'}
+        <Button disabled={busy || !valid || !window.open} onClick={admit}>
+          Registra l’ingresso
+        </Button>
+        <Button
+          variant="secondary"
+          disabled={busy || !window.open}
+          onClick={() => setCamera(!camera)}
+        >
+          {camera ? 'Spegni la fotocamera' : 'Leggi il QR con la fotocamera'}
         </Button>
       </form>
-      {camera && (
+      {camera && window.open && (
         <Suspense fallback={<Loading />}>
-          <Camera onCode={submit} />
+          <Camera onCode={scanned} />
         </Suspense>
       )}
-      {check.isPending && <p role="status">In attesa della risposta del server…</p>}
-      {check.error && (
+      {busy && <p role="status">In attesa della risposta del server…</p>}
+      {verify.error && !notAssigned(verify.error) && <ErrorMessage error={verify.error} />}
+      {register.error && !notAssigned(register.error) && (
         <Alert>
-          {retryable
-            ? 'Ingresso non confermato. Controlla la connessione e ripeti la richiesta.'
-            : check.error.message}
-          {retryable && check.variables && (
-            <Button onClick={() => check.variables && mutate(check.variables)}>
-              Ripeti la verifica
+          {retryable(register.error)
+            ? 'Nessuna risposta: non sappiamo se l’ingresso è stato registrato. Ripeti la richiesta: non verrà registrato due volte.'
+            : register.error.message}
+          {retryable(register.error) && register.variables && (
+            <Button onClick={() => register.variables && register.mutate(register.variables)}>
+              Ripeti la richiesta
             </Button>
           )}
         </Alert>
       )}
-      {check.data && (
-        <div
-          role="status"
-          className={`check-in-result${check.data.result === 'ADMITTED' ? ' check-in-admitted' : ''}`}
-        >
-          <strong>{results[check.data.result]}</strong>
-          {check.data.admittedAt && (
-            <p>
-              Ingresso registrato il{' '}
-              <time dateTime={check.data.admittedAt}>
-                {formatLocalDateTime(check.data.admittedAt)}
-              </time>
-            </p>
-          )}
-        </div>
+      {result && <Outcome result={result} timeZone={timeZone} />}
+    </section>
+  );
+}
+
+function Outcome({ result, timeZone }: { result: Schemas['CheckInResponse']; timeZone: string }) {
+  const good = result.result === 'ADMITTED' || result.result === 'VALID';
+  return (
+    <div role="status" className={`check-in-result${good ? ' check-in-admitted' : ''}`}>
+      <strong>{results[result.result]}</strong>
+      {result.recovered && (
+        <p>
+          <Badge>Esito recuperato</Badge> La richiesta era già stata registrata: questo è l’esito
+          originale.
+        </p>
+      )}
+      {result.ticket && (
+        <p>
+          {result.ticket.categoryName} · {seatLabel(result.ticket)}
+        </p>
+      )}
+      {result.entry && (
+        <p>
+          {result.result === 'ADMITTED' ? 'Registrato' : 'Ingresso già registrato'}{' '}
+          <time dateTime={result.entry.at}>{formatInZone(result.entry.at, timeZone)}</time>{' '}
+          dall’addetto <strong>{result.entry.staffCode}</strong>
+        </p>
+      )}
+      {result.window && (
+        <p>
+          I varchi aprono {formatInZone(result.window.opensAt, timeZone)} e chiudono{' '}
+          {formatInZone(result.window.closesAt, timeZone)}.
+        </p>
       )}
     </div>
   );

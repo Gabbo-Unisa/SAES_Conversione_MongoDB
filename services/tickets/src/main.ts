@@ -11,7 +11,7 @@ async function start() {
 
 start().catch(() => {
   console.error(
-    'Tickets startup failed. Check its database, identity, messaging and QR key configuration.',
+    'Ticket non è partito. Controlla MongoDB, Identity, RabbitMQ e le chiavi dei QR (TICKET_QR_KEYS).',
   );
   process.exitCode = 1;
 });

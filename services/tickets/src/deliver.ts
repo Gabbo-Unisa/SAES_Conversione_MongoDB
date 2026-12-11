@@ -18,7 +18,7 @@ export class DeliverTickets {
   }
 
   async send(id: string) {
-    const email = await this.email(id, 'delivery-context');
+    const email = await this.email(id);
     if (!email) return 'SKIPPED' as const;
     return this.mail.send(
       id,
@@ -31,23 +31,10 @@ export class DeliverTickets {
     );
   }
 
-  async refund(operationId: string, orderId: string) {
-    const email = await this.email(orderId, 'refund-delivery-context');
-    if (!email) return 'SKIPPED' as const;
-    return this.mail.send(
-      operationId,
-      email,
-      'Rimborso SAES-OPS eseguito',
-      [
-        'Il rimborso dell’intero ordine è stato eseguito. I biglietti sono annullati. I tempi di accredito dipendono dalla banca.',
-        new URL(`/orders/${orderId}`, this.config.PUBLIC_ORIGIN).href,
-      ].join('\n\n'),
-    );
-  }
-
-  private async email(id: string, endpoint: 'delivery-context' | 'refund-delivery-context') {
+  /** L'email del cliente la conosce Booking (servizio Order): Ticket non salva l'email dei clienti. */
+  private async email(id: string) {
     const response = await fetch(
-      new URL(`/internal/orders/${id}/${endpoint}`, this.config.BOOKING_URL),
+      new URL(`/internal/orders/${id}/delivery-context`, this.config.BOOKING_URL),
       {
         redirect: 'error',
         signal: AbortSignal.timeout(4000),
@@ -56,7 +43,7 @@ export class DeliverTickets {
     );
     if (!response.ok) {
       await response.body?.cancel();
-      throw new Error('Delivery context unavailable');
+      throw new Error('Email del cliente non disponibile');
     }
     const { email } = contact.parse(await response.json());
     return email;

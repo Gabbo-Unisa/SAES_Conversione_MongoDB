@@ -268,6 +268,9 @@ services:
     environment:
       HEALTH_PORT: '4003'
 
+  # Ticket: biglietti, staff degli eventi e ingressi ai varchi. I varchi aprono
+  # ADMISSION_LEAD_MINUTES minuti prima dell'inizio (parametro di sistema, di base 120): si cambia
+  # nel file .env accanto a questo file.
   tickets:
     <<: *app
     working_dir: /app/services/tickets
@@ -278,6 +281,7 @@ services:
     healthcheck: *health
     environment:
       HEALTH_PORT: '4004'
+      ADMISSION_LEAD_MINUTES: ${ADMISSION_LEAD_MINUTES:-120}
 
   # Identity: account, accesso e registrazione (Better Auth), token degli utenti e dei servizi.
   identity:
@@ -376,9 +380,10 @@ services:
       gateway: { condition: service_healthy }
     restart: on-failure
 
-  # Test di concorrenza delle regole della traccia. Non parte con `up`: si lancia a mano con
+  # Test di concorrenza delle regole della traccia: niente vendite oltre la capienza (Booking, su
+  # PostgreSQL) e un solo ingresso per biglietto (Ticket, su MongoDB). Non parte con `up`:
   #   docker compose run --rm test-concorrenza
-  # Usa un database temporaneo e code RabbitMQ separate: i dati del sito non vengono toccati.
+  # Usa database temporanei e code RabbitMQ separate: i dati del sito non vengono toccati.
   test-concorrenza:
     image: ${SAES_IMAGE:-saes-ops:latest}
     profiles: ['test']
@@ -392,6 +397,7 @@ services:
     command:
       - >-
         export POSTGRES_ADMIN_PASSWORD="$$(node -p "require('/config/secrets.json').POSTGRES_ADMIN_PASSWORD")" &&
+        export MONGO_ROOT_PASSWORD="$$(node -p "require('/config/secrets.json').MONGO_ROOT_PASSWORD")" &&
         node --env-file=/config/.env --test --test-concurrency=1 --test-timeout=120000
         tests/booking/concurrency.integration.mjs tests/tickets/check-in.integration.mjs
 
@@ -412,6 +418,24 @@ services:
         export MONGO_ROOT_PASSWORD="$$(node -p "require('/config/secrets.json').MONGO_ROOT_PASSWORD")" &&
         node --env-file=/config/.env --test --test-concurrency=1 --test-timeout=120000
         infra/tests/mongodb.integration.mjs packages/mongo/tests/*.integration.mjs
+
+  # Test del servizio Ticket (passo 4a): ingressi, assegnazioni dello staff, emissione dei
+  # biglietti, coda delle email e API con i token veri. Non parte con `up`:
+  #   docker compose run --rm test-tickets
+  # Ogni file usa un database MongoDB temporaneo e code RabbitMQ separate, cancellati alla fine.
+  test-tickets:
+    image: ${SAES_IMAGE:-saes-ops:latest}
+    profiles: ['test']
+    init: true
+    volumes:
+      - config:/config:ro
+    depends_on: *ready
+    entrypoint: ['sh', '-c']
+    command:
+      - >-
+        export MONGO_ROOT_PASSWORD="$$(node -p "require('/config/secrets.json').MONGO_ROOT_PASSWORD")" &&
+        node --env-file=/config/.env --test --test-concurrency=1 --test-timeout=120000
+        tests/tickets/*.integration.mjs
 
   # Test di Identity e del login nel BFF:
   #   docker compose run --rm test-identity

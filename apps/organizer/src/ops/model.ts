@@ -1,17 +1,17 @@
 import { z } from 'zod';
 import type { Schemas } from '../api';
-export type Source = 'payments' | 'catalog' | 'tickets';
+// Ticket non ha più la console operatore (passo 4a); il resto della console esce al passo 4b.
+export type Source = 'payments' | 'catalog';
 export type Kind = Schemas['OpsIssue']['kind'];
 export type Target = { service: Source; kind: Kind; id: string };
 export const targetSchema = z.object({
-  service: z.enum(['payments', 'catalog', 'tickets']),
+  service: z.enum(['payments', 'catalog']),
   kind: z.enum(['payment', 'refund', 'webhook', 'mail']),
   id: z.string().regex(/^[A-Za-z0-9_-]{1,255}$/),
 });
 export const sourceNames: Record<Source, string> = {
   payments: 'Платежи и возвраты',
   catalog: 'Приглашения',
-  tickets: 'Доставка билетов',
 };
 export const kindNames: Record<Kind, string> = {
   payment: 'Платёж',

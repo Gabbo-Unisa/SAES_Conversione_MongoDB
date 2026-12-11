@@ -63,22 +63,6 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  '/api/v1/organizations/{id}/members/{user}/events/{eventId}': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put: operations['assignEvent'];
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
   '/api/v1/organizations/{id}/events': {
     parameters: {
       query?: never;
@@ -346,22 +330,6 @@ export interface paths {
     get: operations['getOrganizerOrders'];
     put?: never;
     post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/organizations/{organizationId}/events/{eventId}/orders/{id}/refund': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    post: operations['requestOrderRefund'];
     delete?: never;
     options?: never;
     head?: never;
@@ -649,8 +617,95 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    post: operations['checkInTicket'];
+    /** UC-ACS-03: registra un ingresso */
+    post: operations['registerEntry'];
     delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/check-in/verify': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** UC-ACS-02: verifica un biglietto senza registrare l’ingresso */
+    post: operations['verifyTicket'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/check-in/events': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** UC-ACS-01: eventi assegnati all’addetto */
+    get: operations['listAssignedEvents'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/check-in/events/{eventId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** UC-ACS-01: un evento assegnato, con lo stato dei varchi */
+    get: operations['getAssignedEvent'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/organizations/{organizerId}/events/{eventId}/staff': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** UC-STF-02: lo staff di un evento */
+    get: operations['getEventStaff'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/organizations/{organizerId}/events/{eventId}/staff/{userId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** UC-STF-02: assegna un addetto all’evento */
+    put: operations['assignEventStaff'];
+    post?: never;
+    /** UC-STF-02: revoca l’assegnazione, con effetto immediato */
+    delete: operations['unassignEventStaff'];
     options?: never;
     head?: never;
     patch?: never;
@@ -840,10 +895,6 @@ export interface components {
       staffCode: string | null;
       /** @description False per gli addetti disattivati. */
       active: boolean;
-      assignments: {
-        /** Format: uuid */
-        eventId: string;
-      }[];
     };
     Draft: {
       /** Format: uuid */
@@ -1239,7 +1290,7 @@ export interface components {
     OpsOverview: {
       sources: (components['schemas']['OpsPage'] & {
         /** @enum {string} */
-        service: 'payments' | 'catalog' | 'tickets';
+        service: 'payments' | 'catalog';
         available: boolean;
       })[];
     };
@@ -1379,27 +1430,104 @@ export interface components {
       /** @constant */
       accepted: true;
     };
-    CheckInInput: {
-      /** Format: uuid */
-      requestId: string;
-      /** Format: uuid */
-      organizationId: string;
+    TicketVerificationInput: {
       /** Format: uuid */
       eventId: string;
+      /** @description Il codice del biglietto: quello del QR o quello stampato sotto il QR. */
+      credential: string;
+    };
+    CheckInInput: {
+      /**
+       * Format: uuid
+       * @description Scelto dal dispositivo; resta lo stesso quando la richiesta si ripete.
+       */
+      requestId: string;
+      /** Format: uuid */
+      eventId: string;
+      /** @description Il codice del biglietto: quello del QR o quello stampato sotto il QR. */
       credential: string;
     };
     CheckInResponse: {
       /** @enum {string} */
       result:
-        | 'ADMITTED'
-        | 'ALREADY_USED'
-        | 'WRONG_EVENT'
-        | 'INVALID_TICKET'
-        | 'WINDOW_CLOSED'
-        | 'REFUND_PENDING'
-        | 'REFUNDED';
+        'ADMITTED' | 'VALID' | 'ALREADY_USED' | 'WRONG_EVENT' | 'INVALID_TICKET' | 'WINDOW_CLOSED';
+      /** @description true se è l’esito originale di una richiesta ripetuta (UC-ACS-03, flusso 1b). */
+      recovered: boolean;
       /** Format: date-time */
-      admittedAt: string | null;
+      checkedAt: string;
+      /** @description Orari dei varchi, quando sono chiusi. */
+      window: {
+        /** Format: date-time */
+        opensAt: string;
+        /** Format: date-time */
+        closesAt: string;
+      } | null;
+      /** @description Categoria e posto, senza dati di chi ha comprato. */
+      ticket: {
+        categoryName: string;
+        sectorName: string;
+        row: number;
+        number: number;
+      } | null;
+      /** @description Data, ora e codice dell’addetto dell’ingresso. */
+      entry: {
+        /** Format: date-time */
+        at: string;
+        staffCode: string;
+      } | null;
+    };
+    /** @description Finestra di ingresso: dall’apertura dei varchi (inclusa) alla fine dell’evento (esclusa). */
+    AdmissionWindowView: {
+      /** Format: date-time */
+      opensAt: string;
+      /** Format: date-time */
+      closesAt: string;
+      open: boolean;
+    };
+    AssignedEvent: {
+      /** Format: uuid */
+      eventId: string;
+      title: string;
+      /** @enum {string} */
+      state: 'BOZZA' | 'PUBBLICATO' | 'IN_CORSO' | 'CONCLUSO';
+      /** Format: date-time */
+      startsAt: string;
+      /** Format: date-time */
+      endsAt: string;
+      timeZone: string;
+      city: string;
+      address: string;
+      window: components['schemas']['AdmissionWindowView'];
+    };
+    AssignedEventList: {
+      events: components['schemas']['AssignedEvent'][];
+    };
+    EventStaffMember: {
+      userId: string;
+      staffCode: string;
+      givenName: string;
+      familyName: string;
+      /** Format: email */
+      email: string;
+      active: boolean;
+    };
+    EventStaff: {
+      event: {
+        /** Format: uuid */
+        eventId: string;
+        title: string;
+        /** @enum {string} */
+        state: 'BOZZA' | 'PUBBLICATO' | 'IN_CORSO' | 'CONCLUSO';
+        /** Format: date-time */
+        startsAt: string | null;
+        /** Format: date-time */
+        endsAt: string | null;
+        /** @description true per gli eventi conclusi. */
+        readOnly: boolean;
+      };
+      assigned: components['schemas']['EventStaffMember'][];
+      /** @description Addetti attivi dell’organizzatore non ancora assegnati. */
+      available: components['schemas']['EventStaffMember'][];
     };
     OrderTicket: {
       /** Format: uuid */
@@ -1408,6 +1536,10 @@ export interface components {
       row: number;
       number: number;
       categoryName: string;
+      /** @enum {string} */
+      status: 'EMESSO' | 'UTILIZZATO';
+      /** Format: date-time */
+      usedAt: string | null;
     };
     /** @description Credenziali temporanee, mostrate una sola volta. */
     TemporaryCredentials: {
@@ -1602,47 +1734,6 @@ export interface operations {
         content: {
           'application/json': {
             members: components['schemas']['Member'][];
-          };
-        };
-      };
-      /** @description Request failed */
-      default: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['ApiError'];
-        };
-      };
-    };
-  };
-  assignEvent: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        id: string;
-        user: string;
-        eventId: string;
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': {
-          assigned: boolean;
-        };
-      };
-    };
-    responses: {
-      /** @description Success */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': {
-            assigned: boolean;
           };
         };
       };
@@ -2384,47 +2475,6 @@ export interface operations {
       };
     };
   };
-  requestOrderRefund: {
-    parameters: {
-      query?: never;
-      header: {
-        'Idempotency-Key': string;
-      };
-      path: {
-        organizationId: string;
-        eventId: string;
-        id: string;
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': {
-          reason: string;
-        };
-      };
-    };
-    responses: {
-      /** @description Success */
-      202: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['OrderRefund'];
-        };
-      };
-      /** @description Request failed */
-      default: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['ApiError'];
-        };
-      };
-    };
-  };
   getSession: {
     parameters: {
       query?: never;
@@ -2772,7 +2822,7 @@ export interface operations {
       };
       header?: never;
       path: {
-        service: 'payments' | 'catalog' | 'tickets';
+        service: 'payments' | 'catalog';
       };
       cookie?: never;
     };
@@ -2848,7 +2898,7 @@ export interface operations {
       query?: never;
       header?: never;
       path: {
-        service: 'payments' | 'catalog' | 'tickets';
+        service: 'payments' | 'catalog';
         kind: 'payment' | 'refund' | 'webhook' | 'mail';
         id: string;
       };
@@ -2928,7 +2978,7 @@ export interface operations {
         'idempotency-key': string;
       };
       path: {
-        service: 'payments' | 'catalog' | 'tickets';
+        service: 'payments' | 'catalog';
         kind: 'payment' | 'refund' | 'webhook' | 'mail';
         id: string;
       };
@@ -3214,7 +3264,7 @@ export interface operations {
       };
     };
   };
-  checkInTicket: {
+  registerEntry: {
     parameters: {
       query?: never;
       header?: never;
@@ -3227,13 +3277,231 @@ export interface operations {
       };
     };
     responses: {
-      /** @description The authoritative admission result */
+      /** @description Esito della registrazione (o quello originale, se la richiesta si ripete) */
       200: {
         headers: {
           [name: string]: unknown;
         };
         content: {
           'application/json': components['schemas']['CheckInResponse'];
+        };
+      };
+      /** @description Addetto non assegnato all’evento */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+      /** @description requestId già usato per un altro biglietto */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+    };
+  };
+  verifyTicket: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['TicketVerificationInput'];
+      };
+    };
+    responses: {
+      /** @description Esito della verifica */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CheckInResponse'];
+        };
+      };
+      /** @description Addetto non assegnato all’evento */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+    };
+  };
+  listAssignedEvents: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Eventi pubblicati o in corso, in ordine di data */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AssignedEventList'];
+        };
+      };
+    };
+  };
+  getAssignedEvent: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        eventId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description L’evento assegnato */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AssignedEvent'];
+        };
+      };
+      /** @description Assegnazione revocata o evento non più aperto allo staff */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+    };
+  };
+  getEventStaff: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        organizerId: string;
+        eventId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Addetti assegnati e addetti assegnabili */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['EventStaff'];
+        };
+      };
+      /** @description Evento non trovato */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+    };
+  };
+  assignEventStaff: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        organizerId: string;
+        eventId: string;
+        userId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Lo staff dell’evento aggiornato */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['EventStaff'];
+        };
+      };
+      /** @description Evento o addetto non trovato */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+      /** @description Evento concluso o addetto disattivato */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+    };
+  };
+  unassignEventStaff: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        organizerId: string;
+        eventId: string;
+        userId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Lo staff dell’evento aggiornato */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['EventStaff'];
+        };
+      };
+      /** @description Evento non trovato */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+      /** @description Evento concluso */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiError'];
         };
       };
     };
@@ -3249,7 +3517,7 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
-      /** @description Issued tickets for the authenticated buyer */
+      /** @description I biglietti dell’ordine, solo per chi l’ha comprato (UC-ACQ-05) */
       200: {
         headers: {
           [name: string]: unknown;
@@ -3260,12 +3528,14 @@ export interface operations {
           };
         };
       };
-      /** @description No tickets available to this buyer */
+      /** @description Nessun biglietto di questo ordine per questo cliente (o non ancora emessi) */
       404: {
         headers: {
           [name: string]: unknown;
         };
-        content?: never;
+        content: {
+          'application/json': components['schemas']['ApiError'];
+        };
       };
     };
   };
@@ -3281,7 +3551,7 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
-      /** @description The ticket credential for authorized manual entry */
+      /** @description Il codice del biglietto, da mostrare se il QR non si legge */
       200: {
         headers: {
           [name: string]: unknown;
@@ -3306,7 +3576,7 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
-      /** @description Private, non-cacheable ticket QR image */
+      /** @description Il QR del biglietto (immagine privata, non salvata in cache) */
       200: {
         headers: {
           [name: string]: unknown;
@@ -3315,12 +3585,14 @@ export interface operations {
           'image/png': Blob;
         };
       };
-      /** @description No matching ticket available to this buyer */
+      /** @description Biglietto non trovato per questo cliente */
       404: {
         headers: {
           [name: string]: unknown;
         };
-        content?: never;
+        content: {
+          'application/json': components['schemas']['ApiError'];
+        };
       };
     };
   };

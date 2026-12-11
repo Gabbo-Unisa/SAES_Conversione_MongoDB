@@ -9,9 +9,7 @@ import { caseUrl, kindNames, sourceNames, stateName, type Kind, type Source } fr
 export function OperatorList({ actor }: { actor: string }) {
   const initial = new URLSearchParams(location.search),
     [source, setSource] = useState<Source>(() =>
-      ['catalog', 'tickets'].includes(initial.get('source') ?? '')
-        ? (initial.get('source') as Source)
-        : 'payments',
+      initial.get('source') === 'catalog' ? (initial.get('source') as Source) : 'payments',
     ),
     [kind, setKind] = useState<Kind | ''>(''),
     [order, setOrder] = useState(''),
@@ -56,7 +54,7 @@ export function OperatorList({ actor }: { actor: string }) {
         </Button>
       </div>
       <div className="ops-sources">
-        {(['payments', 'catalog', 'tickets'] as const).map((service) => {
+        {(['payments', 'catalog'] as const).map((service) => {
           const status = overview.data?.sources.find((item) => item.service === service);
           return (
             <button

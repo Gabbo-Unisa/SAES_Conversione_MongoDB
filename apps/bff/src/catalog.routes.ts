@@ -8,7 +8,6 @@ const routes: [string[], RegExp][] = [
   [['GET'], new RegExp(`^${org}$`)],
   [['GET'], new RegExp(`^${org}/(?:audit|members)$`)],
   [['GET'], new RegExp(`^${org}/statistics$`)],
-  [['PUT'], new RegExp(`^${org}/members/${member}/events/${uuid}$`)],
   [['GET'], /^\/api\/v1\/admin\/published-events$/],
   [['GET', 'POST'], new RegExp(`^${org}/events$`)],
   [['GET', 'PATCH'], new RegExp(`^${org}/events/${uuid}$`)],
@@ -24,9 +23,15 @@ const routes: [string[], RegExp][] = [
 export function isCatalogRoute(method: string, path: string) {
   return routes.some(([methods, pattern]) => methods.includes(method) && pattern.test(path));
 }
+// Gli ordini dell'organizzatore (UC-REP-01) sono di Booking. I rimborsi non ci sono più (passo 4a).
 export function isOrganizerOrderRoute(method: string, path: string) {
+  return method === 'GET' && new RegExp(`^${org}/events/${uuid}/orders$`).test(path);
+}
+// Lo staff di un evento (UC-STF-02) è di Ticket dal passo 4a.
+export function isEventStaffRoute(method: string, path: string) {
   return (
-    (method === 'GET' && new RegExp(`^${org}/events/${uuid}/orders$`).test(path)) ||
-    (method === 'POST' && new RegExp(`^${org}/events/${uuid}/orders/${uuid}/refund$`).test(path))
+    (method === 'GET' && new RegExp(`^${org}/events/${uuid}/staff$`).test(path)) ||
+    (['PUT', 'DELETE'].includes(method) &&
+      new RegExp(`^${org}/events/${uuid}/staff/${member}$`).test(path))
   );
 }

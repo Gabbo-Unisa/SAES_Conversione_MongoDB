@@ -35,11 +35,10 @@ export class OpsController {
     await this.auth.store.rateLimit(`ops:${actor.subject}`, OPERATOR_RATE_LIMIT);
     return { session, actor };
   }
-  private origin(service: 'payments' | 'catalog' | 'tickets') {
+  private origin(service: 'payments' | 'catalog') {
     return {
       payments: this.auth.config.PAYMENTS_URL,
       catalog: this.auth.config.CATALOG_URL,
-      tickets: this.auth.config.TICKETS_URL,
     }[service];
   }
   @Post('issues/:service/:kind/:id/recover')
@@ -52,7 +51,7 @@ export class OpsController {
     @Body() raw: unknown,
   ) {
     const { session } = await this.authorize(request, true),
-      service = parseInput(z.enum(['payments', 'catalog', 'tickets']), rawService),
+      service = parseInput(z.enum(['payments', 'catalog']), rawService),
       kind = parseInput(opsKind, rawKind),
       id = parseInput(z.uuid(), rawId).toLowerCase(),
       data = parseInput(opsRecoverySchema, raw),
@@ -119,7 +118,7 @@ export class OpsController {
     @Param('id') rawId: string,
   ) {
     const { session } = await this.authorize(request),
-      service = parseInput(z.enum(['payments', 'catalog', 'tickets']), rawService),
+      service = parseInput(z.enum(['payments', 'catalog']), rawService),
       kind = parseInput(opsKind, rawKind),
       id = parseInput(z.string().regex(/^[A-Za-z0-9_-]{1,255}$/), rawId);
     const response = await fetch(
@@ -181,7 +180,7 @@ export class OpsController {
         : null,
     };
   }
-  private async page(service: 'payments' | 'catalog' | 'tickets', raw: unknown, token: string) {
+  private async page(service: 'payments' | 'catalog', raw: unknown, token: string) {
     const query = parseInput(opsQuerySchema, raw),
       url = new URL('/internal/ops/issues', this.origin(service));
     const params = raw as Record<string, string>;
@@ -206,7 +205,7 @@ export class OpsController {
     const { session } = await this.authorize(request);
     parseInput(opsQuerySchema, raw);
     const sources = await Promise.all(
-      (['payments', 'catalog', 'tickets'] as const).map(async (service) => {
+      (['payments', 'catalog'] as const).map(async (service) => {
         try {
           return {
             service,
@@ -228,7 +227,7 @@ export class OpsController {
     @Query() query: unknown,
   ) {
     const { session } = await this.authorize(request),
-      service = parseInput(z.enum(['payments', 'catalog', 'tickets']), rawService);
+      service = parseInput(z.enum(['payments', 'catalog']), rawService);
     try {
       return await this.page(service, query, session.accessToken);
     } catch (error) {

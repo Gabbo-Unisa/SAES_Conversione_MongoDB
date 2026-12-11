@@ -27,7 +27,13 @@ test('rotation uses the first key for new tickets and retains readability of old
   const rotated = new QrCredentials(`${newKey},${oldKey}`);
   assert.equal(rotated.issue(id).qrKeyId, 'v2');
   assert.ok(rotated.reveal(old) === original.reveal(old));
-  assert.throws(() => new QrCredentials(newKey).reveal(old), /key unavailable/);
-  assert.throws(() => new QrCredentials(`${oldKey},${oldKey}`), /Invalid ticket QR keyring/);
-  assert.throws(() => new QrCredentials(''), /Invalid ticket QR keyring/);
+  assert.throws(
+    () => new QrCredentials(newKey).reveal(old),
+    /Chiave del QR del biglietto non disponibile/,
+  );
+  assert.throws(
+    () => new QrCredentials(`${oldKey},${oldKey}`),
+    /Chiavi dei QR dei biglietti non valide/,
+  );
+  assert.throws(() => new QrCredentials(''), /Chiavi dei QR dei biglietti non valide/);
 });

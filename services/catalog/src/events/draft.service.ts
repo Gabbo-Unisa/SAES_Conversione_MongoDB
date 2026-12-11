@@ -4,6 +4,8 @@ import { publicationSelect } from '../publication/view';
 import { Database } from '../database';
 import { lockOrganization, requireMembership } from '../organizations/access';
 import { DEFAULT_CATALOG_MAXIMUM_PRICE_MINOR } from '../config';
+import { EVENT_EVENTS } from '@eventflow/event-contracts';
+import { announceEvent } from './announce';
 
 const DRAFT_LIST_LIMIT = 100;
 
@@ -48,6 +50,7 @@ export class DraftService {
         where: { id },
         data: { configuration, revision: { increment: 1 } },
       });
+      await announceEvent(tx, id, EVENT_EVENTS.updated);
       await tx.auditEntry.create({
         data: {
           organizationId,
@@ -60,16 +63,12 @@ export class DraftService {
       return updated;
     });
   }
+  // Lo staff vede i suoi eventi in Ticket (UC-ACS-01), non le bozze del catalogo.
   async list(actor: UserIdentity, organizationId: string) {
-    const member = await requireMembership(this.db, actor, organizationId);
+    await requireMembership(this.db, actor, organizationId, ['OWNER', 'MANAGER']);
     return {
       events: await this.db.eventDraft.findMany({
-        where: {
-          organizationId,
-          ...(member.role === 'STAFF'
-            ? { assignments: { some: { userSubject: actor.subject } } }
-            : {}),
-        },
+        where: { organizationId },
         include: { publication: { select: publicationSelect } },
         orderBy: { createdAt: 'desc' },
         take: DRAFT_LIST_LIMIT,
@@ -77,16 +76,10 @@ export class DraftService {
     };
   }
   async get(actor: UserIdentity, organizationId: string, id: string) {
-    const member = await requireMembership(this.db, actor, organizationId);
+    await requireMembership(this.db, actor, organizationId, ['OWNER', 'MANAGER']);
     const event = await this.db.eventDraft.findFirst({
       include: { publication: { select: publicationSelect } },
-      where: {
-        id,
-        organizationId,
-        ...(member.role === 'STAFF'
-          ? { assignments: { some: { userSubject: actor.subject } } }
-          : {}),
-      },
+      where: { id, organizationId },
     });
     if (!event) throw new ApiError(404, 'NOT_FOUND', 'Evento non trovato.');
     return event;
@@ -119,6 +112,7 @@ export class DraftService {
             data: { ...data, revision: { increment: 1 } },
           })
         : await tx.eventDraft.create({ data: { organizationId, ...data } });
+      await announceEvent(tx, event.id, id ? EVENT_EVENTS.updated : EVENT_EVENTS.created);
       await tx.auditEntry.create({
         data: {
           organizationId,
