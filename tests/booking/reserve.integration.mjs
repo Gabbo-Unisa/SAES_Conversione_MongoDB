@@ -7,6 +7,7 @@ import { seedSale } from '../helpers/sale.mjs';
 import { testIdentity, jsonRequest } from '../helpers/identity.mjs';
 import {
   MAX_ORDER_TOTAL_MINOR,
+  MAX_SEATS_PER_ORDER,
   MAX_SEAT_PRICE_MINOR,
 } from '../../packages/event-contracts/dist/index.js';
 import { ORDER_HOLD_DURATION_MS } from '../../services/booking/dist/orders/reserve.js';
@@ -58,25 +59,25 @@ test('reserve snapshots authoritative prices and replays the original result aft
   assert.equal((await request('/api/v1/orders?page=10001', buyer)).status, 422);
 });
 
-test('six seats at the maximum price reach the database ceiling and a seventh is rejected', async () => {
-  const sale = await seedSale(fixture.db, { seats: 7 });
+test('the maximum number of seats at the maximum price is accepted and one more is rejected', async () => {
+  const sale = await seedSale(fixture.db, { seats: MAX_SEATS_PER_ORDER + 1 });
   await fixture.db.seatInventory.updateMany({
     where: { saleId: sale.id },
     data: { priceMinor: MAX_SEAT_PRICE_MINOR },
   });
-  const seatIds = Array.from({ length: 7 }, (_, index) => `r1-s${index + 1}`);
+  const seatIds = Array.from({ length: MAX_SEATS_PER_ORDER + 1 }, (_, i) => `r1-s${i + 1}`);
   const overflow = await reserve(buyer, sale.id, seatIds);
   assert.equal(overflow.status, 422);
   assert.equal(overflow.body.code, 'VALIDATION_FAILED');
   assert.equal(await fixture.db.order.count({ where: { saleId: sale.id } }), 0);
-  const accepted = await reserve(buyer, sale.id, seatIds.slice(0, 6));
+  const accepted = await reserve(buyer, sale.id, seatIds.slice(0, MAX_SEATS_PER_ORDER));
   assert.equal(accepted.status, 201, JSON.stringify(accepted.body));
-  assert.equal(accepted.body.items.length, 6);
+  assert.equal(accepted.body.items.length, MAX_SEATS_PER_ORDER);
   assert.equal(accepted.body.totalMinor, MAX_ORDER_TOTAL_MINOR);
   assert.equal(
     (
       await fixture.db.seatInventory.findUniqueOrThrow({
-        where: { saleId_seatId: { saleId: sale.id, seatId: 'r1-s7' } },
+        where: { saleId_seatId: { saleId: sale.id, seatId: seatIds.at(-1) } },
       })
     ).state,
     'AVAILABLE',
@@ -87,8 +88,8 @@ test('identity, invalid selection, forged price and wrong event never mutate inv
   const sale = await seedSale(fixture.db);
   for (const token of [
     undefined,
-    await identity.token('x', { aud: 'eventflow-catalog' }),
-    await identity.token('x', { azp: 'eventflow-policy' }),
+    await identity.token('x', { aud: 'eventflow-events' }),
+    await identity.token('x', { azp: 'eventflow-ticket-delivery' }),
   ])
     assert.equal((await reserve(token, sale.id, ['r1-s1'])).status, 401);
   for (const seats of [[], ['r1-s1', 'r1-s1'], ['r2-s1']])

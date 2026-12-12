@@ -267,6 +267,11 @@ summary:focus-visible {
   font-size: 14px;
   line-height: 1.6;
 }
+.event-place {
+  margin: 6px 0 0;
+  color: var(--site-muted);
+  font-size: 14px;
+}
 .event-price {
   color: var(--site-dark);
   font-weight: 750;

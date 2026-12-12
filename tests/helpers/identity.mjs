@@ -16,7 +16,6 @@ export async function testIdentity() {
       const roles = {
         'eventflow-payments': 'booking-payments',
         'eventflow-ticket-delivery': 'booking-ticket-delivery',
-        'eventflow-policy': 'policy-check',
       };
       if (!Object.hasOwn(roles, client) || fields.clientSecret !== serviceSecret) {
         res.writeHead(401);

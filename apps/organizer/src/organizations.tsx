@@ -61,15 +61,25 @@ export function Organizations({
   );
 }
 
+const managerSections = [
+  { key: 'events', label: 'Eventi' },
+  { key: 'orders', label: 'Ordini' },
+  { key: 'statistics', label: 'Statistiche' },
+  { key: 'team', label: 'Staff' },
+] as const;
+type Section = (typeof managerSections)[number]['key'];
+
 function Organization({ id }: { id: string }) {
   const org = useQuery({
     queryKey: ['organization', id],
     queryFn: async () =>
       unwrap(await api.client.GET('/api/v1/organizations/{id}', { params: { path: { id } } })),
   });
-  const [tab, setTab] = useState<'events' | 'team' | 'statistics' | 'orders'>('events');
+  const [tab, setTab] = useState<Section>('events');
   if (org.isPending) return <Loading />;
   if (org.error || !org.data) return <ErrorMessage error={org.error} />;
+  // L'addetto ha una sola area: gli eventi a cui è assegnato.
+  const sections = org.data.role === 'OWNER' ? managerSections : [];
   return (
     <section className="panel">
       <div className="section-heading">
@@ -78,36 +88,16 @@ function Organization({ id }: { id: string }) {
           <Badge>{roles[org.data.role]}</Badge>
         </div>
       </div>
-      <nav className="section-tabs" aria-label="Sezioni dell’organizzazione">
-        {org.data.role !== 'STAFF' && (
+      <nav className="section-tabs" aria-label="Sezioni dell’organizzatore">
+        {sections.map(({ key, label }) => (
           <Button
-            variant={tab === 'orders' ? 'primary' : 'secondary'}
-            onClick={() => setTab('orders')}
+            key={key}
+            variant={tab === key ? 'primary' : 'secondary'}
+            onClick={() => setTab(key)}
           >
-            Ordini
+            {label}
           </Button>
-        )}
-        {org.data.role !== 'STAFF' && (
-          <Button
-            variant={tab === 'statistics' ? 'primary' : 'secondary'}
-            onClick={() => setTab('statistics')}
-          >
-            Statistiche
-          </Button>
-        )}
-        {org.data.role !== 'STAFF' && (
-          <Button
-            variant={tab === 'events' ? 'primary' : 'secondary'}
-            onClick={() => setTab('events')}
-          >
-            Eventi
-          </Button>
-        )}
-        {org.data.role === 'OWNER' && (
-          <Button variant={tab === 'team' ? 'primary' : 'secondary'} onClick={() => setTab('team')}>
-            Staff
-          </Button>
-        )}
+        ))}
       </nav>
       {org.data.role === 'STAFF' ? (
         // L'addetto lavora solo con gli eventi assegnati, serviti da Ticket (UC-ACS-01).
@@ -116,10 +106,10 @@ function Organization({ id }: { id: string }) {
         <OrganizerOrders key={id} id={id} />
       ) : tab === 'statistics' ? (
         <SalesStatistics key={id} id={id} />
-      ) : tab === 'team' && org.data.role === 'OWNER' ? (
-        <Team id={id} />
+      ) : tab === 'team' ? (
+        <Team />
       ) : (
-        <Events id={id} role={org.data.role} onOpenTeam={() => setTab('team')} />
+        <Events id={id} onOpenTeam={() => setTab('team')} />
       )}
     </section>
   );

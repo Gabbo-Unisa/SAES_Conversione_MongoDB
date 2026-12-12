@@ -22,9 +22,10 @@ fermano; `stripe` resta acceso solo se hai configurato Stripe (vedi la sezione 6
 | `s3` | Archivio delle locandine degli eventi (SeaweedFS) |
 | `mailpit` | Cattura le email di prova (casella sotto `/mail`) |
 | `stripe-secret` | Chiede a Stripe il segreto dei webhook, se Stripe è configurato; poi si ferma |
-| `setup` | Prepara MongoDB, crea le tabelle di PostgreSQL (migrazioni), il primo amministratore e gli account di prova; poi si ferma |
+| `setup` | Prepara MongoDB, crea le tabelle di PostgreSQL (migrazioni), le categorie di evento iniziali, il primo amministratore e gli account di prova; poi si ferma |
 | `identity` | Account, accesso, registrazione e accesso con Google (Better Auth), token per i servizi |
-| `catalog`, `booking`, `payments`, `tickets` | I microservizi di EventFlow |
+| `events` | Eventi, luoghi, categorie di evento, catalogo pubblico e, per ora, statistiche di vendita |
+| `booking`, `payments`, `tickets` | Prenotazioni e ordini, pagamenti, biglietti e ingressi |
 | `bff` | L'API Gateway dell'architettura: sessioni, token, smistamento, limiti di richieste e aggiornamenti in tempo reale (contatori su MongoDB) |
 | `storefront` | Sito dei clienti (Next.js) |
 | `organizer` | Area di organizzatori e staff (React + Vite) |
@@ -158,7 +159,7 @@ Apri `SITE_URL` nel browser (per esempio `http://192.168.1.50:8080`).
 |---|---|
 | `/` | Catalogo degli eventi e acquisto dei biglietti |
 | `/organizer/` | Area di organizzatori e staff (eventi, posti, ordini, staff, varco) |
-| `/organizer/admin` | Area dell'amministratore della piattaforma (organizzatori) |
+| `/organizer/admin` | Area dell'amministratore della piattaforma (organizzatori, eventi, categorie) |
 | `/orders` | Ordini e biglietti del cliente |
 | `/mail/` | Casella delle email di prova (biglietti emessi) |
 | `/api/v1/docs` | Documentazione delle API (Swagger) |
@@ -193,12 +194,14 @@ docker compose run --rm --no-deps secrets cat /config/demo-users.json
 
 1. L'amministratore entra in `/organizer/admin` e registra l'organizzatore con il suo gestore. Il
    sito mostra una volta sola la password temporanea del gestore, che la cambia al primo accesso.
-   Il gestore entra in `/organizer/` e crea un evento.
-2. In "Configura la vendita" imposta luogo, date, categorie di biglietto con i prezzi e la mappa
+   Le categorie di evento («Concerti», «Teatro»…) ci sono già: l'amministratore le cambia quando
+   vuole. Il gestore entra in `/organizer/`, crea un evento e ne sceglie la categoria.
+2. In "Configura la vendita" imposta luogo (anche uno già usato), date, categorie di biglietto con i prezzi e la mappa
    dei posti. La sala è divisa in settori (fino a 40 settori e 20.000 posti): nella mappa
    generale aggiunge e sposta i settori, poi apre un settore per assegnare le categorie ai posti.
    Carica la locandina e scrive la descrizione.
-3. "Pubblica": l'evento compare nel catalogo quando i posti sono pronti per la vendita.
+3. "Pubblica": il sito mostra cosa manca oppure il riepilogo da confermare. L'evento compare nel
+   catalogo quando i posti sono pronti per la vendita. Poi diventa da solo In corso e Concluso.
 4. Il cliente apre l'evento e vede la mappa generale. Clicca su un settore, si apre la mappa del
    settore, e sceglie da 1 a 4 posti. I posti restano riservati per 10 minuti; nel frattempo
    nessun altro può prenderli.
@@ -279,6 +282,8 @@ Cosa controllano i 14 test (8 sulle prenotazioni, 6 sugli ingressi):
 
 ```bash
 docker compose run --rm test-mongo
+docker compose run --rm test-events
+docker compose run --rm test-pubblicazione
 docker compose run --rm test-tickets
 docker compose run --rm test-identity
 docker compose run --rm test-realtime
@@ -286,6 +291,10 @@ docker compose run --rm test-realtime
 
 - `test-mongo` controlla il replica set di MongoDB, l'isolamento dei database dei servizi,
   transazioni, outbox e inbox.
+- `test-events` controlla Event: categorie, bozze, pubblicazione, stati automatici, catalogo, ricerca
+  dell'amministratore, locandine, statistiche e trasferimento del vecchio catalogo.
+- `test-pubblicazione` controlla Event e Booking insieme: guasti, messaggi persi e ripetuti, mappa
+  dei posti uguale nei due servizi.
 - `test-tickets` controlla Ticket: ingressi, staff degli eventi, emissione dei biglietti, coda
   delle email e API con i token. Ogni file usa un database MongoDB temporaneo e code RabbitMQ
   separate, cancellati alla fine.

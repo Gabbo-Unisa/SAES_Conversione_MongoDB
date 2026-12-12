@@ -5,7 +5,7 @@
     "storefront": 3000,
     "organizer": 3001,
     "bff": 4000,
-    "catalog": 4001,
+    "events": 4001,
     "booking": 4002,
     "payments": 4003,
     "tickets": 4004,

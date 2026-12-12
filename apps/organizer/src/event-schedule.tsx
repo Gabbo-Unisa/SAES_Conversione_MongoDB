@@ -6,8 +6,6 @@ export const dateLabels = {
   endsAt: 'Fine dell’evento',
   salesStartsAt: 'Inizio della vendita',
   salesEndsAt: 'Fine della vendita',
-  admissionStartsAt: 'Apertura dei varchi',
-  admissionEndsAt: 'Chiusura dei varchi',
 } as const;
 export type DateField = keyof typeof dateLabels;
 export type LocalDate = { value: string; offset: string };

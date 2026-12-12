@@ -31,30 +31,15 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  '/api/v1/organizations/{id}/audit': {
+  '/api/v1/organizations/{id}/venues': {
     parameters: {
       query?: never;
       header?: never;
       path?: never;
       cookie?: never;
     };
-    get: operations['listAudit'];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/organizations/{id}/members': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get: operations['listMembers'];
+    /** @description UC-EVT-01, flusso 3b: luoghi già usati dall’organizzatore. */
+    get: operations['listVenues'];
     put?: never;
     post?: never;
     delete?: never;
@@ -70,9 +55,10 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get: operations['listDrafts'];
+    get: operations['listOrganizerEvents'];
     put?: never;
-    post: operations['createDraft'];
+    /** @description UC-EVT-01: l’evento nasce in Bozza e può essere incompleto. */
+    post: operations['createEvent'];
     delete?: never;
     options?: never;
     head?: never;
@@ -86,13 +72,14 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get: operations['getDraft'];
+    get: operations['getOrganizerEvent'];
     put?: never;
     post?: never;
     delete?: never;
     options?: never;
     head?: never;
-    patch: operations['updateDraft'];
+    /** @description UC-EVT-02: titolo, descrizione e categoria. */
+    patch: operations['updateEvent'];
     trace?: never;
   };
   '/api/v1/organizations/{id}/events/{eventId}/configuration': {
@@ -103,7 +90,8 @@ export interface paths {
       cookie?: never;
     };
     get?: never;
-    put: operations['configureDraft'];
+    /** @description Luogo, date, categorie di biglietto e posti. */
+    put: operations['configureEvent'];
     post?: never;
     delete?: never;
     options?: never;
@@ -127,22 +115,6 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  '/api/v1/covers/{id}': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get: operations['publicCover'];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
   '/api/v1/organizations/{id}/events/{eventId}/publication': {
     parameters: {
       query?: never;
@@ -150,57 +122,10 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get?: never;
+    /** @description UC-EVT-04, passi 2-3: cosa manca per pubblicare, oppure il riepilogo da confermare. */
+    get: operations['checkPublication'];
     put?: never;
     post: operations['publishEvent'];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/organizations/{id}/events/{eventId}/availability': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put: operations['changeSaleAvailability'];
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/events': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get: operations['listPublicEvents'];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/events/{id}': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get: operations['getPublicEvent'];
-    put?: never;
-    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -223,6 +148,22 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/organizations/{id}/events/{eventId}/availability': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put: operations['changeSaleAvailability'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/organizations/{id}/statistics': {
     parameters: {
       query?: never;
@@ -231,6 +172,172 @@ export interface paths {
       cookie?: never;
     };
     get: operations['getSalesStatistics'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/event-categories': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** @description Le categorie che un organizzatore può scegliere: solo quelle attive. */
+    get: operations['listActiveCategories'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/covers/{id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['publicCover'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/events': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** @description UC-CAT-01: eventi Pubblicati e In corso. Il sito usa la ricerca del gateway, che chiama questa. */
+    get: operations['listPublicEvents'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/events/{id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** @description UC-CAT-01, passo 5. */
+    get: operations['getPublicEvent'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/admin/categories': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** @description UC-ADM-02. */
+    get: operations['listCategories'];
+    put?: never;
+    post: operations['createCategory'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/admin/categories/{categoryId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /** @description Solo se nessun evento già pubblicato la usa. */
+    delete: operations['deleteCategory'];
+    options?: never;
+    head?: never;
+    patch: operations['updateCategory'];
+    trace?: never;
+  };
+  '/api/v1/admin/categories/{categoryId}/deactivate': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations['deactivateCategory'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/admin/categories/{categoryId}/reactivate': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations['reactivateCategory'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/admin/events': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** @description UC-ADM-04: eventi di tutti gli organizzatori, mai le bozze. */
+    get: operations['searchPlatformEvents'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/admin/events/{eventId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['getPlatformEvent'];
     put?: never;
     post?: never;
     delete?: never;
@@ -426,86 +533,6 @@ export interface paths {
     get: operations['subscribeOrganizerOrderUpdates'];
     put?: never;
     post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/ops/access': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get: operations['operatorAccess'];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/ops/issues': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get: operations['operatorOverview'];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/ops/issues/{service}': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get: operations['operatorIssues'];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/ops/issues/{service}/{kind}/{id}': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get: operations['operatorDetail'];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/ops/issues/{service}/{kind}/{id}/recover': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    post: operations['operatorRecover'];
     delete?: never;
     options?: never;
     head?: never;
@@ -876,69 +903,19 @@ export interface components {
         [key: string]: string[];
       };
     };
-    /** @enum {string} */
-    Role: 'OWNER' | 'MANAGER' | 'STAFF';
+    /**
+     * @description OWNER: gestore; STAFF: addetto agli ingressi.
+     * @enum {string}
+     */
+    Role: 'OWNER' | 'STAFF';
     Organization: {
       /** Format: uuid */
       id: string;
       name: string;
       role: components['schemas']['Role'];
     };
-    Member: {
-      userSubject: string;
-      /** Format: email */
-      email: string;
-      role: components['schemas']['Role'];
-      givenName: string | null;
-      familyName: string | null;
-      /** @description Codice dell'addetto (UC-STF-01), assegnato da Identity. */
-      staffCode: string | null;
-      /** @description False per gli addetti disattivati. */
-      active: boolean;
-    };
-    Draft: {
-      /** Format: uuid */
-      id: string;
-      /** Format: uuid */
-      organizationId: string;
-      title: string;
-      description: string;
-      /** Format: date-time */
-      createdAt: string;
-      revision: number;
-      configuration: components['schemas']['EventConfiguration'] | null;
-      /** Format: uuid */
-      coverId: string | null;
-      publication?: components['schemas']['Publication'] | null;
-    };
-    DraftInput: {
-      title: string;
-      description?: string;
-    };
-    AuditEntry: {
-      /** Format: uuid */
-      id: string;
-      /** Format: uuid */
-      organizationId: string;
-      actorSubject: string;
-      action: string;
-      targetId: string;
-      details: {
-        [key: string]: unknown;
-      };
-      /** Format: date-time */
-      createdAt: string;
-    };
-    PolicyQuery: {
-      actorSubject: string;
-      /** Format: uuid */
-      organizationId: string;
-      /** Format: uuid */
-      eventId?: string;
-      /** @enum {string} */
-      action: 'events:read' | 'events:write' | 'members:manage' | 'check-in' | 'orders:refund';
-    };
     EventConfiguration: {
+      venueName: string;
       city: string;
       address: string;
       timeZone: string;
@@ -950,10 +927,6 @@ export interface components {
       salesStartsAt: string;
       /** Format: date-time */
       salesEndsAt: string;
-      /** Format: date-time */
-      admissionStartsAt: string;
-      /** Format: date-time */
-      admissionEndsAt: string;
       /** @enum {string} */
       currency: 'EUR';
       categories: {
@@ -961,23 +934,9 @@ export interface components {
         name: string;
         priceMinor: number;
       }[];
-      layout: {
-        rows: number;
-        columns: number;
-        defaultCategoryId: string;
-        overrides: {
-          sectorId?: string;
-          row: number;
-          number: number;
-          categoryId: string;
-          disabled: boolean;
-        }[];
-        map?: components['schemas']['VenueMap'];
-      };
+      layout: components['schemas']['EventLayout'];
     };
     Publication: {
-      /** Format: uuid */
-      eventId: string;
       /** @constant */
       version: 1;
       /** @enum {string} */
@@ -993,33 +952,7 @@ export interface components {
       acknowledgedVersion: number;
       attempt: number;
       /** @enum {string|null} */
-      failureCode: 'SNAPSHOT_CONFLICT' | 'INVALID_SNAPSHOT' | null;
-    };
-    PublicEvent: {
-      /** Format: uuid */
-      id: string;
-      title: string;
-      description: string;
-      city: string;
-      address: string;
-      timeZone: string;
-      localDate: string;
-      currency: string;
-      /** Format: uuid */
-      coverId: string | null;
-      /** Format: date-time */
-      startsAt: string;
-      /** Format: date-time */
-      endsAt: string;
-      minPriceMinor: number;
-      capacity: number;
-    };
-    PublicEventPage: {
-      events: components['schemas']['PublicEvent'][];
-      total: number;
-      page: number;
-      pageSize: number;
-      pages: number;
+      failureCode: 'SNAPSHOT_CONFLICT' | 'INVALID_SNAPSHOT' | 'INTERRUPTED' | null;
     };
     SalesMetrics: {
       capacity: number;
@@ -1122,6 +1055,248 @@ export interface components {
          */
         shape?: 'rect' | 'curved';
       }[];
+    };
+    /** @enum {string} */
+    EventState: 'BOZZA' | 'PUBBLICATO' | 'IN_CORSO' | 'CONCLUSO';
+    /** @enum {string} */
+    PublishedEventState: 'PUBBLICATO' | 'IN_CORSO' | 'CONCLUSO';
+    EventLayout: {
+      rows: number;
+      columns: number;
+      defaultCategoryId: string;
+      overrides: {
+        sectorId?: string;
+        row: number;
+        number: number;
+        categoryId: string;
+        disabled: boolean;
+      }[];
+      map?: components['schemas']['VenueMap'];
+    };
+    SavedConfiguration: {
+      venueName: string;
+      city: string;
+      address: string;
+      timeZone: string;
+      /** Format: date-time */
+      startsAt: string;
+      /** Format: date-time */
+      endsAt: string;
+      /** Format: date-time */
+      salesStartsAt: string;
+      /** Format: date-time */
+      salesEndsAt: string;
+      /** @enum {string} */
+      currency: 'EUR';
+      categories: {
+        id: string;
+        name: string;
+        priceMinor: number;
+      }[];
+    };
+    EventCategoryRef: {
+      /** Format: uuid */
+      id: string;
+      name: string;
+      active: boolean;
+    };
+    OrganizerEvent: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      organizationId: string;
+      title: string;
+      description: string;
+      state: components['schemas']['EventState'];
+      categoryId: string | null;
+      category: components['schemas']['EventCategoryRef'] | null;
+      coverId: string | null;
+      revision: number;
+      configuration: components['schemas']['SavedConfiguration'] | null;
+      publication: components['schemas']['Publication'] | null;
+      /** Format: date-time */
+      createdAt: string;
+    };
+    OrganizerEventDetail: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      organizationId: string;
+      title: string;
+      description: string;
+      state: components['schemas']['EventState'];
+      categoryId: string | null;
+      category: components['schemas']['EventCategoryRef'] | null;
+      coverId: string | null;
+      revision: number;
+      configuration: components['schemas']['EventConfiguration'] | null;
+      publication: components['schemas']['Publication'] | null;
+      /** Format: date-time */
+      createdAt: string;
+    };
+    EventInput: {
+      title: string;
+      description?: string;
+      /** @description Assente: la categoria resta com’è. null: nessuna categoria. */
+      categoryId?: string | null;
+    };
+    Venue: {
+      name: string;
+      city: string;
+      address: string;
+      timeZone: string;
+    };
+    TicketCategory: {
+      id: string;
+      name: string;
+      priceMinor: number;
+      seats: number;
+    };
+    PublicationCheck: {
+      revision: number;
+      problems: {
+        /** @enum {string} */
+        section: 'details' | 'cover' | 'sales';
+        message: string;
+      }[];
+      summary: {
+        title: string;
+        description: string;
+        categoryName: string;
+        venueName: string;
+        city: string;
+        address: string;
+        timeZone: string;
+        /** Format: date-time */
+        startsAt: string;
+        /** Format: date-time */
+        endsAt: string;
+        /** Format: date-time */
+        salesStartsAt: string;
+        /** Format: date-time */
+        salesEndsAt: string;
+        /** @enum {string} */
+        currency: 'EUR';
+        categories: components['schemas']['TicketCategory'][];
+        capacity: number;
+      } | null;
+    };
+    PublicEvent: {
+      /** Format: uuid */
+      id: string;
+      title: string;
+      description: string;
+      state: components['schemas']['PublishedEventState'];
+      organizer: {
+        /** Format: uuid */
+        id: string;
+        name: string;
+      };
+      category: {
+        /** Format: uuid */
+        id: string;
+        name: string;
+      };
+      venueName: string;
+      city: string;
+      address: string;
+      timeZone: string;
+      /** Format: date-time */
+      startsAt: string;
+      /** Format: date-time */
+      endsAt: string;
+      /** Format: date */
+      localDate: string;
+      minPriceMinor: number;
+      /** @constant */
+      currency: 'EUR';
+      capacity: number;
+      coverId: string | null;
+    };
+    PublicEventDetail: {
+      /** Format: uuid */
+      id: string;
+      title: string;
+      description: string;
+      state: components['schemas']['PublishedEventState'];
+      organizer: {
+        /** Format: uuid */
+        id: string;
+        name: string;
+      };
+      category: {
+        /** Format: uuid */
+        id: string;
+        name: string;
+      };
+      venueName: string;
+      city: string;
+      address: string;
+      timeZone: string;
+      /** Format: date-time */
+      startsAt: string;
+      /** Format: date-time */
+      endsAt: string;
+      /** Format: date */
+      localDate: string;
+      minPriceMinor: number;
+      /** @constant */
+      currency: 'EUR';
+      capacity: number;
+      coverId: string | null;
+      /** Format: date-time */
+      salesStartsAt: string;
+      /** Format: date-time */
+      salesEndsAt: string;
+      ticketCategories: components['schemas']['TicketCategory'][];
+    };
+    PlatformEventPage: {
+      events: components['schemas']['PublicEvent'][];
+      total: number;
+      page: number;
+      pageSize: number;
+      pages: number;
+    };
+    EventCategory: {
+      /** Format: uuid */
+      id: string;
+      name: string;
+      description: string;
+      active: boolean;
+      publishedEvents: number;
+    };
+    EventCategoryInput: {
+      name: string;
+      description?: string;
+    };
+    SearchPage: {
+      events: components['schemas']['PublicEvent'][];
+      total: number;
+      page: number;
+      pageSize: number;
+      pages: number;
+      facets: {
+        cities: {
+          value: string;
+          count: number;
+        }[];
+        categories: {
+          /** Format: uuid */
+          id: string;
+          name: string;
+          count: number;
+        }[];
+        organizers: {
+          /** Format: uuid */
+          id: string;
+          name: string;
+          count: number;
+        }[];
+        price: {
+          min: number | null;
+          max: number | null;
+        };
+      };
     };
     PublicSale: {
       /** Format: uuid */
@@ -1268,121 +1443,6 @@ export interface components {
       /** @enum {string} */
       kind: 'ready' | 'changed' | 'heartbeat';
     };
-    OpsAccess: {
-      canRecover: boolean;
-    };
-    OpsIssue: {
-      id: string;
-      /** @enum {string} */
-      kind: 'payment' | 'refund' | 'webhook' | 'mail';
-      state: string;
-      code: string | null;
-      /** Format: uuid */
-      orderId: string | null;
-      /** Format: date-time */
-      recordedAt: string;
-      traceId: string | null;
-    };
-    OpsPage: {
-      items: components['schemas']['OpsIssue'][];
-      nextCursor: string | null;
-    };
-    OpsOverview: {
-      sources: (components['schemas']['OpsPage'] & {
-        /** @enum {string} */
-        service: 'payments' | 'catalog';
-        available: boolean;
-      })[];
-    };
-    OpsAction: {
-      /** Format: uuid */
-      key: string;
-      actor: string;
-      /** @enum {string} */
-      actorType: 'HUMAN' | 'SERVICE';
-      reason: string | null;
-      /** Format: date-time */
-      createdAt: string;
-      traceId: string | null;
-    };
-    OpsOrder: {
-      id: string;
-      saleId: string;
-      state: string;
-      totalMinor: number;
-      currency: string;
-      seatCount: number;
-    };
-    OpsDetail: {
-      issue: components['schemas']['OpsIssue'];
-      version: string;
-      recoverable: boolean;
-      facts: {
-        amountMinor?: number;
-        currency?: string;
-        bookingState?: string;
-        attempts: number;
-        nextRunAt: string | null;
-      };
-      actions: components['schemas']['OpsAction'][];
-      order: components['schemas']['OpsOrder'] | null;
-      /** @enum {string} */
-      orderStatus: 'available' | 'missing' | 'unavailable' | 'none';
-      traceUrl: string | null;
-    };
-    OpsRecovery: {
-      reason: string;
-      version: string;
-    };
-    OpsError: {
-      code: string;
-      message: string;
-      requestId: string;
-      retryable: boolean;
-      fieldErrors?: {
-        [key: string]: string[];
-      };
-    };
-    SearchPage: {
-      events: {
-        /** Format: uuid */
-        id: string;
-        title: string;
-        description: string;
-        city: string;
-        address: string;
-        timeZone: string;
-        /** Format: date-time */
-        startsAt: string;
-        /** Format: date-time */
-        endsAt: string;
-        /** Format: date */
-        localDate: string;
-        minPriceMinor: number;
-        /** @constant */
-        currency: 'EUR';
-        capacity: number;
-        coverId: string | null;
-      }[];
-      total: number;
-      page: number;
-      pageSize: number;
-      pages: number;
-      facets: {
-        cities: {
-          value: string;
-          count: number;
-        }[];
-        price: {
-          min: number | null;
-          max: number | null;
-        };
-      };
-      /** @enum {string} */
-      source: 'search' | 'catalog';
-      limited: boolean;
-      searchProof?: string;
-    };
     SearchSuggestions: {
       suggestions: {
         /** Format: uuid */
@@ -1390,7 +1450,6 @@ export interface components {
         title: string;
         city: string;
       }[];
-      limited: boolean;
     };
     PaymentAttemptReference: {
       /** Format: uuid */
@@ -1682,7 +1741,7 @@ export interface operations {
       };
     };
   };
-  listAudit: {
+  listVenues: {
     parameters: {
       query?: never;
       header?: never;
@@ -1700,7 +1759,7 @@ export interface operations {
         };
         content: {
           'application/json': {
-            entries: components['schemas']['AuditEntry'][];
+            venues: components['schemas']['Venue'][];
           };
         };
       };
@@ -1715,7 +1774,7 @@ export interface operations {
       };
     };
   };
-  listMembers: {
+  listOrganizerEvents: {
     parameters: {
       query?: never;
       header?: never;
@@ -1733,7 +1792,7 @@ export interface operations {
         };
         content: {
           'application/json': {
-            members: components['schemas']['Member'][];
+            events: components['schemas']['OrganizerEvent'][];
           };
         };
       };
@@ -1748,40 +1807,7 @@ export interface operations {
       };
     };
   };
-  listDrafts: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        id: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Success */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': {
-            events: components['schemas']['Draft'][];
-          };
-        };
-      };
-      /** @description Request failed */
-      default: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['ApiError'];
-        };
-      };
-    };
-  };
-  createDraft: {
+  createEvent: {
     parameters: {
       query?: never;
       header?: never;
@@ -1792,7 +1818,7 @@ export interface operations {
     };
     requestBody: {
       content: {
-        'application/json': components['schemas']['DraftInput'];
+        'application/json': components['schemas']['EventInput'];
       };
     };
     responses: {
@@ -1802,7 +1828,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/json': components['schemas']['Draft'];
+          'application/json': components['schemas']['OrganizerEventDetail'];
         };
       };
       /** @description Request failed */
@@ -1816,7 +1842,7 @@ export interface operations {
       };
     };
   };
-  getDraft: {
+  getOrganizerEvent: {
     parameters: {
       query?: never;
       header?: never;
@@ -1834,7 +1860,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/json': components['schemas']['Draft'];
+          'application/json': components['schemas']['OrganizerEventDetail'];
         };
       };
       /** @description Request failed */
@@ -1848,7 +1874,7 @@ export interface operations {
       };
     };
   };
-  updateDraft: {
+  updateEvent: {
     parameters: {
       query?: never;
       header?: never;
@@ -1860,7 +1886,7 @@ export interface operations {
     };
     requestBody: {
       content: {
-        'application/json': components['schemas']['DraftInput'];
+        'application/json': components['schemas']['EventInput'];
       };
     };
     responses: {
@@ -1870,7 +1896,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/json': components['schemas']['Draft'];
+          'application/json': components['schemas']['OrganizerEventDetail'];
         };
       };
       /** @description Request failed */
@@ -1884,7 +1910,7 @@ export interface operations {
       };
     };
   };
-  configureDraft: {
+  configureEvent: {
     parameters: {
       query?: never;
       header?: never;
@@ -1909,7 +1935,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/json': components['schemas']['Draft'];
+          'application/json': components['schemas']['OrganizerEventDetail'];
         };
       };
       /** @description Request failed */
@@ -1980,7 +2006,11 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/json': components['schemas']['Draft'];
+          'application/json': {
+            /** Format: uuid */
+            coverId: string;
+            revision: number;
+          };
         };
       };
       /** @description Request failed */
@@ -1994,24 +2024,25 @@ export interface operations {
       };
     };
   };
-  publicCover: {
+  checkPublication: {
     parameters: {
       query?: never;
       header?: never;
       path: {
         id: string;
+        eventId: string;
       };
       cookie?: never;
     };
     requestBody?: never;
     responses: {
-      /** @description Validated WebP image */
+      /** @description Success */
       200: {
         headers: {
           [name: string]: unknown;
         };
         content: {
-          'image/webp': Blob;
+          'application/json': components['schemas']['PublicationCheck'];
         };
       };
       /** @description Request failed */
@@ -2039,6 +2070,46 @@ export interface operations {
       content: {
         'application/json': {
           revision: number;
+        };
+      };
+    };
+    responses: {
+      /** @description Publication requested or existing publication */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Publication'];
+        };
+      };
+      /** @description Request failed */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+    };
+  };
+  retryPublication: {
+    parameters: {
+      query?: never;
+      header: {
+        'Idempotency-Key': string;
+      };
+      path: {
+        id: string;
+        eventId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          expectedAttempt: number;
         };
       };
     };
@@ -2102,16 +2173,46 @@ export interface operations {
       };
     };
   };
-  listPublicEvents: {
+  getSalesStatistics: {
     parameters: {
       query?: {
-        q?: string;
-        city?: string;
+        eventId?: string;
         from?: string;
         to?: string;
         page?: number;
         pageSize?: number;
       };
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Success */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SalesStatistics'];
+        };
+      };
+      /** @description Request failed */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+    };
+  };
+  listActiveCategories: {
+    parameters: {
+      query?: never;
       header?: never;
       path?: never;
       cookie?: never;
@@ -2124,7 +2225,86 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/json': components['schemas']['PublicEventPage'];
+          'application/json': {
+            categories: {
+              /** Format: uuid */
+              id: string;
+              name: string;
+              description: string;
+            }[];
+          };
+        };
+      };
+      /** @description Request failed */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+    };
+  };
+  publicCover: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Validated WebP image */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'image/webp': Blob;
+        };
+      };
+      /** @description Request failed */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+    };
+  };
+  listPublicEvents: {
+    parameters: {
+      query?: {
+        q?: string;
+        city?: string;
+        categoryId?: string;
+        organizerId?: string;
+        from?: string;
+        to?: string;
+        minPriceMinor?: number;
+        maxPriceMinor?: number;
+        sort?: 'relevance' | 'date' | 'price_asc' | 'price_desc';
+        page?: number;
+        pageSize?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Public discovery result */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SearchPage'];
         };
       };
       /** @description Request failed */
@@ -2155,7 +2335,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/json': components['schemas']['PublicEvent'];
+          'application/json': components['schemas']['PublicEventDetail'];
         };
       };
       /** @description Request failed */
@@ -2169,33 +2349,57 @@ export interface operations {
       };
     };
   };
-  retryPublication: {
+  listCategories: {
     parameters: {
       query?: never;
-      header: {
-        'Idempotency-Key': string;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Success */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            categories: components['schemas']['EventCategory'][];
+          };
+        };
       };
-      path: {
-        id: string;
-        eventId: string;
+      /** @description Request failed */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiError'];
+        };
       };
+    };
+  };
+  createCategory: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
       cookie?: never;
     };
     requestBody: {
       content: {
-        'application/json': {
-          expectedAttempt: number;
-        };
+        'application/json': components['schemas']['EventCategoryInput'];
       };
     };
     responses: {
-      /** @description Publication requested or existing publication */
+      /** @description Success */
       201: {
         headers: {
           [name: string]: unknown;
         };
         content: {
-          'application/json': components['schemas']['Publication'];
+          'application/json': components['schemas']['EventCategory'];
         };
       };
       /** @description Request failed */
@@ -2209,18 +2413,12 @@ export interface operations {
       };
     };
   };
-  getSalesStatistics: {
+  deleteCategory: {
     parameters: {
-      query?: {
-        eventId?: string;
-        from?: string;
-        to?: string;
-        page?: number;
-        pageSize?: number;
-      };
+      query?: never;
       header?: never;
       path: {
-        id: string;
+        categoryId: string;
       };
       cookie?: never;
     };
@@ -2232,7 +2430,176 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/json': components['schemas']['SalesStatistics'];
+          'application/json': {
+            /** @constant */
+            deleted: true;
+          };
+        };
+      };
+      /** @description Request failed */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+    };
+  };
+  updateCategory: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        categoryId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['EventCategoryInput'];
+      };
+    };
+    responses: {
+      /** @description Success */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['EventCategory'];
+        };
+      };
+      /** @description Request failed */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+    };
+  };
+  deactivateCategory: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        categoryId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Success */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['EventCategory'];
+        };
+      };
+      /** @description Request failed */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+    };
+  };
+  reactivateCategory: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        categoryId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Success */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['EventCategory'];
+        };
+      };
+      /** @description Request failed */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+    };
+  };
+  searchPlatformEvents: {
+    parameters: {
+      query?: {
+        q?: string;
+        organizerId?: string;
+        categoryId?: string;
+        state?: components['schemas']['PublishedEventState'];
+        from?: string;
+        to?: string;
+        page?: number;
+        pageSize?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Success */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PlatformEventPage'];
+        };
+      };
+      /** @description Request failed */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+    };
+  };
+  getPlatformEvent: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        eventId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Success */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PublicEventDetail'];
         };
       };
       /** @description Request failed */
@@ -2659,410 +3026,13 @@ export interface operations {
       };
     };
   };
-  operatorAccess: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Verified operator capabilities */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['OpsAccess'];
-        };
-      };
-      /** @description Operator request rejected or temporarily unavailable */
-      401: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['OpsError'];
-        };
-      };
-      /** @description Operator request rejected or temporarily unavailable */
-      403: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['OpsError'];
-        };
-      };
-      /** @description Operator request rejected or temporarily unavailable */
-      404: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['OpsError'];
-        };
-      };
-      /** @description Operator request rejected or temporarily unavailable */
-      409: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['OpsError'];
-        };
-      };
-      /** @description Operator request rejected or temporarily unavailable */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['OpsError'];
-        };
-      };
-      /** @description Operator request rejected or temporarily unavailable */
-      503: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['OpsError'];
-        };
-      };
-    };
-  };
-  operatorOverview: {
-    parameters: {
-      query?: {
-        limit?: number;
-        kind?: 'payment' | 'refund' | 'webhook' | 'mail';
-        orderId?: string;
-        cursor?: string;
-      };
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Operator view */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['OpsOverview'];
-        };
-      };
-      /** @description Operator request rejected or temporarily unavailable */
-      401: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['OpsError'];
-        };
-      };
-      /** @description Operator request rejected or temporarily unavailable */
-      403: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['OpsError'];
-        };
-      };
-      /** @description Operator request rejected or temporarily unavailable */
-      404: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['OpsError'];
-        };
-      };
-      /** @description Operator request rejected or temporarily unavailable */
-      409: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['OpsError'];
-        };
-      };
-      /** @description Operator request rejected or temporarily unavailable */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['OpsError'];
-        };
-      };
-      /** @description Operator request rejected or temporarily unavailable */
-      503: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['OpsError'];
-        };
-      };
-    };
-  };
-  operatorIssues: {
-    parameters: {
-      query?: {
-        limit?: number;
-        kind?: 'payment' | 'refund' | 'webhook' | 'mail';
-        orderId?: string;
-        cursor?: string;
-      };
-      header?: never;
-      path: {
-        service: 'payments' | 'catalog';
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Operator view */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['OpsPage'];
-        };
-      };
-      /** @description Operator request rejected or temporarily unavailable */
-      401: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['OpsError'];
-        };
-      };
-      /** @description Operator request rejected or temporarily unavailable */
-      403: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['OpsError'];
-        };
-      };
-      /** @description Operator request rejected or temporarily unavailable */
-      404: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['OpsError'];
-        };
-      };
-      /** @description Operator request rejected or temporarily unavailable */
-      409: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['OpsError'];
-        };
-      };
-      /** @description Operator request rejected or temporarily unavailable */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['OpsError'];
-        };
-      };
-      /** @description Operator request rejected or temporarily unavailable */
-      503: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['OpsError'];
-        };
-      };
-    };
-  };
-  operatorDetail: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        service: 'payments' | 'catalog';
-        kind: 'payment' | 'refund' | 'webhook' | 'mail';
-        id: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Sanitized operator case and authoritative action history */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['OpsDetail'];
-        };
-      };
-      /** @description Operator request rejected or temporarily unavailable */
-      401: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['OpsError'];
-        };
-      };
-      /** @description Operator request rejected or temporarily unavailable */
-      403: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['OpsError'];
-        };
-      };
-      /** @description Operator request rejected or temporarily unavailable */
-      404: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['OpsError'];
-        };
-      };
-      /** @description Operator request rejected or temporarily unavailable */
-      409: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['OpsError'];
-        };
-      };
-      /** @description Operator request rejected or temporarily unavailable */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['OpsError'];
-        };
-      };
-      /** @description Operator request rejected or temporarily unavailable */
-      503: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['OpsError'];
-        };
-      };
-    };
-  };
-  operatorRecover: {
-    parameters: {
-      query?: never;
-      header: {
-        'idempotency-key': string;
-      };
-      path: {
-        service: 'payments' | 'catalog';
-        kind: 'payment' | 'refund' | 'webhook' | 'mail';
-        id: string;
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['OpsRecovery'];
-      };
-    };
-    responses: {
-      /** @description Recovery accepted; final state is read from the case */
-      202: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': {
-            /** @enum {boolean} */
-            accepted: true;
-          };
-        };
-      };
-      /** @description Operator request rejected or temporarily unavailable */
-      401: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['OpsError'];
-        };
-      };
-      /** @description Operator request rejected or temporarily unavailable */
-      403: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['OpsError'];
-        };
-      };
-      /** @description Operator request rejected or temporarily unavailable */
-      404: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['OpsError'];
-        };
-      };
-      /** @description Operator request rejected or temporarily unavailable */
-      409: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['OpsError'];
-        };
-      };
-      /** @description Operator request rejected or temporarily unavailable */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['OpsError'];
-        };
-      };
-      /** @description Operator request rejected or temporarily unavailable */
-      503: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['OpsError'];
-        };
-      };
-    };
-  };
   searchEvents: {
     parameters: {
       query?: {
         q?: string;
         city?: string;
+        categoryId?: string;
+        organizerId?: string;
         from?: string;
         to?: string;
         minPriceMinor?: number;
@@ -3111,6 +3081,8 @@ export interface operations {
       query?: {
         q?: string;
         city?: string;
+        categoryId?: string;
+        organizerId?: string;
         from?: string;
         to?: string;
         minPriceMinor?: number;

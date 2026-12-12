@@ -2,9 +2,8 @@ import { z } from 'zod';
 
 /**
  * Messaggi pubblicati da Identity (UC-ADM-01, UC-STF-01). Le chiavi seguono la convenzione del
- * gruppo: <entità>.<evento>, in italiano. Il catalogo (servizio Event) li usa per sapere chi è il
- * gestore e chi sono gli addetti di ogni organizzatore; Ticket usa quelli degli addetti per le
- * assegnazioni agli eventi e per gli ingressi.
+ * gruppo: <entità>.<evento>, in italiano. Event usa quelli degli organizzatori, per mostrarne la
+ * denominazione; Ticket quelli degli addetti, per le assegnazioni agli eventi e gli ingressi.
  */
 export const IDENTITY_EVENTS = {
   organizerRegistered: 'organizzatore.registrato',
@@ -16,6 +15,12 @@ export const IDENTITY_EVENTS = {
 } as const;
 
 export const identityEventTypes = Object.values(IDENTITY_EVENTS);
+
+/** I messaggi sugli organizzatori: registrato, modificato. */
+export const organizerEventTypes = [
+  IDENTITY_EVENTS.organizerRegistered,
+  IDENTITY_EVENTS.organizerUpdated,
+];
 
 /** I messaggi sugli addetti: creato, modificato, disattivato, riattivato. */
 export const staffEventTypes = [

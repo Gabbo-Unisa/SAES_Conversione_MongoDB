@@ -24,4 +24,5 @@ export const statisticsEventTypes = [
   'RefundSucceeded.v1',
   'PaymentStatisticsReplayed.v1',
   'RefundStatisticsReplayed.v1',
+  'OrderRefunded.v1',
 ] as const;

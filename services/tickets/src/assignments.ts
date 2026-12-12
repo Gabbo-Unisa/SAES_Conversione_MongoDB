@@ -1,7 +1,7 @@
 import type { ClientSession, Db, MongoClient } from 'mongodb';
+import { eventState } from '@eventflow/event-contracts';
 import { runTransaction } from '@eventflow/mongo';
 import { ApiError } from '@eventflow/service-runtime';
-import { eventState } from './admission';
 import {
   assignmentId,
   collections,

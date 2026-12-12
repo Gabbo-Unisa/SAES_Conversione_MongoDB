@@ -1,5 +1,5 @@
 export const prismaPostgresDefaults = {
-  poolSize: { catalog: 12, booking: 12, payments: 10, tickets: 10 },
+  poolSize: { booking: 12, payments: 10 },
   pool: { connectionTimeoutMillis: 3_000, statement_timeout: 5_000 },
   transaction: { maxWait: 5_000, timeout: 10_000 },
 } as const;

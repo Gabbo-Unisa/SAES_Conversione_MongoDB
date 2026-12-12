@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import type { Schemas } from '@eventflow/api-client';
-import { formatEventDateTime, formatPrice } from './format';
+import { formatEventDateTime, formatPlace, formatPrice } from './format';
 
 export function EventCard({ event }: { event: Schemas['PublicEvent'] }) {
   return (
@@ -18,11 +18,15 @@ export function EventCard({ event }: { event: Schemas['PublicEvent'] }) {
           )}
         </div>
         <div className="card-content">
-          <p className="event-city">{event.city}</p>
+          <p className="event-city">
+            {event.category.name}
+            {event.state === 'IN_CORSO' && ' · In corso'}
+          </p>
           <h3>{event.title}</h3>
           <time dateTime={event.startsAt}>
             {formatEventDateTime(event.startsAt, event.timeZone)}
           </time>
+          <p className="event-place">{formatPlace(event)}</p>
           <p className="event-price">da {formatPrice(event.minPriceMinor)}</p>
         </div>
       </Link>

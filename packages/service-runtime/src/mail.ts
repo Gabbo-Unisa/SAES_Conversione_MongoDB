@@ -1,168 +1,27 @@
-import { randomUUID } from 'node:crypto';
-import { ApiError } from './http';
-import { operationVersion } from './operator-page';
-import {
-  currentTelemetry,
-  observedJob,
-  traceFailure,
-  currentTraceparent,
-  linkTrace,
-  type Telemetry,
-} from '@eventflow/telemetry';
+import { currentTelemetry, observedJob, traceFailure, type Telemetry } from '@eventflow/telemetry';
 
 const retryDelaysMs = [5_000, 30_000, 120_000];
 const maxAttempts = retryDelaysMs.length + 1;
 const jobLeaseSeconds = 60;
-const deadJobListLimit = 100;
 const workerPollIntervalMs = 500;
-type Query = <T>(sql: string, ...values: unknown[]) => Promise<T>;
-type Transaction = <T>(operation: (query: Query) => Promise<T>) => Promise<T>;
-type Job = { id: string; lease: string; attempts: number; traceparent: string | null };
 type Send = (id: string) => Promise<'SENT' | 'SKIPPED'>;
-export type MailJob = Job;
+export type MailJob = {
+  id: string;
+  lease: string;
+  attempts: number;
+  traceparent: string | null;
+};
 
-/** Tentativi e attese delle email: gli stessi per la coda su PostgreSQL e per quella su MongoDB. */
+/** Tentativi e attese delle email. */
 export const mailDelivery = { retryDelaysMs, maxAttempts, jobLeaseSeconds } as const;
 
 /**
  * Quello che serve al MailWorker: prendere un invio da fare (claim) e chiuderlo (settle).
- * MailQueue lo fa su PostgreSQL; Ticket ha una sua coda su MongoDB (passo 4a).
+ * Lo fa la coda di Ticket su MongoDB (services/tickets/src/mail-queue.ts).
  */
 export interface MailJobs {
   claim(): Promise<MailJob | undefined>;
   settle(job: MailJob, result?: 'SENT' | 'SKIPPED'): Promise<void>;
-}
-
-export class MailQueue implements MailJobs {
-  constructor(
-    private readonly query: Query,
-    private readonly transaction?: Transaction,
-  ) {}
-
-  async claim() {
-    await this.query(
-      `UPDATE "DeliveryJob" SET state = 'DEAD', lease = NULL
-        WHERE state = 'PENDING' AND attempts >= $1 AND "nextRunAt" <= now()`,
-      maxAttempts,
-    );
-    const [job] = await this.query<Job[]>(
-      `WITH candidate AS (
-         SELECT id FROM "DeliveryJob" WHERE state = 'PENDING' AND attempts < $1
-           AND "nextRunAt" <= now() ORDER BY "nextRunAt", id LIMIT 1 FOR UPDATE SKIP LOCKED
-       )
-       UPDATE "DeliveryJob" AS job
-         SET lease = $2::uuid, attempts = job.attempts + 1, "nextRunAt" = now() + $3::int * interval '1 second'
-         FROM candidate WHERE job.id = candidate.id RETURNING job.id, job.lease, job.attempts, job.traceparent`,
-      maxAttempts,
-      randomUUID(),
-      jobLeaseSeconds,
-    );
-    return job;
-  }
-
-  async settle(job: Job, result?: 'SENT' | 'SKIPPED') {
-    const delay = retryDelaysMs[job.attempts - 1];
-    const state = result ?? (delay === undefined ? 'DEAD' : 'PENDING');
-    await this.query(
-      `UPDATE "DeliveryJob" SET state = $1, lease = NULL,
-         "nextRunAt" = now() + $2 * interval '1 millisecond'
-         WHERE id = $3::uuid AND lease = $4::uuid`,
-      state,
-      delay ?? 0,
-      job.id,
-      job.lease,
-    );
-  }
-
-  dead() {
-    return this.query<{ id: string; attempts: number }[]>(
-      `SELECT id, attempts FROM "DeliveryJob" WHERE state = 'DEAD'
-         ORDER BY "nextRunAt", id LIMIT $1::int`,
-      deadJobListLimit,
-    );
-  }
-
-  async retry(
-    id: string,
-    requestId: string,
-    actor: string,
-    options: { reason?: string; version?: string; actorType?: 'HUMAN' | 'SERVICE' } = {},
-  ) {
-    if (!this.transaction)
-      throw new ApiError(503, 'MAIL_RETRY_UNAVAILABLE', 'Повтор временно недоступен.');
-    const reason = options.reason ?? null,
-      expectedVersion = options.version ?? null,
-      actorType = options.actorType ?? 'SERVICE';
-    if (actorType === 'HUMAN' && (!reason || !expectedVersion))
-      throw new ApiError(422, 'VERSION_REQUIRED', 'Нужны причина и актуальная версия записи.');
-    await this.transaction(async (query) => {
-      await query(
-        'SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtextextended($1,3))',
-        requestId,
-      );
-      const [previous] = await query<
-        {
-          jobId: string;
-          actorSubject: string;
-          reason: string | null;
-          expectedVersion: string | null;
-          actorType: string | null;
-        }[]
-      >(
-        'SELECT "jobId","actorSubject",reason,"expectedVersion","actorType" FROM "DeliveryRetry" WHERE "requestId"=$1::uuid',
-        requestId,
-      );
-      if (previous) {
-        if (
-          previous.jobId !== id ||
-          previous.actorSubject !== actor ||
-          previous.reason !== reason ||
-          previous.expectedVersion !== expectedVersion ||
-          (previous.actorType ?? 'SERVICE') !== actorType
-        )
-          throw new ApiError(409, 'IDEMPOTENCY_CONFLICT', 'Ключ уже использован.');
-        return;
-      }
-      const [job] = await query<
-        {
-          state: string;
-          attempts: number;
-          nextRunAt: Date;
-          lease: string | null;
-          recoveryKey: string | null;
-          traceparent: string | null;
-        }[]
-      >(
-        'SELECT state,attempts,"nextRunAt",lease,"recoveryKey",traceparent FROM "DeliveryJob" WHERE id=$1::uuid FOR UPDATE',
-        id,
-      );
-      if (!job || job.state !== 'DEAD')
-        throw new ApiError(409, 'DELIVERY_NOT_DEAD', 'Задача недоступна для повтора.');
-      if (
-        expectedVersion &&
-        expectedVersion !==
-          operationVersion(job.state, job.attempts, job.nextRunAt, job.lease, job.recoveryKey)
-      )
-        throw new ApiError(409, 'STALE_OPERATION', 'Запись изменилась. Обновите карточку.');
-      linkTrace(job.traceparent);
-      await query(
-        'INSERT INTO "DeliveryRetry" ("requestId","jobId","actorSubject",reason,"expectedVersion","actorType",traceparent) VALUES ($1::uuid,$2::uuid,$3,$4,$5,$6,$7)',
-        requestId,
-        id,
-        actor,
-        reason,
-        expectedVersion,
-        actorType,
-        currentTraceparent() ?? null,
-      );
-      await query(
-        'UPDATE "DeliveryJob" SET state=\'PENDING\',attempts=0,lease=NULL,"nextRunAt"=clock_timestamp(),"recoveryKey"=$2::uuid,traceparent=COALESCE($3,traceparent) WHERE id=$1::uuid',
-        id,
-        requestId,
-        currentTraceparent() ?? null,
-      );
-    });
-  }
 }
 
 export class MailWorker {

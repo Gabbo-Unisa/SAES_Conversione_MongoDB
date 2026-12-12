@@ -10,7 +10,8 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
 import { ticketsDatabase } from '../helpers/tickets-database.mjs';
 import { httpError, world, LEAD_MINUTES } from '../helpers/tickets-world.mjs';
-import { admissionWindow, eventState, isOpen } from '../../services/tickets/dist/admission.js';
+import { eventState } from '../../packages/event-contracts/dist/index.js';
+import { admissionWindow, isOpen } from '../../services/tickets/dist/admission.js';
 import { readTicketsConfig } from '../../services/tickets/dist/config.js';
 
 let fixture, w;

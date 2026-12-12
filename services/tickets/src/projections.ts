@@ -2,13 +2,13 @@ import type { ClientSession, Db, MongoClient } from 'mongodb';
 import {
   announcedEventSchema,
   eventEventTypes,
+  eventState,
   staffEventTypes,
   staffMemberSchema,
   type EventEnvelope,
 } from '@eventflow/event-contracts';
 import { PermanentMessageError } from '@eventflow/messaging';
 import { firstDelivery, runTransaction } from '@eventflow/mongo';
-import { eventState } from './admission';
 import { collections, type EventDocument, type StaffDocument } from './collections';
 
 const isOneOf = (types: readonly string[], type: string) => types.includes(type);
@@ -27,7 +27,7 @@ export class Projections {
   handles(event: EventEnvelope) {
     return (
       (event.producer === 'identity' && isOneOf(staffEventTypes, event.eventType)) ||
-      (event.producer === 'catalog' && isOneOf(eventEventTypes, event.eventType))
+      (event.producer === 'events' && isOneOf(eventEventTypes, event.eventType))
     );
   }
 

@@ -1,6 +1,6 @@
 /**
  * Dati di prova per i test di Ticket. Eventi, addetti e ordini arrivano come i messaggi veri:
- * evento.* dal catalogo, addetto.* da Identity, OrderConfirmed.v1 da Booking.
+ * evento.* da Event, addetto.* da Identity, OrderConfirmed.v1 da Booking.
  */
 import assert from 'node:assert/strict';
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -52,7 +52,7 @@ export function world({ db, client }) {
     const state = events.get(eventId);
     state.version += 1;
     const { version, ...data } = state;
-    await projections.handle(message('catalog', type, eventId, version, { eventId, ...data }));
+    await projections.handle(message('events', type, eventId, version, { eventId, ...data }));
   }
 
   async function announceStaff(person, type) {
@@ -85,7 +85,7 @@ export function world({ db, client }) {
       return eventId;
     },
 
-    /** Il catalogo annuncia una modifica: orari nuovi o pubblicazione. */
+    /** Event annuncia una modifica: orari nuovi o pubblicazione. */
     async changeEvent(eventId, { startsIn, lasts = 180, status }) {
       const state = events.get(eventId);
       if (startsIn !== undefined) state.schedule = schedule(startsIn, lasts);

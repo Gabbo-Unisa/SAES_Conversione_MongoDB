@@ -353,10 +353,6 @@ h3 {
   border-radius: var(--site-radius);
   box-shadow: var(--site-shadow);
 }
-.invitation {
-  margin-top: 30px;
-  background: var(--site-tint);
-}
 .section-tabs {
   display: flex;
   flex-wrap: wrap;
@@ -412,14 +408,6 @@ h3 {
 .member-row strong {
   flex: 1;
 }
-.member-row .ef-field {
-  margin: 0;
-  min-width: 170px;
-}
-.member-row .ef-field > span {
-  font-weight: 400;
-  font-size: 12px;
-}
 /* UC-STF-02: lo staff di un evento (assegnati e da assegnare). */
 .event-staff h4 {
   margin: 18px 0 8px;
@@ -443,54 +431,6 @@ h3 {
 }
 .assigned-event .ef-badge {
   justify-self: start;
-}
-.invite-panel {
-  margin-top: 32px;
-  padding-top: 28px;
-  border-top: 1px solid #d6e0d7;
-}
-.invite-form {
-  display: grid;
-  grid-template-columns: 2fr 1fr auto;
-  gap: 16px;
-  align-items: end;
-}
-.invite-form .ef-field {
-  margin: 0;
-}
-.share-link {
-  margin-top: 22px;
-  padding: 18px;
-  background: #eef4e9;
-  border-radius: 10px;
-}
-.share-link p {
-  font-size: 13px;
-  color: #52685b;
-  line-height: 1.5;
-}
-.invitations {
-  list-style: none;
-  padding: 0;
-}
-.invitations li {
-  padding: 16px 0;
-  border-bottom: 1px solid #e5ebe5;
-}
-.audit {
-  margin-top: 28px;
-}
-.audit summary {
-  cursor: pointer;
-  padding: 12px 0;
-  font-weight: 600;
-}
-.audit ul {
-  padding: 0;
-  list-style: none;
-}
-.audit li {
-  padding: 8px 0;
 }
 footer {
   color: #52685b;
@@ -545,9 +485,6 @@ footer {
   .section-heading {
     align-items: flex-start;
     flex-direction: column;
-  }
-  .invite-form {
-    grid-template-columns: 1fr;
   }
   .member-row {
     align-items: stretch;
@@ -629,4 +566,79 @@ footer {
 }
 .organizer-data dd {
   margin: 0;
+}
+/* UC-EVT-04: riepilogo e problemi prima della pubblicazione; avvisi nelle schede degli eventi. */
+.event-facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.4rem 1.25rem;
+  margin: 0.75rem 0;
+}
+.event-facts dt {
+  font-weight: 600;
+}
+.event-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.notice {
+  padding: 12px 14px;
+  border: 1px solid #e2c877;
+  border-radius: 10px;
+  background: #fff8e3;
+  color: #5c4300;
+  line-height: 1.5;
+}
+.event-card .notice {
+  color: #5c4300;
+}
+.problem-list {
+  display: grid;
+  gap: 10px;
+  margin: 14px 0;
+  padding: 0;
+  list-style: none;
+}
+.problem-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border: 1px solid #d6e0d7;
+  border-radius: 10px;
+}
+.dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 16px 0;
+}
+/* UC-ADM-02 e UC-ADM-04: filtri e tabelle dell'amministratore. */
+.admin-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 0.75rem;
+  align-items: end;
+  margin-bottom: 1rem;
+}
+.admin-filters .ef-field {
+  margin: 0;
+}
+.admin-scroll {
+  overflow-x: auto;
+}
+.row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+@media (max-width: 560px) {
+  .event-facts {
+    grid-template-columns: 1fr;
+    gap: 0.1rem;
+  }
+  .event-facts dd {
+    margin-bottom: 0.5rem;
+  }
 }

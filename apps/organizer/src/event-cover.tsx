@@ -11,7 +11,7 @@ export function EventCover({
   onSaved,
 }: {
   id: string;
-  event: Schemas['Draft'];
+  event: Schemas['OrganizerEvent'];
   onSaved: () => void;
 }) {
   const [file, setFile] = useState<File | null>(null);

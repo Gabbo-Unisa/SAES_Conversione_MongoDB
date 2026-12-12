@@ -77,7 +77,7 @@ export class CoverProxyController {
   private async forward(request: Request, response: Response, token?: string, body?: FormData) {
     let upstream: globalThis.Response;
     try {
-      upstream = await fetch(new URL(request.path, this.auth.config.CATALOG_URL), {
+      upstream = await fetch(new URL(request.path, this.auth.config.EVENTS_URL), {
         method: request.method,
         headers: {
           ...(token ? { authorization: `Bearer ${token}` } : {}),

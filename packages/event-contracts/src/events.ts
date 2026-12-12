@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { MAX_EVENT_TITLE_LENGTH } from './event-content.js';
 
 /**
- * Messaggi pubblicati dal servizio Event (oggi il catalogo). Le chiavi seguono la convenzione del
+ * Messaggi pubblicati dal servizio Event. Le chiavi seguono la convenzione del
  * gruppo: <entità>.<evento>, in italiano. Ticket li usa per sapere quali eventi esistono, di quale
  * organizzatore sono, quando iniziano e finiscono (UC-STF-02, UC-ACS-01, finestra di ingresso).
  */
@@ -14,7 +14,7 @@ export const EVENT_EVENTS = {
 
 export const eventEventTypes = Object.values(EVENT_EVENTS);
 
-/** Stato dell'evento scritto dal servizio Event. In corso e Concluso li calcola chi legge. */
+/** Stato dell'evento scritto dal servizio Event. In corso e Concluso si calcolano: eventState. */
 export const announcedEventStatus = z.enum(['BOZZA', 'PUBBLICATO']);
 
 /**
@@ -49,3 +49,27 @@ export const announcedEventSchema = z
   );
 
 export type AnnouncedEvent = z.infer<typeof announcedEventSchema>;
+
+/** Gli stati della traccia: Bozza → Pubblicato → In corso → Concluso. */
+export const eventStates = ['BOZZA', 'PUBBLICATO', 'IN_CORSO', 'CONCLUSO'] as const;
+export type EventState = (typeof eventStates)[number];
+
+/**
+ * Stato dell'evento in un certo momento. Bozza e Pubblicato li decide l'organizzatore; In corso e
+ * Concluso sono automatici: si ricavano dall'ora attuale, dall'inizio e dalla fine. Inizio e fine
+ * sono istanti assoluti, calcolati dall'ora locale nel fuso orario del luogo: il confronto quindi
+ * vale in quel fuso. Una bozza resta tale qualunque sia la sua data. La usano Event e Ticket, così
+ * i due servizi danno sempre la stessa risposta.
+ */
+export function eventState(
+  event: {
+    status: z.infer<typeof announcedEventStatus>;
+    schedule: { startsAt: Date; endsAt: Date } | null;
+  },
+  now: Date,
+): EventState {
+  if (event.status === 'BOZZA' || !event.schedule) return 'BOZZA';
+  if (now >= event.schedule.endsAt) return 'CONCLUSO';
+  if (now >= event.schedule.startsAt) return 'IN_CORSO';
+  return 'PUBBLICATO';
+}

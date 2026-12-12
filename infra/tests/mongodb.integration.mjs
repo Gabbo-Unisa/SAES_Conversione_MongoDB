@@ -9,7 +9,7 @@ import test from 'node:test';
 import { MongoClient } from 'mongodb';
 
 const UNAUTHORIZED = 13;
-const services = ['identity', 'catalog', 'booking', 'payments', 'tickets'];
+const services = ['identity', 'events', 'booking', 'payments', 'tickets'];
 const { MONGO_ROOT_PASSWORD, MONGO_HOSTS, MONGO_REPLICA_SET } = process.env;
 const hosts = (MONGO_HOSTS ?? '').split(',').filter(Boolean);
 const connect = (url) => new MongoClient(url, { serverSelectionTimeoutMS: 10_000 }).connect();

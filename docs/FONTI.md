@@ -15,7 +15,7 @@ questo file dice cosa è nostro e cosa è adattato da progetti open source.
 | `apps/bff` | `apps/bff` | API Gateway dell'architettura (BFF: backend for frontend) |
 | `apps/storefront` | `apps/storefront` | Sito dei clienti, Next.js |
 | `apps/organizer` | `apps/organizer` | Area organizzatori e staff, React + Vite |
-| `services/catalog` | `services/catalog` | Diventerà event-service (più identity e analytics) |
+| `services/events` | `services/catalog` | Servizio Event (dal passo 4b; contiene ancora le statistiche, che andranno in Analytics) |
 | `services/booking` | `services/booking` | Diventerà reservation-service (più order-service) |
 | `services/payments` | `services/payments` | Diventerà payment-service |
 | `services/tickets` | `services/tickets` | Diventerà ticket-service (più notification) |
@@ -39,7 +39,8 @@ Una funzione per commit, sistemando ogni volta i riferimenti rimasti:
 | `9ae5e4e` | check-in offline e app `gate/` | esclusi dalla traccia |
 | `1228d80` | modifica collaborativa delle bozze (Yjs, WebSocket) | non richiesta dalla traccia |
 
-Ancora da togliere: console "operatore" (`ops`) e rimborsi (esclusi dalla traccia).
+Ancora da togliere: i rimborsi automatici (esclusi dalla traccia, passo 4c). La console "operatore"
+(`ops`) e gli inviti sono stati tolti con il passo 4b.
 
 ## Modifiche nostre ai file di EventFlow
 
@@ -298,3 +299,33 @@ file non ci sono più.
 | `tests/helpers/tickets-world.mjs`, `tests/tickets/assignments.integration.mjs`, `http.integration.mjs` | nostri | Mondo di prova di Ticket; staff degli eventi; il servizio intero con messaggi e token |
 | `tests/helpers/tickets-database.mjs`, `tickets-service.mjs`, `tests/tickets/check-in.integration.mjs`, `issue.integration.mjs` | EventFlow, riscritti su MongoDB | Database temporaneo; concorrenza degli ingressi; emissione dei biglietti e coda delle email |
 | test dei rimborsi e del vecchio varco (`tests/tickets/refunds.*`, `realtime.*`, `tests/e2e/refunds.*`, `check-in.*`, `camera.mjs`, `tests/payments/confirmed-refund.*`, `tests/operators/ticket-mail.*`, helper collegati) | EventFlow, tolti | Coprivano parti escluse dalla traccia o tolte |
+
+### Passo 4b: Event su MongoDB
+
+I percorsi `services/catalog/...` scritti nelle tabelle qui sopra ora sono in `services/events/...`.
+
+| File | Origine | Note |
+|---|---|---|
+| `services/events/src/collections.ts`, `mongo-schema.ts` | nostri | Raccolte di Event con validatori e indici; prendono il posto di `prisma/` |
+| `services/events/src/categories/*` | nostri | UC-ADM-02: categorie di evento, nome unico, disattivazione, eliminazione solo se non usate |
+| `services/events/src/admin/*` | nostri | UC-ADM-04: ricerca e dettaglio degli eventi di tutti gli organizzatori; numero di eventi pubblicati |
+| `services/events/src/organizers/*` | nostri (passo 2b), riscritti | Copia della denominazione degli organizzatori dai messaggi di Identity |
+| `services/events/src/events/*` | EventFlow, riscritti su MongoDB | Bozze incomplete, nome del luogo e luoghi riusati, modifiche permesse in ogni stato; posti e prezzi come in EventFlow |
+| `services/events/src/publication/*` | EventFlow, riscritti su MongoDB | Controllo con l'elenco dei problemi e riepilogo (UC-EVT-04); `confirmations.ts` prende il posto di `consumer.ts` |
+| `services/events/src/catalog/*` | EventFlow, riscritti su MongoDB | Catalogo pubblico con filtri per categoria e organizzatore; eventi conclusi fuori dall'elenco ma leggibili |
+| `services/events/src/statistics/*`, `covers/*` | EventFlow, adattati a MongoDB | Stesse regole di prima |
+| `services/events/src/seed.ts`, `import-catalog.ts` | nostri | Categorie iniziali; trasferimento una tantum del vecchio catalogo da PostgreSQL |
+| `services/events/src/access.ts`, `messages.ts`, `app.module.ts`, `worker-providers.ts`, `config.ts`, `openapi.json` | EventFlow, modificati | Permessi dal solo token di Identity; via inviti, membri, registro, policy e console |
+| `packages/event-contracts/src/events.ts`, `search.ts`, `sales.ts`, `index.ts` | nostri ed EventFlow, modificati | Stati dell'evento calcolati (`eventState`), categoria e organizzatore nella ricerca, via gli orari dei varchi, produttore `events` |
+| `packages/service-runtime/src/identity.ts`, `operator-page.ts` (tolto), `local-services.json` | EventFlow, modificati | Via i token e le pagine della console operatore |
+| `services/booking/src/refunds/access.ts`, `provision.ts`, `availability.ts`, `config.ts` | EventFlow, modificati | Permessi dell'organizzatore letti dal token, senza chiedere al catalogo; via gli orari dei varchi |
+| `services/identity/src/service-tokens.ts`, `seed.ts`, `auth.ts`, `config.ts` | nostri, modificati | Via i servizi e gli account della console operatore |
+| `apps/bff/src/events.controller.ts`, `events.routes.ts` (erano `catalog.*`), `openapi.json`, `search.openapi.json` | EventFlow, modificati | Le chiamate sugli eventi vanno a Event; via la console |
+| `apps/organizer/src/event-form.tsx`, `event-summary.tsx`, `admin.tsx`, `admin-events.tsx`, `admin-categories.tsx` | nostri | Scheda dell'evento, dettaglio in sola lettura, area dell'amministratore con tre schede |
+| `apps/organizer/src/events.tsx`, `event-publication.tsx` | EventFlow, riscritti | Stati dell'evento; problemi, riepilogo e conferma prima di pubblicare |
+| `apps/organizer/src/event-configuration.tsx`, `event-schedule.tsx`, `team.tsx`, `organizations.tsx`, `api.ts`, `app.tsx`, `admin-organizers.tsx` (era `admin.tsx`) | EventFlow e passo 2b, modificati | Nome del luogo e luoghi riusati, via gli orari dei varchi, eventi di un organizzatore |
+| `apps/storefront/app/page.tsx`, `catalog-api.ts`, `search-api.ts`, `event-*.tsx`, `events/[id]/page.tsx`, `sale-panel.tsx`, `format.ts` | EventFlow, modificati | Filtri per categoria e organizzatore, nome del luogo, posti liberi per categoria |
+| `tests/helpers/events-service.mjs`, `mongo-database.mjs`, `tests/events/{categories,organizers,drafts,publication,catalog,setup}.integration.mjs` | nostri | Servizio Event vero su un database temporaneo; casi d'uso, concorrenza, isolamento |
+| `tests/events/{covers,statistics}.integration.mjs`, `tests/publication*.integration.mjs`, `tests/venue-map.integration.mjs` | EventFlow, riscritti | Stessi casi di prima, con Event su MongoDB e Booking su PostgreSQL |
+| `scripts/demo-events.mjs`, `scripts/mongo-setup.mjs`, `scripts/migrate.mjs`, `scripts/deploy/secrets.mjs`, `compose.yaml` | nostri ed EventFlow, modificati | Servizio `events`, utente e database `events`, servizi `test-events` e `test-pubblicazione` |
+| console operatore (`apps/organizer/src/ops/*`, `ops.controller.ts` e simili), inviti, membri, registro, policy, `prisma/` del catalogo | EventFlow, tolti | Non chiesti dalla traccia o sostituiti da Identity e MongoDB |

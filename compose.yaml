@@ -207,7 +207,7 @@ services:
     restart: unless-stopped
 
   # 3. Prepara MongoDB (replica set, utenti dei servizi, raccolte), crea le tabelle di PostgreSQL
-  #    (migrazioni) e gli account di prova di Identity.
+  #    (migrazioni), le categorie di evento iniziali e gli account di prova di Identity.
   setup:
     <<: *app
     command:
@@ -216,6 +216,7 @@ services:
       - >-
         node --env-file=/config/.env scripts/mongo-setup.mjs &&
         node --env-file=/config/.env scripts/migrate.mjs &&
+        node --env-file=/config/.env services/events/dist/seed.js &&
         node --env-file=/config/.env services/identity/dist/seed.js
     volumes:
       - config:/config
@@ -227,14 +228,14 @@ services:
     restart: 'no'
 
   # 4. Microservizi: ognuno nel suo container, con il suo database.
-  catalog:
+  # Event: eventi, luoghi e mappe, categorie di evento, catalogo pubblico, ricerca dell'admin.
+  events:
     <<: *app
-    working_dir: /app/services/catalog
+    working_dir: /app/services/events
     command: ['node', '--env-file=/config/.env', 'dist/main.js']
     depends_on:
       <<: *ready
       s3: { condition: service_healthy }
-      mailpit: { condition: service_healthy }
     healthcheck: &health
       test:
         [
@@ -437,6 +438,48 @@ services:
         node --env-file=/config/.env --test --test-concurrency=1 --test-timeout=120000
         tests/tickets/*.integration.mjs
 
+  # Test del servizio Event (passo 4b): categorie di evento, bozze, pubblicazione, stati
+  # automatici, catalogo, ricerca dell'amministratore, locandine, statistiche e trasferimento del
+  # vecchio catalogo. Non parte con `up`:
+  #   docker compose run --rm test-events
+  # Ogni file usa un database MongoDB temporaneo e code RabbitMQ separate, cancellati alla fine.
+  test-events:
+    image: ${SAES_IMAGE:-saes-ops:latest}
+    profiles: ['test']
+    init: true
+    volumes:
+      - config:/config:ro
+    depends_on:
+      <<: *ready
+      s3: { condition: service_healthy }
+    entrypoint: ['sh', '-c']
+    command:
+      - >-
+        export MONGO_ROOT_PASSWORD="$$(node -p "require('/config/secrets.json').MONGO_ROOT_PASSWORD")" &&
+        node --env-file=/config/.env --test --test-concurrency=1 --test-timeout=120000
+        tests/events/*.integration.mjs
+
+  # Test della messa in vendita con i servizi veri: Event (MongoDB) e Booking (PostgreSQL) insieme,
+  # con guasti, messaggi persi e ripetuti. Non parte con `up`: si lancia a mano il servizio
+  # test-pubblicazione con `docker compose run`. Database temporanei e code separate.
+  test-pubblicazione:
+    image: ${SAES_IMAGE:-saes-ops:latest}
+    profiles: ['test']
+    init: true
+    # Come test-concorrenza: i test si collegano a PostgreSQL su 127.0.0.1.
+    network_mode: service:postgres
+    volumes:
+      - config:/config:ro
+    depends_on: *ready
+    entrypoint: ['sh', '-c']
+    command:
+      - >-
+        export POSTGRES_ADMIN_PASSWORD="$$(node -p "require('/config/secrets.json').POSTGRES_ADMIN_PASSWORD")" &&
+        export MONGO_ROOT_PASSWORD="$$(node -p "require('/config/secrets.json').MONGO_ROOT_PASSWORD")" &&
+        node --env-file=/config/.env --test --test-concurrency=1 --test-timeout=120000
+        tests/publication.integration.mjs tests/publication-failures.integration.mjs
+        tests/venue-map.integration.mjs
+
   # Test di Identity e del login nel BFF:
   #   docker compose run --rm test-identity
   # Non toccano i dati del sito: tests/helpers/identity-sandbox.mjs avvia un Identity di prova
@@ -458,6 +501,7 @@ services:
         node --env-file=/config/.env tests/helpers/identity-sandbox.mjs
         services/identity/tests/identity.integration.mjs
         services/identity/tests/accounts.integration.mjs
+        tests/payments/identity.integration.mjs
         apps/bff/tests/auth.integration.mjs
 
   # Test del tempo reale con più copie del BFF (una coda RabbitMQ per copia, massimo di
@@ -491,7 +535,7 @@ services:
       <<: *ready
       identity: { condition: service_healthy }
       bff: { condition: service_healthy }
-      catalog: { condition: service_healthy }
+      events: { condition: service_healthy }
       booking: { condition: service_healthy }
     entrypoint: ['node', '--env-file=/config/.env']
     command: ['scripts/demo-events.mjs']

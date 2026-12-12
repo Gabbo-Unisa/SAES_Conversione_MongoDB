@@ -1,5 +1,6 @@
 import type { Db } from 'mongodb';
-import { admissionWindow, eventState, windowView } from './admission';
+import { eventState } from '@eventflow/event-contracts';
+import { admissionWindow, windowView } from './admission';
 import {
   assignmentId,
   collections,

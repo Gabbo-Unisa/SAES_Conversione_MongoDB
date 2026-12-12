@@ -22,7 +22,7 @@ import { MongoClient } from 'mongodb';
 // passo 3: contatori dei limiti e connessioni del tempo reale, al posto di Redis.
 const folders = {
   identity: 'services/identity',
-  catalog: 'services/catalog',
+  events: 'services/events',
   booking: 'services/booking',
   payments: 'services/payments',
   tickets: 'services/tickets',

@@ -5,7 +5,7 @@ import { useRef, useState } from 'react';
 import type { Schemas } from '@eventflow/api-client';
 import { formatEventDateTime, formatPrice } from './format';
 
-export function FeaturedEvents({ events }: { events: Schemas['PublicEventPage']['events'] }) {
+export function FeaturedEvents({ events }: { events: Schemas['PublicEvent'][] }) {
   const track = useRef<HTMLDivElement>(null);
   const [current, setCurrent] = useState(0);
 

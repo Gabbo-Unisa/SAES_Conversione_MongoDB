@@ -16,7 +16,6 @@ import { ReceiveWebhook } from './webhooks/receive';
 import { ProcessWebhooks } from './webhooks/process';
 import { WebhookController } from './webhooks/controller';
 import { PaymentOperator } from './operator';
-import { PaymentOps } from './ops.controller';
 import { ReconcilePayment } from './ops/reconcile';
 
 import { paymentsBrokerReadiness, paymentsWorkerProviders } from './worker-providers';
@@ -30,7 +29,7 @@ export class AppModule {
       controllers:
         config.EVENTFLOW_WORKLOAD === 'worker'
           ? []
-          : [PaymentController, WebhookController, PaymentOperator, PaymentOps],
+          : [PaymentController, WebhookController, PaymentOperator],
       providers: [
         {
           provide: ReconcilePayment,

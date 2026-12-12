@@ -13,7 +13,7 @@ export class UpdatesAccess {
     )
       throw new ApiError(403, 'FORBIDDEN', 'Connessione non disponibile.');
     if (target.scope === 'sale') {
-      await this.probe(`/api/v1/events/${target.id}`, undefined, this.auth.config.CATALOG_URL);
+      await this.probe(`/api/v1/events/${target.id}`, undefined, this.auth.config.EVENTS_URL);
       await this.probe(`/api/v1/sales/${target.id}`);
       return {
         principal: `ip:${request.socket.remoteAddress ?? 'unknown'}`,

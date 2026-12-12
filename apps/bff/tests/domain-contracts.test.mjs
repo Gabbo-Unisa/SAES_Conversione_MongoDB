@@ -5,7 +5,7 @@ import {
   EVENT_CURRENCY,
   MAX_EVENT_DESCRIPTION_LENGTH,
   MAX_EVENT_TITLE_LENGTH,
-  MAX_SEARCH_CITY_FACETS,
+  MAX_SEARCH_FACETS,
   MAX_SEARCH_PAGE,
   MAX_SEARCH_PAGE_SIZE,
   MAX_SEARCH_SUGGESTIONS,
@@ -27,14 +27,14 @@ const schemas = bffSpec.components.schemas;
 
 test('BFF OpenAPI advertises the runtime limits for halls, drafts, and orders', () => {
   const config = schemas.EventConfiguration.properties;
-  const layout = config.layout.properties;
+  const layout = schemas.EventLayout.properties;
   assert.equal(layout.rows.maximum, MAX_VENUE_ROWS);
   assert.equal(layout.columns.maximum, MAX_SEATS_PER_ROW);
   assert.equal(layout.overrides.maxItems, MAX_VENUE_SEATS);
   assert.deepEqual(config.currency.enum, [EVENT_CURRENCY]);
   assert.deepEqual(schemas.Order.properties.currency.enum, [EVENT_CURRENCY]);
-  assert.equal(schemas.DraftInput.properties.title.maxLength, MAX_EVENT_TITLE_LENGTH);
-  assert.equal(schemas.DraftInput.properties.description.maxLength, MAX_EVENT_DESCRIPTION_LENGTH);
+  assert.equal(schemas.EventInput.properties.title.maxLength, MAX_EVENT_TITLE_LENGTH);
+  assert.equal(schemas.EventInput.properties.description.maxLength, MAX_EVENT_DESCRIPTION_LENGTH);
   assert.equal(schemas.ReserveOrder.properties.seatIds.maxItems, MAX_SEATS_PER_ORDER);
 
   const map = schemas.VenueMap.properties;
@@ -77,7 +77,9 @@ test('Search and BFF OpenAPI agree with runtime result, facet and suggestion lim
     assert.equal(SearchPage.properties.page.maximum, MAX_SEARCH_PAGE);
     assert.equal(SearchPage.properties.pages.maximum, MAX_SEARCH_PAGE);
     assert.equal(SearchPage.properties.pageSize.maximum, MAX_SEARCH_PAGE_SIZE);
-    assert.equal(SearchPage.properties.facets.properties.cities.maxItems, MAX_SEARCH_CITY_FACETS);
+    const { cities, categories, organizers } = SearchPage.properties.facets.properties;
+    for (const facet of [cities, categories, organizers])
+      assert.equal(facet.maxItems, MAX_SEARCH_FACETS);
     assert.equal(SearchSuggestions.properties.suggestions.maxItems, MAX_SEARCH_SUGGESTIONS);
     for (const path of ['/api/v1/search/events', '/api/v1/search/suggest']) {
       const { parameters } = spec.paths[path].get;

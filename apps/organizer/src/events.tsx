@@ -1,14 +1,14 @@
 import { lazy, Suspense, useState } from 'react';
-import { useMutation, useQuery } from '@tanstack/react-query';
-import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { z } from 'zod';
-import { Button, Dialog, EmptyState, Field, Loading } from '@eventflow/ui';
-import { api, unwrap, type Schemas } from './api';
+import { useQuery } from '@tanstack/react-query';
+import { Button, Dialog, EmptyState, Loading } from '@eventflow/ui';
+import type { Schemas } from './api';
 import { ErrorMessage } from './feedback';
 import { EventCover } from './event-cover';
-import { eventListOptions, invalidateEventList } from './event-queries';
-import { EventPublication } from './event-publication';
+import { categoryProblem, EventForm } from './event-form';
+import { eventListOptions } from './event-queries';
+import { EventPublication, type EventSection } from './event-publication';
+import { placeText } from './event-summary';
+import { formatInZone } from './zone-time';
 const EventConfiguration = lazy(() =>
   import('./event-configuration').then((module) => ({ default: module.EventConfiguration })),
 );
@@ -16,157 +16,99 @@ const EventStaff = lazy(() =>
   import('./event-staff').then(({ EventStaff }) => ({ default: EventStaff })),
 );
 
-const input = z.object({
-  title: z.string().trim().min(2, 'Almeno 2 caratteri').max(160, 'Al massimo 160 caratteri'),
-  description: z.string().trim().max(5000),
-});
-export function Events({
-  id,
-  role,
-  onOpenTeam,
-}: {
-  id: string;
-  role: Schemas['Role'];
-  onOpenTeam: () => void;
-}) {
+type OrganizerEvent = Schemas['OrganizerEvent'];
+/** La finestra aperta: una parte di un evento, un evento nuovo o la proposta dopo la creazione. */
+type Open = { section: EventSection | 'created'; event: OrganizerEvent } | { section: 'new' };
+
+/** Gli eventi dell'organizzatore, gestiti dal suo account (UC-EVT-01, 02, 03 e 04). */
+export function Events({ id, onOpenTeam }: { id: string; onOpenTeam: () => void }) {
   const events = useQuery(eventListOptions(id));
-  const [editing, setEditing] = useState<Schemas['Draft'] | 'new' | null>(null);
-  const [configuring, setConfiguring] = useState<Schemas['Draft'] | null>(null);
-  const [cover, setCover] = useState<Schemas['Draft'] | null>(null);
-  const [staffOf, setStaffOf] = useState<Schemas['Draft'] | null>(null);
-  const form = useForm({
-    resolver: zodResolver(input),
-    defaultValues: { title: '', description: '' },
-  });
-  const save = useMutation({
-    mutationFn: async (body: z.infer<typeof input>) =>
-      editing && editing !== 'new'
-        ? unwrap(
-            await api.client.PATCH('/api/v1/organizations/{id}/events/{eventId}', {
-              params: { path: { id, eventId: editing.id } },
-              body,
-            }),
-          )
-        : unwrap(
-            await api.client.POST('/api/v1/organizations/{id}/events', {
-              params: { path: { id } },
-              body,
-            }),
-          ),
-    onSuccess: async () => {
-      setEditing(null);
-      await invalidateEventList(id);
-    },
-  });
-  const canEdit = role !== 'STAFF';
-  function edit(draft: Schemas['Draft'] | 'new') {
-    save.reset();
-    form.reset(draft === 'new' ? { title: '', description: '' } : draft);
-    setEditing(draft);
-  }
+  const [open, setOpen] = useState<Open | null>(null);
+  const close = () => setOpen(null);
+  const onOpenChange = (value: boolean) => {
+    if (!value) close();
+  };
+  /** L'evento della finestra, se è aperta proprio quella parte. */
+  const eventIn = (section: EventSection | 'created') =>
+    open && open.section !== 'new' && open.section === section ? open.event : null;
+  const details = eventIn('details'),
+    created = eventIn('created'),
+    staff = eventIn('staff'),
+    cover = eventIn('cover'),
+    sales = eventIn('sales');
+  const published = !!details?.publication && details.publication.state !== 'FAILED';
   return (
     <>
       <div className="section-heading">
         <div>
           <h3>Eventi</h3>
-          <p className="muted">Salva l’idea del tuo prossimo evento.</p>
+          <p className="muted">Salva l’idea del tuo prossimo evento e completala quando vuoi.</p>
         </div>
-        {canEdit && <Button onClick={() => edit('new')}>Nuovo evento</Button>}
+        <Button onClick={() => setOpen({ section: 'new' })}>Nuovo evento</Button>
       </div>
       <ErrorMessage error={events.error} />
       {events.isPending && <Loading />}
       {events.data?.events.length === 0 && (
         <EmptyState title="Ancora nessun evento">
-          Crea la prima bozza: aggiungi nome e descrizione.
+          Crea la prima bozza: aggiungi nome, descrizione e categoria.
         </EmptyState>
       )}
       <div className="event-grid">
         {events.data?.events.map((event) => (
-          <article className="event-card" key={event.id}>
-            {event.coverId && (
-              <img
-                className="cover-preview"
-                loading="lazy"
-                src={`/api/v1/organizations/${id}/events/${event.id}/cover?v=${event.coverId}`}
-                alt={`Locandina: ${event.title}`}
-              />
-            )}
-            <EventPublication id={id} event={event} canEdit={canEdit} />
-            <h3>{event.title}</h3>
-            <p>{event.description || 'Descrizione non ancora aggiunta.'}</p>
-            {role === 'OWNER' && (
-              <Button variant="secondary" onClick={() => setStaffOf(event)}>
-                Staff dell’evento
-              </Button>
-            )}
-            {canEdit && (
-              <Button variant="secondary" onClick={() => setCover(event)}>
-                Locandina
-              </Button>
-            )}
-            {canEdit && (
-              <Button
-                variant="secondary"
-                disabled={!!event.publication}
-                onClick={() => setConfiguring(event)}
-              >
-                Configura la vendita
-              </Button>
-            )}
-            {canEdit && (
-              <Button variant="secondary" onClick={() => edit(event)}>
-                Modifica
-              </Button>
-            )}
-          </article>
+          <EventCard
+            key={event.id}
+            id={id}
+            event={event}
+            onOpen={(section) => setOpen({ section, event })}
+          />
         ))}
       </div>
       <Dialog
-        open={editing !== null}
-        onOpenChange={(value) => {
-          if (!value) setEditing(null);
-        }}
-        title={editing === 'new' ? 'Nuovo evento' : 'Modifica l’evento'}
+        open={open?.section === 'new' || details !== null}
+        onOpenChange={onOpenChange}
+        title={details ? 'Modifica l’evento' : 'Nuovo evento'}
         description={
-          editing !== 'new' && editing?.publication
-            ? 'La descrizione verrà aggiornata nella pagina pubblica dell’evento.'
-            : 'La bozza è visibile solo alla tua organizzazione.'
+          details?.state === 'IN_CORSO'
+            ? 'L’evento è in corso: puoi cambiare solo la descrizione e la locandina.'
+            : published
+              ? 'Le modifiche si vedono subito nella pagina pubblica. Il nome è fissato alla pubblicazione.'
+              : 'La bozza è visibile solo a te. Puoi salvarla anche incompleta.'
         }
       >
-        <form onSubmit={form.handleSubmit((data) => save.mutate(data))}>
-          <Field
-            label="Nome dell’evento"
-            readOnly={editing !== 'new' && !!editing?.publication}
-            maxLength={160}
-            error={form.formState.errors.title?.message}
-            {...form.register('title')}
-          />
-          <label className="ef-field">
-            <span>Descrizione</span>
-            <textarea rows={5} maxLength={5000} {...form.register('description')} />
-          </label>
-          <ErrorMessage error={save.error} />
-          <Button type="submit" disabled={save.isPending}>
-            {editing !== 'new' && editing?.publication ? 'Salva la descrizione' : 'Salva la bozza'}
-          </Button>
-        </form>
+        <EventForm
+          key={details?.id ?? 'new'}
+          id={id}
+          event={details}
+          onSaved={(event) => (details ? close() : setOpen({ section: 'created', event }))}
+        />
       </Dialog>
       <Dialog
-        open={staffOf !== null}
-        onOpenChange={(open) => {
-          if (!open) setStaffOf(null);
-        }}
-        title="Staff dell’evento"
-        description={staffOf ? staffOf.title : 'Addetti assegnati'}
+        open={created !== null}
+        onOpenChange={onOpenChange}
+        title="Bozza salvata"
+        description="Il prossimo passo sono luogo, date e categorie di biglietto."
       >
-        {staffOf && (
+        <p>Vuoi configurare adesso la vendita dei biglietti? Potrai farlo anche più tardi.</p>
+        <div className="dialog-actions">
+          <Button onClick={() => created && setOpen({ section: 'sales', event: created })}>
+            Configura la vendita
+          </Button>
+        </div>
+      </Dialog>
+      <Dialog
+        open={staff !== null}
+        onOpenChange={onOpenChange}
+        title="Staff dell’evento"
+        description={staff ? staff.title : 'Addetti assegnati'}
+      >
+        {staff && (
           <Suspense fallback={<Loading />}>
             <EventStaff
-              key={staffOf.id}
+              key={staff.id}
               organizerId={id}
-              eventId={staffOf.id}
+              eventId={staff.id}
               onOpenTeam={() => {
-                setStaffOf(null);
+                close();
                 onOpenTeam();
               }}
             />
@@ -175,34 +117,85 @@ export function Events({
       </Dialog>
       <Dialog
         open={cover !== null}
-        onOpenChange={(open) => {
-          if (!open) setCover(null);
-        }}
+        onOpenChange={onOpenChange}
         title="Locandina dell’evento"
         description="Immagine statica JPEG, PNG o WebP, fino a 5 MiB e 16 megapixel."
       >
-        {cover && <EventCover id={id} event={cover} onSaved={() => setCover(null)} />}
+        {cover && <EventCover id={id} event={cover} onSaved={close} />}
       </Dialog>
       <Dialog
         wide
-        open={configuring !== null}
-        onOpenChange={(open) => {
-          if (!open) setConfiguring(null);
-        }}
+        open={sales !== null}
+        onOpenChange={onOpenChange}
         title="Impostazioni di vendita"
-        description="Compila date, prezzi e mappa dei posti. Le impostazioni restano nella bozza."
+        description="Compila luogo, date, prezzi e mappa dei posti. Le impostazioni restano nella bozza."
       >
-        {configuring && (
+        {sales && (
           <Suspense fallback={<Loading />}>
-            <EventConfiguration
-              key={configuring.id}
-              id={id}
-              event={configuring}
-              onSaved={() => setConfiguring(null)}
-            />
+            <EventConfiguration key={sales.id} id={id} eventId={sales.id} onSaved={close} />
           </Suspense>
         )}
       </Dialog>
     </>
+  );
+}
+
+function EventCard({
+  id,
+  event,
+  onOpen,
+}: {
+  id: string;
+  event: OrganizerEvent;
+  onOpen: (section: EventSection) => void;
+}) {
+  const { configuration } = event;
+  const problem = categoryProblem(event);
+  const frozen = !!event.publication && event.publication.state !== 'FAILED';
+  return (
+    <article className="event-card">
+      {event.coverId && (
+        <img
+          className="cover-preview"
+          loading="lazy"
+          src={`/api/v1/organizations/${id}/events/${event.id}/cover?v=${event.coverId}`}
+          alt={`Locandina: ${event.title}`}
+        />
+      )}
+      <EventPublication id={id} event={event} onFix={onOpen} />
+      <h3>{event.title}</h3>
+      {event.category && <p>{event.category.name}</p>}
+      {problem && <p className="notice">{problem}</p>}
+      {configuration && (
+        <p>
+          {formatInZone(configuration.startsAt, configuration.timeZone)}
+          <br />
+          {placeText(configuration)}
+        </p>
+      )}
+      <p>{event.description || 'Descrizione non ancora aggiunta.'}</p>
+      {event.state === 'CONCLUSO' && (
+        // UC-EVT-02, flusso 2a.
+        <p className="muted">L’evento è concluso: i suoi dati si possono solo consultare.</p>
+      )}
+      <Button variant="secondary" onClick={() => onOpen('staff')}>
+        Staff dell’evento
+      </Button>
+      {event.state !== 'CONCLUSO' && (
+        <>
+          <Button variant="secondary" onClick={() => onOpen('cover')}>
+            Locandina
+          </Button>
+          {!frozen && (
+            <Button variant="secondary" onClick={() => onOpen('sales')}>
+              Configura la vendita
+            </Button>
+          )}
+          <Button variant="secondary" onClick={() => onOpen('details')}>
+            Modifica
+          </Button>
+        </>
+      )}
+    </article>
   );
 }

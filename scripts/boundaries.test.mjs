@@ -19,7 +19,7 @@ test('rejects cross-service alias, relative imports and deep package implementat
     "import x from '@eventflow/ui/format/private';",
   ]) {
     assert.equal(
-      findBoundaryViolations({ 'services/catalog/src/main.ts': statement }, packages).length,
+      findBoundaryViolations({ 'services/events/src/main.ts': statement }, packages).length,
       1,
     );
   }
@@ -27,10 +27,7 @@ test('rejects cross-service alias, relative imports and deep package implementat
 test('permits public shared contracts and local implementation imports, ignoring comments', () => {
   const source =
     "import x from '@eventflow/event-contracts'; import y from './orders'; // import z from '@eventflow/booking';";
-  assert.deepEqual(
-    findBoundaryViolations({ 'services/catalog/src/main.ts': source }, packages),
-    [],
-  );
+  assert.deepEqual(findBoundaryViolations({ 'services/events/src/main.ts': source }, packages), []);
 });
 
 test('permits an explicitly exported shared package subpath', () => {

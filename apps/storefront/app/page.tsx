@@ -1,8 +1,7 @@
 import type { Metadata } from 'next';
 import { ApiRequestError, type Schemas } from '@eventflow/api-client';
-import type { Search } from './catalog-api';
 import { EventList } from './event-list';
-import { searchEvents, SearchInputError } from './search-api';
+import { searchEvents, SearchInputError, type Search } from './search-api';
 import { SearchBox } from './search-box';
 import { SiteHeader } from './site-header';
 import { FeaturedEvents } from './featured-events';
@@ -28,13 +27,10 @@ export async function generateMetadata({
 
 export default async function Home({ searchParams }: { searchParams: Promise<Search> }) {
   const search = await searchParams;
-  let result: Schemas['PublicEventPage'] | undefined;
-  let facets: Schemas['SearchPage']['facets'] | undefined;
+  let result: Schemas['SearchPage'] | undefined;
   let error = '';
   try {
-    const page = await searchEvents(search);
-    result = page;
-    facets = page.facets;
+    result = await searchEvents(search);
   } catch (cause) {
     error =
       cause instanceof SearchInputError ||
@@ -42,6 +38,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Sea
         ? cause.message
         : 'Il catalogo non è disponibile al momento. Prova a ricaricare la pagina.';
   }
+  const facets = result?.facets;
   const value = (key: string) => (typeof search[key] === 'string' ? search[key] : '');
   const featured = Object.values(search).some(Boolean)
     ? []
@@ -90,6 +87,20 @@ export default async function Home({ searchParams }: { searchParams: Promise<Sea
               </datalist>
             )}
           </label>
+          <FacetSelect
+            label="Categoria"
+            name="categoryId"
+            all="Tutte le categorie"
+            value={value('categoryId')}
+            options={facets?.categories}
+          />
+          <FacetSelect
+            label="Organizzatore"
+            name="organizerId"
+            all="Tutti gli organizzatori"
+            value={value('organizerId')}
+            options={facets?.organizers}
+          />
           <label>
             Dal giorno
             <input name="from" type="date" defaultValue={value('from')} />
@@ -147,5 +158,38 @@ export default async function Home({ searchParams }: { searchParams: Promise<Sea
       </div>
       <footer className="site-footer">SAES-OPS</footer>
     </main>
+  );
+}
+
+/** Un filtro a scelta, con quanti eventi ci sono per ogni voce. */
+function FacetSelect({
+  label,
+  name,
+  all,
+  value,
+  options = [],
+}: {
+  label: string;
+  name: string;
+  all: string;
+  value: string;
+  options: Schemas['SearchPage']['facets']['categories'] | undefined;
+}) {
+  return (
+    <label>
+      {label}
+      <select name={name} defaultValue={value} key={value}>
+        <option value="">{all}</option>
+        {/* La voce scelta può non avere più eventi con gli altri filtri: resta selezionata. */}
+        {value && !options.some(({ id }) => id === value) && (
+          <option value={value}>Scelta attuale (0)</option>
+        )}
+        {options.map((option) => (
+          <option key={option.id} value={option.id}>
+            {option.name} ({option.count})
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }

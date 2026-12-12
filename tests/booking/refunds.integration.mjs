@@ -17,8 +17,8 @@ before(async () => {
   identity = await testIdentity();
   fixture = await bookingFixture(namespace, 0, { IDENTITY_ISSUER: identity.issuer });
   buyer = await identity.token();
-  mock.method(fixture.app.get(RefundAccess), 'check', async (actor) => {
-    if (!['owner', 'manager'].includes(actor)) throw new ApiError(403, 'FORBIDDEN', 'Forbidden');
+  mock.method(fixture.app.get(RefundAccess), 'check', ({ subject }) => {
+    if (!['owner', 'manager'].includes(subject)) throw new ApiError(403, 'FORBIDDEN', 'Forbidden');
   });
 });
 after(async () => {

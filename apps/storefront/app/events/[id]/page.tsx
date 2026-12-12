@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { SiteHeader } from '../../site-header';
 import { getEvent } from '../../catalog-api';
-import { formatEventDateTime, formatPrice } from '../../format';
+import { formatEventDateTime, formatPrice, venueAddress } from '../../format';
 import { SalePanel } from '../../sale-panel';
 import './event-page.css';
 
@@ -24,6 +24,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 export default async function EventPage({ params }: Props) {
   const event = await getEvent((await params).id);
+  const ended = event.state === 'CONCLUSO';
   const origin = process.env.PUBLIC_ORIGIN ?? 'http://127.0.0.1:18000';
   const structured = {
     '@context': 'https://schema.org',
@@ -36,13 +37,14 @@ export default async function EventPage({ params }: Props) {
     eventStatus: 'https://schema.org/EventScheduled',
     location: {
       '@type': 'Place',
-      name: event.address,
+      name: event.venueName,
       address: {
         '@type': 'PostalAddress',
         addressLocality: event.city,
         streetAddress: event.address,
       },
     },
+    organizer: { '@type': 'Organization', name: event.organizer.name },
     ...(event.coverId ? { image: new URL(`/api/v1/covers/${event.coverId}`, origin).href } : {}),
     url: new URL(`/events/${event.id}`, origin).href,
   };
@@ -56,7 +58,10 @@ export default async function EventPage({ params }: Props) {
       </div>
       <section className="event-hero" aria-labelledby="event-title">
         <div className="event-hero-copy">
-          <p className="event-hero-location">{event.city}</p>
+          <p className="event-hero-location">
+            {event.city} · {event.category.name}
+            {event.state === 'IN_CORSO' && ' · In corso'}
+          </p>
           <h1 id="event-title">{event.title}</h1>
           <dl className="event-info">
             <div>
@@ -68,18 +73,32 @@ export default async function EventPage({ params }: Props) {
               </dd>
             </div>
             <div>
-              <dt>Indirizzo</dt>
-              <dd>{event.address}</dd>
+              <dt>Fine</dt>
+              <dd>
+                <time dateTime={event.endsAt}>
+                  {formatEventDateTime(event.endsAt, event.timeZone)}
+                </time>
+              </dd>
+            </div>
+            <div>
+              <dt>Luogo</dt>
+              <dd>{venueAddress(event)}</dd>
+            </div>
+            <div>
+              <dt>Organizzatore</dt>
+              <dd>{event.organizer.name}</dd>
             </div>
           </dl>
-          <div className="event-hero-actions">
-            <a className="site-action" href="#tickets">
-              Vai ai biglietti <span aria-hidden="true">↓</span>
-            </a>
-            <p>
-              da <strong>{formatPrice(event.minPriceMinor)}</strong>
-            </p>
-          </div>
+          {!ended && (
+            <div className="event-hero-actions">
+              <a className="site-action" href="#tickets">
+                Vai ai biglietti <span aria-hidden="true">↓</span>
+              </a>
+              <p>
+                da <strong>{formatPrice(event.minPriceMinor)}</strong>
+              </p>
+            </div>
+          )}
         </div>
         {event.coverId && (
           <div className="event-hero-art">
@@ -99,7 +118,17 @@ export default async function EventPage({ params }: Props) {
           <h2 id="tickets" tabIndex={-1}>
             Biglietti e posti
           </h2>
-          <SalePanel id={event.id} timeZone={event.timeZone} />
+          {ended ? (
+            <p role="status">L’evento è concluso: i biglietti non sono più in vendita.</p>
+          ) : (
+            <>
+              <p className="muted">
+                In vendita da {formatEventDateTime(event.salesStartsAt, event.timeZone)} a{' '}
+                {formatEventDateTime(event.salesEndsAt, event.timeZone)}
+              </p>
+              <SalePanel id={event.id} timeZone={event.timeZone} />
+            </>
+          )}
         </section>
         <section className="event-about-panel" aria-labelledby="about-event">
           <h2 id="about-event">Informazioni sull’evento</h2>

@@ -7,7 +7,7 @@ import {
   formatPercent,
   formatUtcDateTime,
 } from '@eventflow/ui/format';
-import { formatEventDateTime, formatPrice } from '../app/format.ts';
+import { formatEventDateTime, formatPrice, venueAddress } from '../app/format.ts';
 
 const dateOptions = { dateStyle: 'long', timeStyle: 'short' };
 const instants = ['2028-03-26T00:30:00Z', '2028-03-26T01:30:00Z', '2028-06-01T23:45:00Z'];
@@ -91,4 +91,10 @@ test('invalid dates and timezone names fail without affecting a valid event', ()
   assert.throws(() => formatEventDateTime(instant, 'invalid/timezone'), RangeError);
   assert.throws(() => formatEventDateTime('invalid-date', 'Europe/Rome'), RangeError);
   assert.equal(formatEventDateTime(instant, 'Europe/Rome'), expected);
+});
+
+test('il nome del luogo non si ripete quando è già l’inizio dell’indirizzo', () => {
+  const address = 'Teatro Verdi, Via Roma 1';
+  assert.equal(venueAddress({ venueName: 'Teatro Verdi', address }), address);
+  assert.equal(venueAddress({ venueName: 'Arena', address: 'Via Roma 1' }), 'Arena, Via Roma 1');
 });

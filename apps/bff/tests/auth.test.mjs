@@ -8,7 +8,7 @@ const config = {
   PUBLIC_ORIGIN: 'http://127.0.0.1:18000',
   IDENTITY_ISSUER: 'http://127.0.0.1:18000/api/v1/identity',
   BFF_MONGODB_URL: 'mongodb://bff:x@mongo1:27017/bff?replicaSet=rs0&authSource=bff',
-  CATALOG_URL: 'http://127.0.0.1:4001',
+  EVENTS_URL: 'http://127.0.0.1:4001',
 };
 
 test('returnTo permits internal pages and rejects external, encoded and API redirect targets', () => {

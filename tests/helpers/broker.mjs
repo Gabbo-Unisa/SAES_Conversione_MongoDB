@@ -8,7 +8,7 @@ export async function cleanBroker(namespace) {
   try {
     const channel = await connection.createChannel();
     for (const consumer of [
-      'catalog',
+      'events',
       'identity',
       'booking',
       'payments',
@@ -19,6 +19,8 @@ export async function cleanBroker(namespace) {
       'booking-refunds',
       'ticket-refunds',
       'payment-refunds',
+      // Code del catalogo di prima del passo 4b: restano nell'elenco per i vecchi test.
+      'catalog',
       'catalog-refunds',
     ]) {
       const queue = `${namespace}.${consumer}`;

@@ -148,23 +148,6 @@ test('accesso da un altro sito rifiutato (controllo dell’Origin)', async () =>
   assert.equal(response.status, 403);
 });
 
-test('operatori: i ruoli degli account di prova arrivano nel token', async () => {
-  const operator = demoUser('operator');
-  const signedIn = await signIn(operator.email, operator.password);
-  assert.equal(signedIn.status, 200);
-  const { token } = await userToken(signedIn.cookie);
-  const verifier = new TokenVerifier(issuer(), 'eventflow-catalog');
-  assert.equal((await verifier.operator(bearer(token), true)).canRecover, true);
-  const customer = demoUser('outsider');
-  const { token: customerToken } = await userToken(
-    (await signIn(customer.email, customer.password)).cookie,
-  );
-  await assert.rejects(
-    verifier.operator(bearer(customerToken)),
-    (error) => error.getStatus() === 403,
-  );
-});
-
 test('servizi: token con il solo permesso e il solo destinatario previsti', async () => {
   const issued = await serviceToken('eventflow-payments', process.env.PAYMENTS_CLIENT_SECRET);
   assert.equal(issued.status, 200, JSON.stringify(issued.body));
@@ -174,22 +157,15 @@ test('servizi: token con il solo permesso e il solo destinatario previsti', asyn
   assert.ok((await booking.service(auth, 'eventflow-payments', 'booking-payments')).subject);
   // Un token di servizio non vale come utente, né per un altro destinatario o permesso.
   await assert.rejects(booking.user(auth));
-  await assert.rejects(booking.machine(auth));
   await assert.rejects(
-    new TokenVerifier(issuer(), 'eventflow-catalog').service(
+    new TokenVerifier(issuer(), 'eventflow-events').service(
       auth,
       'eventflow-payments',
       'booking-payments',
     ),
   );
-  const policy = await serviceToken('eventflow-policy', process.env.POLICY_CLIENT_SECRET);
-  assert.ok(
-    (
-      await new TokenVerifier(issuer(), 'eventflow-catalog').machine(
-        bearer(policy.body.access_token),
-      )
-    ).subject,
-  );
+  // Il catalogo non risponde più a domande sui permessi: il suo "client" non esiste più (4b).
+  assert.equal((await serviceToken('eventflow-policy', 'x'.repeat(64))).status, 401);
 });
 
 test('servizi: segreto sbagliato o servizio sconosciuto rifiutati', async () => {

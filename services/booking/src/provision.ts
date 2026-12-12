@@ -13,7 +13,7 @@ export class ProvisionSale {
   async handle(event: EventEnvelope) {
     const parsed = provisionSchema.safeParse(event.data);
     if (
-      event.producer !== 'catalog' ||
+      event.producer !== 'events' ||
       event.eventType !== 'SaleProvisionRequested.v1' ||
       event.aggregateVersion !== 1 ||
       !parsed.success
@@ -23,9 +23,7 @@ export class ProvisionSale {
     const start = Date.parse(sale.startsAt),
       end = Date.parse(sale.endsAt),
       salesStart = Date.parse(sale.salesStartsAt),
-      salesEnd = Date.parse(sale.salesEndsAt),
-      admissionStart = Date.parse(sale.admissionStartsAt),
-      admissionEnd = Date.parse(sale.admissionEndsAt);
+      salesEnd = Date.parse(sale.salesEndsAt);
     let valid = !(
       new Set(seats.map((s) => s.seatId)).size !== seats.length ||
       // Il codice del posto deve corrispondere a settore, fila e numero.
@@ -33,15 +31,7 @@ export class ProvisionSale {
         (s) =>
           s.seatId !== venueSeatId(/^([A-Z][A-Z0-9]{0,3})-/.exec(s.seatId)?.[1], s.row, s.number),
       ) ||
-      !(
-        salesStart < salesEnd &&
-        salesEnd <= start &&
-        start < end &&
-        admissionStart < admissionEnd &&
-        admissionStart <= start &&
-        admissionEnd >= start &&
-        admissionEnd <= end
-      )
+      !(salesStart < salesEnd && salesEnd <= start && start < end)
     );
     try {
       new Intl.DateTimeFormat('en', { timeZone: sale.timeZone });
@@ -66,6 +56,9 @@ export class ProvisionSale {
             version: event.aggregateVersion,
             snapshotHash,
             ...sale,
+            // Colonne dei vecchi orari dei varchi, non più usate (passo 4b): usciranno con il 4c.
+            admissionStartsAt: sale.startsAt,
+            admissionEndsAt: sale.endsAt,
             ...(seatMap ? { seatMap } : {}),
           },
         });

@@ -16,12 +16,6 @@ type ServiceClient = { secret: string; roles: string[]; audience: string[] };
  */
 export function serviceClients(config: IdentityConfig): Record<string, ServiceClient> {
   return {
-    // booking e tickets chiedono a catalog se un utente può fare un'azione.
-    'eventflow-policy': {
-      secret: config.POLICY_CLIENT_SECRET,
-      roles: ['policy-check'],
-      audience: ['eventflow-catalog'],
-    },
     // payments comunica a booking l'esito dei pagamenti.
     'eventflow-payments': {
       secret: config.PAYMENTS_CLIENT_SECRET,
@@ -39,12 +33,6 @@ export function serviceClients(config: IdentityConfig): Record<string, ServiceCl
       secret: config.TICKET_DELIVERY_CLIENT_SECRET,
       roles: ['booking-ticket-delivery'],
       audience: ['eventflow-booking'],
-    },
-    // Script dell'operatore che rispedisce le email fallite.
-    'eventflow-mail-operator': {
-      secret: config.MAIL_OPERATOR_SECRET,
-      roles: ['mail-retry'],
-      audience: ['eventflow-catalog', 'eventflow-tickets'],
     },
   };
 }

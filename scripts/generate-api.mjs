@@ -4,33 +4,31 @@ import openapiTS, { astToString } from 'openapi-typescript';
 import prettier from 'prettier';
 import ts from 'typescript';
 
-const catalog = JSON.parse(readFileSync('services/catalog/openapi.json', 'utf8'));
+const events = JSON.parse(readFileSync('services/events/openapi.json', 'utf8'));
 const booking = JSON.parse(readFileSync('services/booking/openapi.json', 'utf8'));
 const payments = JSON.parse(readFileSync('services/payments/openapi.json', 'utf8'));
 const tickets = JSON.parse(readFileSync('services/tickets/openapi.json', 'utf8'));
 const identity = JSON.parse(readFileSync('services/identity/openapi.json', 'utf8'));
 const auth = JSON.parse(readFileSync('apps/bff/auth.openapi.json', 'utf8'));
 const realtime = JSON.parse(readFileSync('apps/bff/realtime.openapi.json', 'utf8'));
-const ops = JSON.parse(readFileSync('apps/bff/ops.openapi.json', 'utf8'));
 const search = JSON.parse(readFileSync('apps/bff/search.openapi.json', 'utf8'));
 assert.deepEqual(
-  catalog.components.schemas.VenueMap,
+  events.components.schemas.VenueMap,
   booking.components.schemas.VenueMap,
-  'Catalog and Booking must describe the same published venue map',
+  'Event and Booking must describe the same published venue map',
 );
 const schema = {
   openapi: '3.1.0',
   info: { title: 'EventFlow public API', version: '1.0.0' },
   paths: {
     ...Object.fromEntries(
-      Object.entries(catalog.paths).filter(([path]) => path.startsWith('/api/v1/')),
+      Object.entries(events.paths).filter(([path]) => path.startsWith('/api/v1/')),
     ),
     ...Object.fromEntries(
       Object.entries(booking.paths).filter(([path]) => path.startsWith('/api/v1/')),
     ),
     ...auth.paths,
     ...realtime.paths,
-    ...ops.paths,
     ...search.paths,
     ...Object.fromEntries(
       Object.entries(payments.paths).filter(([path]) => path.startsWith('/api/v1/')),
@@ -40,11 +38,10 @@ const schema = {
   },
   components: {
     schemas: {
-      ...catalog.components.schemas,
+      ...events.components.schemas,
       ...booking.components.schemas,
       ...auth.components.schemas,
       ...realtime.components.schemas,
-      ...ops.components.schemas,
       ...search.components.schemas,
       ...payments.components.schemas,
       ...tickets.components.schemas,

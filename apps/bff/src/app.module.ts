@@ -1,9 +1,8 @@
 import { Module, type DynamicModule } from '@nestjs/common';
 import { HealthModule, Readiness, probeIdentity, TokenVerifier } from '@eventflow/service-runtime';
-import { OpsController } from './ops.controller';
 import { AuthModule } from './auth/auth.module';
 import type { AuthConfig } from './auth/config';
-import { CatalogController } from './catalog.controller';
+import { EventsController } from './events.controller';
 import { IdentityController } from './identity.controller';
 import { GatewayStore } from './gateway-store';
 import { CoverProxyController, CoverSessionGuard } from './covers.controller';
@@ -34,11 +33,10 @@ export class AppModule {
         CoverProxyController,
         PublicController,
         SearchProxy,
-        CatalogController,
+        EventsController,
         OrdersController,
         PaymentWebhooksController,
         CheckInProxy,
-        OpsController,
       ],
       providers: [
         {

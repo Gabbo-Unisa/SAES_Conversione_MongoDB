@@ -10,7 +10,7 @@ const schema = z.object({
   IDENTITY_URL: httpUrl.default(localServiceOrigin('identity')),
   // Database del BFF su MongoDB: limiti di richieste e connessioni del tempo reale.
   BFF_MONGODB_URL: z.string().startsWith('mongodb'),
-  CATALOG_URL: httpUrl,
+  EVENTS_URL: httpUrl,
   BOOKING_URL: httpUrl.default(localServiceOrigin('booking')),
   PAYMENTS_URL: httpUrl.default(localServiceOrigin('payments')),
   TICKETS_URL: httpUrl.default(localServiceOrigin('tickets')),

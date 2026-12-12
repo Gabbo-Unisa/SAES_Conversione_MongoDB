@@ -14,6 +14,7 @@ it('bounds query work, rejects private fields and enforces coherent date and pri
     { from: '2035-06-02', to: '2035-06-01' },
     { minPriceMinor: 200, maxPriceMinor: 100 },
     { organizationId: 'private' },
+    { categoryId: 'concerti' },
     { sort: '_script' },
   ])
     expect(searchQuerySchema.safeParse(query).success).toBe(false);

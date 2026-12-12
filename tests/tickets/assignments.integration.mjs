@@ -1,6 +1,6 @@
 /**
  * UC-STF-02 (assegnare lo staff agli eventi), UC-ACS-01 (eventi assegnati) e le copie locali di
- * eventi e addetti che Ticket riceve con i messaggi del catalogo e di Identity.
+ * eventi e addetti che Ticket riceve con i messaggi di Event e di Identity.
  * Si lancia con: docker compose run --rm test-tickets
  */
 import assert from 'node:assert/strict';
@@ -210,7 +210,7 @@ test('copie di eventi e addetti: i messaggi vecchi o ripetuti non cambiano nulla
   const organizerId = randomUUID();
   const eventId = randomUUID();
   const announce = (version, title, extra = {}) =>
-    message('catalog', 'evento.modificato', eventId, version, {
+    message('events', 'evento.modificato', eventId, version, {
       eventId,
       organizerId,
       title,

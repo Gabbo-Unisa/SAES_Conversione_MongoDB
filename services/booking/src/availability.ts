@@ -7,7 +7,7 @@ export class ChangeAvailability {
   async handle(event: EventEnvelope) {
     const result = availabilitySchema.safeParse(event.data);
     if (
-      event.producer !== 'catalog' ||
+      event.producer !== 'events' ||
       event.eventType !== 'SaleAvailabilityRequested.v1' ||
       !result.success
     )

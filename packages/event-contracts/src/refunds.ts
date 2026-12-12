@@ -64,5 +64,4 @@ export const refundRoutes = {
     'ConfirmedOrderRefundReviewRequired.v1',
   ],
   'payment-refunds': ['ConfirmedOrderRefundRequested.v1'],
-  'catalog-refunds': ['OrderRefunded.v1'],
 };

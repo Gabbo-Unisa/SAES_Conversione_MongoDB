@@ -1,7 +1,7 @@
 # Stato del sistema rispetto alla traccia
 
 Cosa fa oggi il sito avviato con `docs/DEPLOY.md`, come l'abbiamo verificato e cosa manca.
-Aggiornato all'11/12/2026 (ramo `migrazione-mongodb`, passo 4a: Ticket su MongoDB).
+Aggiornato al 12/12/2026 (ramo `migrazione-mongodb`, passo 4b: Event su MongoDB).
 
 ## Cosa funziona
 
@@ -15,8 +15,13 @@ gestore dell'organizzazione, addetto). Tutti i testi sono in italiano.
 | Primo amministratore e organizzatori | UC-ADM-01 | L'amministratore nasce all'installazione (password temporanea in `/config/admin.json`). Nell'area `/organizer/admin` registra un organizzatore con il suo gestore in un'unica operazione, vede l'elenco con la ricerca per denominazione e il numero di eventi pubblicati, modifica i dati. Denominazione unica senza distinguere maiuscole e minuscole |
 | Account dello staff | UC-STF-01 | Il gestore crea gli addetti (codice `ADD-` univoco e immutabile, password temporanea mostrata una volta), ne cambia nome e cognome, li disattiva (niente accesso, sessioni chiuse, via dagli eventi non conclusi) e li riattiva. L'addetto vede il suo codice nell'area organizzatori |
 | Accesso con Google | UC-ACC-03 | Pulsante «Accedi con Google» quando chi installa ha registrato il sito presso Google, una volta sola (`docs/GOOGLE.md`). Provato solo fino alla pagina di Google, con credenziali finte |
-| Evento: luogo, date, categorie di biglietto, mappa dei posti, locandina | UC-EVT-01, UC-EVT-03 | Bozza salvata e configurata |
-| Pubblicazione | UC-EVT-04 | Catalog avvisa booking con RabbitMQ; l'evento compare nel catalogo |
+| Evento: luogo, date, categorie di biglietto, mappa dei posti, locandina | UC-EVT-01, UC-EVT-03 | La bozza si salva anche incompleta. Il luogo ha un nome e si può riusare uno già inserito. La categoria di evento si sceglie tra quelle attive |
+| Modifica dell'evento | UC-EVT-02 (in parte) | Bozza: tutto. Pubblicato: descrizione, categoria e locandina. In corso: descrizione e locandina. Concluso: solo consultazione. Mancano titolo, date e luogo dopo la pubblicazione |
+| Pubblicazione | UC-EVT-04 | Elenco di tutto quello che manca, con il punto dove correggerlo; riepilogo; avviso se nessun addetto è assegnato; conferma. Se intanto la bozza è cambiata si ripete. Event avvisa Booking con RabbitMQ e l'evento diventa Pubblicato quando i posti sono pronti |
+| Stati automatici dell'evento | UC-EVT-04 | In corso e Concluso si ricavano da inizio e fine, nel fuso del luogo: nessuno li deve impostare |
+| Catalogo pubblico | UC-CAT-01 | Eventi pubblicati e in corso, in ordine di data. Ricerca per testo, città, categoria, organizzatore, date e prezzo. La scheda mostra organizzatore, luogo, periodo di vendita e posti liberi per categoria di biglietto |
+| Categorie di evento | UC-ADM-02 | Otto categorie iniziali create all'installazione. L'amministratore le aggiunge, rinomina, disattiva e riattiva; le elimina solo se nessun evento pubblicato le usa |
+| Ricerca degli eventi della piattaforma | UC-ADM-04 (senza i dati di vendita) | L'amministratore cerca tra gli eventi pubblicati, in corso e conclusi di tutti, mai tra le bozze, e apre il dettaglio in sola consultazione. La pagina di un organizzatore elenca i suoi eventi |
 | Prenotazione dei posti sulla mappa | UC-ACQ-01, UC-ACQ-02 | Posti riservati per 10 minuti, con il conto alla rovescia; al massimo 4 posti |
 | Mappa a settori: prima la mappa generale, poi quella del settore, poi il posto | UC-EVT-05, UC-ACQ-02 | Fino a 40 settori e 20.000 posti per sala; il settore compare nell'ordine e sul biglietto |
 | Sala ad anfiteatro come nella slide del corso | UC-EVT-05, UC-ACQ-02 | Un evento nuovo parte da questa sala: palco grigio curvo in alto, settori 100, 200 e 300 curvi attorno al palco, file curve, posti colorati per categoria (Premium, Standard, Economica, Accessibile). Nella mappa generale la forma del settore si illumina al passaggio del mouse e mostra i posti liberi; il clic apre la griglia dei posti del settore («PALCO», «Fila N»). Provato nel browser con l'evento «Spettacolo di prova a teatro» |
@@ -39,6 +44,7 @@ Regole della traccia già rispettate:
   lo staff che ritenta la stessa richiesta riceve l'esito originale, segnato come "recuperato";
 - isolamento dei tenant: ogni organizzazione vede solo i propri eventi, l'addetto solo quelli
   assegnati, il gestore solo i propri addetti;
+- eliminare una categoria e pubblicare un evento che la usa, nello stesso istante: ne riesce una sola;
 - organizzatori con la stessa denominazione, gestori o addetti con la stessa email e codici addetto
   uguali: impossibili anche con richieste nello stesso istante (indici unici di MongoDB).
 
@@ -52,7 +58,8 @@ Test automatici di concorrenza superati contro PostgreSQL, MongoDB e RabbitMQ de
   di un ingresso.
 
 Gli altri test di Ticket (staff degli eventi, emissione dei biglietti, API con i token) si lanciano
-con `docker compose run --rm test-tickets`.
+con `docker compose run --rm test-tickets`. Quelli di Event con `test-events`, quelli di Event e
+Booking insieme con `test-pubblicazione`.
 
 ## Cosa manca rispetto alla traccia
 
@@ -61,24 +68,21 @@ con `docker compose run --rm test-tickets`.
 | Stato "In pagamento" e attesa massima di 2 minuti per l'esito | Il pagamento deve arrivare entro i 10 minuti della prenotazione. Se arriva dopo, EventFlow rimborsa da solo, ma la traccia esclude il rimborso automatico | Fase 1, con la divisione di booking in Reservation e Order |
 | Stati dell'ordine (In attesa di pagamento, Pagato, Completato, Annullato) | Un solo record per prenotazione e ordine, con stati `HELD`, `CONFIRMED`, `EXPIRED`, `CANCELLED`, `REFUNDED` | Fase 1 |
 | Commissione della piattaforma (5%, con storico) | Non esiste | Fase 2 |
-| Parametri di sistema in configurazione | L'anticipo dei varchi è già un parametro (`ADMISSION_LEAD_MINUTES`). Durata della prenotazione e massimo di 4 posti sono ancora costanti nel codice. In «Configura la vendita» l'organizzatore sceglie ancora gli orari dei varchi, che però non contano più | Passi 4b (via i campi dei varchi) e 4c |
-| Stati dell'evento In corso e Concluso, automatici | Ticket li ricava da inizio e fine per lo staff; il catalogo conosce solo bozza e pubblicato | Passo 4b |
-| Pagina dell'organizzatore per l'amministratore con l'elenco dei suoi eventi | L'amministratore vede il numero di eventi pubblicati, non l'elenco | Fase 2, con UC-ADM-04 |
-| Notification, Analytics, Review come servizi separati | Email dentro tickets, statistiche dentro catalog, recensioni assenti | Fasi 3 e 4 |
+| Parametri di sistema in configurazione | L'anticipo dei varchi è già un parametro (`ADMISSION_LEAD_MINUTES`). Durata della prenotazione e massimo di 4 posti sono ancora costanti nel codice | Passo 4c |
+| Titolo, date, luogo e prezzi dopo la pubblicazione (UC-EVT-02, UC-EVT-03) | Non si possono cambiare: Booking tiene una copia fissa di date, posti e prezzi | Passo 4c |
+| Dati di vendita nella ricerca dell'amministratore (UC-ADM-04) | La ricerca mostra eventi e categorie di biglietto, non gli incassi | Con Analytics, passo 6 |
+| Notification, Analytics, Review come servizi separati | Email dentro tickets, statistiche dentro Event, recensioni assenti | Fasi 3 e 4 |
 
-Da togliere ancora (esclusi dalla traccia): la console "operatore" (`ops`), che ora mostra solo
-catalogo, prenotazioni e pagamenti, e i rimborsi automatici dei pagamenti arrivati in ritardo
-(Booking e Payments, passo 4c). I rimborsi dei biglietti chiesti dall'organizzatore e la verifica
-senza connessione sono già tolti (passo 4a).
+Da togliere ancora (esclusi dalla traccia): i rimborsi automatici dei pagamenti arrivati in ritardo
+(Booking e Payments, passo 4c). I rimborsi dei biglietti chiesti dall'organizzatore, la verifica
+senza connessione (passo 4a), la console "operatore" e gli inviti (passo 4b) sono già tolti.
 
-Resti fermi: il vecchio database PostgreSQL di Ticket (fino al passo 5) e la tabella
-`StaffAssignment` del catalogo (fino al passo 4b). Gli addetti e gli eventi creati prima del passo
+Resti fermi fino al passo 5: i vecchi database PostgreSQL di Ticket e del catalogo. Gli addetti e gli eventi creati prima del passo
 4a sono stati annunciati a Ticket una volta sola, all'avvio.
 
 Test da tradurre: i test end-to-end con il browser (`tests/e2e`, Playwright) cercano ancora i
 testi russi dell'interfaccia; alcuni test di integrazione controllano messaggi russi. Quello del
 vecchio varco è stato tolto: il varco nuovo va coperto quando si riscrivono.
 
-Gli inviti per email di EventFlow non ci sono più (passo 2b della migrazione): gli addetti li crea
-il gestore. La tabella `Invitation` e la spedizione delle email di invito restano nel catalogo,
-ferme, finché non si toglie la console operatore che le mostra.
+Le aree del gestore e dell'amministratore del passo 4b sono coperte dai test delle API; la prova nel
+browser con i due account è ancora da fare.

@@ -68,14 +68,14 @@ test(
         await channel.waitForConfirms();
       };
 
-      // Dal catalogo, da Identity e da Booking, come nel sito.
+      // Da Event, da Identity e da Booking, come nel sito.
       const organizerId = randomUUID();
       const eventId = randomUUID();
       const userId = randomAccountId();
       const staffCode = randomStaffCode();
       const orderId = randomUUID();
       await publish(
-        message('catalog', 'evento.pubblicato', eventId, 1, {
+        message('events', 'evento.pubblicato', eventId, 1, {
           eventId,
           organizerId,
           title: 'Concerto al porto',

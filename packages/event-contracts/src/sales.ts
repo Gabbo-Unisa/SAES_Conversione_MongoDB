@@ -22,8 +22,6 @@ export const provisionSchema = z
     endsAt: z.iso.datetime(),
     salesStartsAt: z.iso.datetime(),
     salesEndsAt: z.iso.datetime(),
-    admissionStartsAt: z.iso.datetime(),
-    admissionEndsAt: z.iso.datetime(),
     seats: z
       .array(
         z.strictObject({
@@ -67,7 +65,7 @@ export const availabilitySchema = z.strictObject({
 });
 export const saleRoutes = {
   booking: ['SaleProvisionRequested.v1', 'SaleAvailabilityRequested.v1'],
-  catalog: ['SaleProvisioned.v1', 'SaleProvisionFailed.v1', 'SaleAvailabilityChanged.v1'],
+  events: ['SaleProvisioned.v1', 'SaleProvisionFailed.v1', 'SaleAvailabilityChanged.v1'],
 };
 export function message(
   producer: EventEnvelope['producer'],

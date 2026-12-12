@@ -1,10 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Badge, Button, Dialog, EmptyState, Field, Loading } from '@eventflow/ui';
-import { formatLocalDateTime } from '@eventflow/ui/format';
 import { api, queryClient, unwrap, type Schemas } from './api';
 import { ErrorMessage } from './feedback';
 import { CredentialsDialog, type IssuedCredentials } from './credentials';
@@ -21,47 +20,16 @@ const staffInput = z.object({
 });
 const renameInput = staffInput.pick({ givenName: true, familyName: true });
 
-type StaffList = { staff: Schemas['StaffMember'][] };
-type MemberList = { members: Schemas['Member'][] };
 const STAFF_KEY = ['staff'];
-const SYNC_INTERVAL_MS = 2_000;
-
-/**
- * Gli addetti creati o cambiati in Identity arrivano al catalogo con un messaggio: per qualche
- * istante le due liste possono non coincidere, e intanto si ricontrolla.
- */
-function outOfSync(staff: StaffList | undefined, members: MemberList | undefined) {
-  if (!staff || !members) return false;
-  return staff.staff.some((person) => {
-    const member = members.members.find((item) => item.userSubject === person.userId);
-    return (
-      !member ||
-      member.active !== person.active ||
-      member.givenName !== person.givenName ||
-      member.familyName !== person.familyName
-    );
-  });
-}
 
 /**
  * Lo staff dell'organizzatore (UC-STF-01). Gli account li gestisce Identity; le assegnazioni agli
  * eventi (UC-STF-02) si fanno dal pulsante «Staff dell’evento» della scheda Eventi (Ticket).
  */
-export function Team({ id }: { id: string }) {
+export function Team() {
   const staff = useQuery({
     queryKey: STAFF_KEY,
     queryFn: async () => unwrap(await api.client.GET('/api/v1/staff')),
-  });
-  const members = useQuery({
-    queryKey: ['members', id],
-    queryFn: async () =>
-      unwrap(
-        await api.client.GET('/api/v1/organizations/{id}/members', { params: { path: { id } } }),
-      ),
-    refetchInterval: (query) =>
-      outOfSync(queryClient.getQueryData<StaffList>(STAFF_KEY), query.state.data)
-        ? SYNC_INTERVAL_MS
-        : false,
   });
   const [adding, setAdding] = useState(false);
   const [issued, setIssued] = useState<IssuedCredentials | null>(null);
@@ -82,7 +50,6 @@ export function Team({ id }: { id: string }) {
         staffCode: result.member.staffCode,
       });
       await queryClient.invalidateQueries({ queryKey: STAFF_KEY });
-      await queryClient.invalidateQueries({ queryKey: ['members', id] });
     },
   });
   return (
@@ -106,7 +73,6 @@ export function Team({ id }: { id: string }) {
         </Button>
       </div>
       <ErrorMessage error={staff.error} />
-      <ErrorMessage error={members.error} />
       {staff.isPending && <Loading />}
       {staff.data?.staff.length === 0 && (
         <EmptyState title="Nessun addetto">
@@ -115,15 +81,9 @@ export function Team({ id }: { id: string }) {
       )}
       <div className="member-list">
         {staff.data?.staff.map((person) => (
-          <StaffCard
-            key={person.userId}
-            organizationId={id}
-            person={person}
-            member={members.data?.members.find((item) => item.userSubject === person.userId)}
-          />
+          <StaffCard key={person.userId} person={person} />
         ))}
       </div>
-      <Audit id={id} membersUpdatedAt={members.dataUpdatedAt} />
       <Dialog
         open={adding}
         onOpenChange={setAdding}
@@ -164,25 +124,14 @@ export function Team({ id }: { id: string }) {
   );
 }
 
-function StaffCard({
-  organizationId,
-  person,
-  member,
-}: {
-  organizationId: string;
-  person: Schemas['StaffMember'];
-  member: Schemas['Member'] | undefined;
-}) {
+function StaffCard({ person }: { person: Schemas['StaffMember'] }) {
   const [editing, setEditing] = useState(false);
   const form = useForm({
     resolver: zodResolver(renameInput),
     defaultValues: { givenName: person.givenName, familyName: person.familyName },
   });
   const path = { userId: person.userId };
-  const refresh = async () => {
-    await queryClient.invalidateQueries({ queryKey: STAFF_KEY });
-    await queryClient.invalidateQueries({ queryKey: ['members', organizationId] });
-  };
+  const refresh = () => queryClient.invalidateQueries({ queryKey: STAFF_KEY });
   const rename = useMutation({
     mutationFn: async (body: z.infer<typeof renameInput>) =>
       unwrap(await api.client.PATCH('/api/v1/staff/{userId}', { params: { path }, body })),
@@ -243,11 +192,6 @@ function StaffCard({
         )}
       </div>
       <ErrorMessage error={toggle.error} />
-      {person.active && (!member || !member.active) && (
-        <p className="muted" role="status">
-          Aggiornamento in corso…
-        </p>
-      )}
       <Dialog
         open={editing}
         onOpenChange={setEditing}
@@ -274,49 +218,5 @@ function StaffCard({
         </form>
       </Dialog>
     </article>
-  );
-}
-
-const auditLabels: Record<string, string> = {
-  'organization.created': 'Organizzatore registrato',
-  'organization.renamed': 'Denominazione cambiata dall’amministratore',
-  'staff.created': 'Addetto aggiunto',
-  'staff.updated': 'Nome dell’addetto cambiato',
-  'staff.deactivated': 'Addetto disattivato',
-  'staff.reactivated': 'Addetto riattivato',
-  // Assegnazioni fatte prima del passo 4a: ora sono in Ticket.
-  'staff.assigned': 'Evento assegnato a un addetto',
-  'staff.unassigned': 'Assegnazione tolta',
-  'draft.created': 'Bozza creata',
-  'draft.updated': 'Bozza aggiornata',
-};
-/** Registro del catalogo; si ricarica ogni volta che arrivano addetti nuovi o cambiati. */
-function Audit({ id, membersUpdatedAt }: { id: string; membersUpdatedAt: number }) {
-  const audit = useQuery({
-    queryKey: ['audit', id],
-    queryFn: async () =>
-      unwrap(
-        await api.client.GET('/api/v1/organizations/{id}/audit', { params: { path: { id } } }),
-      ),
-  });
-  // Le modifiche allo staff arrivano al catalogo con un messaggio, poco dopo il clic: quando la
-  // lista dei membri cambia, anche lo storico va riletto.
-  useEffect(() => {
-    if (membersUpdatedAt) void queryClient.invalidateQueries({ queryKey: ['audit', id] });
-  }, [id, membersUpdatedAt]);
-  return (
-    <details className="audit">
-      <summary>Storico delle modifiche</summary>
-      <ErrorMessage error={audit.error} />
-      {audit.isPending && <Loading />}
-      <ul>
-        {audit.data?.entries.map((entry) => (
-          <li key={entry.id}>
-            <Badge>{formatLocalDateTime(entry.createdAt)}</Badge>{' '}
-            {auditLabels[entry.action] ?? 'Modifica all’organizzazione'}
-          </li>
-        ))}
-      </ul>
-    </details>
   );
 }

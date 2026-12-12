@@ -1,21 +1,4 @@
-import type { EventDocument, Schedule } from './collections';
-
-/**
- * Stato dell'evento. Bozza e Pubblicato li decide il servizio Event; In corso e Concluso si
- * ricavano dall'ora attuale, dall'inizio e dalla fine dell'evento (istanti assoluti, quindi già
- * nel fuso orario del luogo).
- */
-export type EventState = 'BOZZA' | 'PUBBLICATO' | 'IN_CORSO' | 'CONCLUSO';
-
-export function eventState(
-  event: Pick<EventDocument, 'status' | 'schedule'>,
-  now: Date,
-): EventState {
-  if (event.status === 'BOZZA' || !event.schedule) return 'BOZZA';
-  if (now >= event.schedule.endsAt) return 'CONCLUSO';
-  if (now >= event.schedule.startsAt) return 'IN_CORSO';
-  return 'PUBBLICATO';
-}
+import type { Schedule } from './collections';
 
 /**
  * Finestra di ingresso: da leadMinutes prima dell'inizio (incluso) alla fine (esclusa). L'anticipo

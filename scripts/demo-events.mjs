@@ -5,7 +5,7 @@
  *
  * Lo script entra con l'account "owner" (gestore di "Organizzatore Demo", password nel file
  * DEMO_USERS_FILE), crea la bozza, la configura, carica la locandina e pubblica. Usa le stesse API
- * del sito, quindi valgono tutti i controlli del catalogo. Se un evento con lo stesso titolo esiste
+ * del sito, quindi valgono tutti i controlli di Event. Se un evento con lo stesso titolo esiste
  * già, lo salta: si può lanciare più volte.
  *
  * Eventi:
@@ -25,8 +25,8 @@ import {
 } from '../packages/event-contracts/dist/index.js';
 import { SEAT_SPACING, sectorBlockSize } from '../packages/seat-map/dist/geometry.js';
 
-// sharp è una dipendenza del catalogo, che lo usa per controllare le locandine.
-const sharp = createRequire(resolve('services/catalog/package.json'))('sharp');
+// sharp è una dipendenza di Event, che lo usa per controllare le locandine.
+const sharp = createRequire(resolve('services/events/package.json'))('sharp');
 
 const ORGANIZER = 'Organizzatore Demo';
 const GAP = 40;
@@ -168,14 +168,17 @@ function overrides(map, categoryOf, defaultCategoryId) {
 const rome = (date, time) => new Date(`${date}T${time}:00+01:00`).toISOString();
 const minus = (iso, minutes) => new Date(Date.parse(iso) - minutes * 60_000).toISOString();
 
-function event({ title, description, address, date, start, end, categories, map, categoryOf }) {
+function event({ date, start, end, categories, map, categoryOf, ...details }) {
+  const { title, description, category, venueName, address } = details;
   const startsAt = rome(date, start),
     endsAt = rome(date, end);
   const defaultCategoryId = categories[1].id;
   return {
     title,
     description,
+    category,
     configuration: {
+      venueName,
       city: 'Salerno',
       address,
       timeZone: 'Europe/Rome',
@@ -184,9 +187,6 @@ function event({ title, description, address, date, start, end, categories, map,
       // Vendita aperta da subito fino a mezz'ora prima dell'inizio.
       salesStartsAt: new Date().toISOString(),
       salesEndsAt: minus(startsAt, 30),
-      // Varchi aperti 120 minuti prima dell'inizio, fino alla fine.
-      admissionStartsAt: minus(startsAt, 120),
-      admissionEndsAt: endsAt,
       currency: 'EUR',
       categories,
       layout: {
@@ -207,7 +207,9 @@ const EVENTS = [
     title: 'Concerto d’inverno all’Auditorium',
     description:
       'Un concerto sinfonico per salutare l’inverno. La sala ha il palco in alto, tre settori di platea vicino al palco e tre settori di galleria più indietro, tutti a griglia.',
-    address: 'Auditorium del Porto, Via del Molo 1',
+    category: 'Concerti',
+    venueName: 'Auditorium del Porto',
+    address: 'Via del Molo 1',
     date: '2027-01-16',
     start: '20:30',
     end: '23:00',
@@ -230,7 +232,9 @@ const EVENTS = [
     title: 'Finale del torneo di pallavolo',
     description:
       'La finale del torneo cittadino di pallavolo. Il campo è al centro dell’arena, con quattro tribune ai lati e quattro settori d’angolo, tutti a griglia.',
-    address: 'Palazzetto dello Sport, Via dello Sport 10',
+    category: 'Sport',
+    venueName: 'Palazzetto dello Sport',
+    address: 'Via dello Sport 10',
     date: '2027-02-06',
     start: '18:00',
     end: '20:30',
@@ -347,12 +351,12 @@ async function publishEvent(session, organizationId, input, existing) {
       await call(base, {
         ...session,
         method: 'POST',
-        json: { title: input.title, description: input.description },
+        json: details(input),
       })
     ).json());
   const path = `${base}/${draft.id}`;
-  if (!draft.publication) await prepare(session, path, draft, input);
-  // La pubblicazione è asincrona: il catalogo aspetta che la prenotazione prepari i posti.
+  if (!draft.publication) await prepare(session, path, input);
+  // La pubblicazione è asincrona: Event aspetta che la prenotazione prepari i posti.
   const deadline = Date.now() + PUBLISH_TIMEOUT_MS;
   for (;;) {
     const state = (await (await call(path, session)).json()).publication?.state;
@@ -363,12 +367,17 @@ async function publishEvent(session, organizationId, input, existing) {
   }
 }
 
-/** Configurazione, locandina e richiesta di pubblicazione. */
-async function prepare(session, path, draft, input) {
+const details = ({ title, description, categoryId }) => ({ title, description, categoryId });
+
+/** Dati, configurazione, locandina e richiesta di pubblicazione. */
+async function prepare(session, path, input) {
+  const saved = await (
+    await call(path, { ...session, method: 'PATCH', json: details(input) })
+  ).json();
   await call(`${path}/configuration`, {
     ...session,
     method: 'PUT',
-    json: { revision: draft.revision, configuration: input.configuration },
+    json: { revision: saved.revision, configuration: input.configuration },
   });
   const form = new FormData();
   form.append(
@@ -392,7 +401,11 @@ if (!organization) throw new Error(`Organizzatore "${ORGANIZER}" non trovato`);
 const { events } = await (
   await call(`/api/v1/organizations/${organization.id}/events`, session)
 ).json();
-for (const input of EVENTS) {
+const { categories } = await (await call('/api/v1/event-categories', session)).json();
+// Se l'amministratore ha rinominato o tolto la categoria, si usa la prima attiva.
+const categoryId = (name) => (categories.find((item) => item.name === name) ?? categories[0])?.id;
+for (const example of EVENTS) {
+  const input = { ...example, categoryId: categoryId(example.category) };
   const seats = input.configuration.layout.map.seats.length;
   const existing = events.find((item) => item.title === input.title);
   if (existing?.publication?.state === 'PUBLISHED') {

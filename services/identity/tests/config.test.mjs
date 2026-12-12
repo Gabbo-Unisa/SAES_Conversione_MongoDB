@@ -11,11 +11,9 @@ const env = {
   IDENTITY_ISSUER: 'http://localhost:8080/api/v1/identity',
   AMQP_URL: 'amqp://eventflow:x@rabbitmq:5672',
   BETTER_AUTH_SECRET: secret('a'),
-  POLICY_CLIENT_SECRET: secret('b'),
   PAYMENTS_CLIENT_SECRET: secret('c'),
   PAYMENTS_OPERATOR_SECRET: secret('d'),
   TICKET_DELIVERY_CLIENT_SECRET: secret('e'),
-  MAIL_OPERATOR_SECRET: secret('f'),
 };
 
 test('la configurazione richiede segreti lunghi e HTTPS fuori da localhost', () => {
@@ -30,7 +28,7 @@ test('la configurazione richiede segreti lunghi e HTTPS fuori da localhost', () 
 });
 
 test('i ruoli separati da virgola diventano un elenco', () => {
-  assert.deepEqual(parseRoles('ops-view, ops-recover'), ['ops-view', 'ops-recover']);
+  assert.deepEqual(parseRoles('organizer, staff'), ['organizer', 'staff']);
   assert.deepEqual(parseRoles(''), []);
   assert.deepEqual(parseRoles(null), []);
 });
@@ -42,6 +40,11 @@ test('ogni servizio ha un solo permesso e il suo segreto', () => {
     roles: ['booking-payments'],
     audience: ['eventflow-booking'],
   });
+  assert.deepEqual(Object.keys(clients).sort(), [
+    'eventflow-operator',
+    'eventflow-payments',
+    'eventflow-ticket-delivery',
+  ]);
   for (const client of Object.values(clients)) assert.equal(client.roles.length, 1);
-  assert.equal(new Set(Object.values(clients).map((client) => client.secret)).size, 5);
+  assert.equal(new Set(Object.values(clients).map((client) => client.secret)).size, 3);
 });

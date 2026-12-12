@@ -27,8 +27,6 @@ const demoUserSchema = z.array(
 
 /** Ruoli degli account di prova. */
 function demoRoles(username: string): (typeof ROLES)[keyof typeof ROLES][] {
-  if (username === 'operator') return [ROLES.opsView, ROLES.opsRecover];
-  if (username === 'ops-viewer') return [ROLES.opsView];
   if (username === 'owner') return [ROLES.organizer];
   if (username === 'staff') return [ROLES.staff];
   return [ROLES.customer];
@@ -62,7 +60,7 @@ async function seedDemoUsers(db: Db, auth: Auth) {
   const users = existsSync(path)
     ? demoUserSchema.parse(JSON.parse(readFileSync(path, 'utf8')))
     : [];
-  for (const username of ['owner', 'manager', 'staff', 'outsider', 'ops-viewer', 'operator'])
+  for (const username of ['owner', 'manager', 'staff', 'outsider'])
     if (!users.some((user) => user.username === username))
       users.push({
         username,

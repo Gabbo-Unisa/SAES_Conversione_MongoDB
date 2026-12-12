@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from 'react';
-import { useMutation } from '@tanstack/react-query';
-import { Alert, Button, Field } from '@eventflow/ui';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { Alert, Button, Field, Loading, Select } from '@eventflow/ui';
 import { api, unwrap, type Schemas } from './api';
-import { invalidateEventList } from './event-queries';
+import { eventDetailOptions, invalidateEventList } from './event-queries';
 import { ErrorMessage } from './feedback';
 import { EventSchedule, dateLabels, type DateField, type Schedule } from './event-schedule';
 import { localTimeToUtc, parsePrice, utcToLocal } from './event-time';
@@ -20,16 +20,36 @@ function initialSchedule(config: Schemas['EventConfiguration'] | null): Schedule
   ) as Schedule;
 }
 
-export function EventConfiguration({
+type Props = { id: string; onSaved: () => void };
+
+/** Luogo, date, categorie di biglietto e posti di un evento in bozza (UC-EVT-01, UC-EVT-03). */
+export function EventConfiguration({ id, eventId, onSaved }: Props & { eventId: string }) {
+  const event = useQuery(eventDetailOptions(id, eventId));
+  if (event.isPending) return <Loading />;
+  if (!event.data)
+    return (
+      <>
+        <ErrorMessage error={event.error} />
+        <Button onClick={() => void event.refetch()}>Riprova</Button>
+      </>
+    );
+  return <ConfigurationForm id={id} event={event.data} onSaved={onSaved} />;
+}
+
+function ConfigurationForm({
   id,
   event,
   onSaved,
-}: {
-  id: string;
-  event: Schemas['Draft'];
-  onSaved: () => void;
-}) {
+}: Props & { event: Schemas['OrganizerEventDetail'] }) {
   const initial = event.configuration;
+  const venues = useQuery({
+    queryKey: ['venues', id],
+    queryFn: async () =>
+      unwrap(
+        await api.client.GET('/api/v1/organizations/{id}/venues', { params: { path: { id } } }),
+      ),
+  });
+  const [venueName, setVenueName] = useState(initial?.venueName ?? '');
   const [city, setCity] = useState(initial?.city ?? '');
   const [address, setAddress] = useState(initial?.address ?? '');
   const [timeZone, setTimeZone] = useState(initial?.timeZone ?? 'Europe/Rome');
@@ -78,6 +98,7 @@ export function EventConfiguration({
         }),
       ) as Record<DateField, string>;
       save.mutate({
+        venueName,
         city,
         address,
         timeZone,
@@ -93,6 +114,23 @@ export function EventConfiguration({
     } catch (error) {
       setValidation(error instanceof Error ? error.message : 'Controlla i campi compilati.');
     }
+  }
+  function changeTimeZone(zone: string) {
+    setTimeZone(zone);
+    setSchedule(
+      Object.fromEntries(
+        dateFields.map((field) => [field, { ...schedule[field], offset: '' }]),
+      ) as Schedule,
+    );
+  }
+  /** UC-EVT-01, flusso 3b: un luogo già usato precompila i campi, che restano modificabili. */
+  function applyVenue(index: string) {
+    const venue = venues.data?.venues[Number(index)];
+    if (!index || !venue) return;
+    setVenueName(venue.name);
+    setCity(venue.city);
+    setAddress(venue.address);
+    if (venue.timeZone !== timeZone) changeTimeZone(venue.timeZone);
   }
   function removeCategory(id: string) {
     const remaining = categories.filter((category) => category.id !== id);
@@ -112,7 +150,29 @@ export function EventConfiguration({
       <fieldset disabled={save.isPending} className="configuration-fields">
         <fieldset className="configuration-section">
           <legend>Luogo</legend>
+          {!!venues.data?.venues.length && (
+            <Select
+              label="Usa un luogo già inserito"
+              defaultValue=""
+              onChange={(e) => applyVenue(e.target.value)}
+            >
+              <option value="">Scegli per compilare i campi</option>
+              {venues.data.venues.map((venue, index) => (
+                <option key={index} value={index}>
+                  {venue.name} · {venue.address}, {venue.city}
+                </option>
+              ))}
+            </Select>
+          )}
           <div className="schedule-fields">
+            <Field
+              label="Nome del luogo"
+              required
+              minLength={2}
+              maxLength={100}
+              value={venueName}
+              onChange={(e) => setVenueName(e.target.value)}
+            />
             <Field
               label="Città"
               required
@@ -122,7 +182,7 @@ export function EventConfiguration({
               onChange={(e) => setCity(e.target.value)}
             />
             <Field
-              label="Indirizzo del luogo"
+              label="Indirizzo"
               required
               minLength={5}
               maxLength={250}
@@ -135,14 +195,7 @@ export function EventConfiguration({
             required
             value={timeZone}
             list="event-timezones"
-            onChange={(e) => {
-              setTimeZone(e.target.value);
-              setSchedule(
-                Object.fromEntries(
-                  dateFields.map((field) => [field, { ...schedule[field], offset: '' }]),
-                ) as Schedule,
-              );
-            }}
+            onChange={(e) => changeTimeZone(e.target.value)}
           />
           <datalist id="event-timezones">
             <option value="Europe/Rome" />

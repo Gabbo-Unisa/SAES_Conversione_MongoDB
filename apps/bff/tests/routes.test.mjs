@@ -1,17 +1,13 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import {
-  isCatalogRoute,
-  isEventStaffRoute,
-  isOrganizerOrderRoute,
-} from '../dist/catalog.routes.js';
+import { isEventRoute, isEventStaffRoute, isOrganizerOrderRoute } from '../dist/events.routes.js';
 import { orderRoute } from '../dist/orders.routes.js';
 import { isIdentityRoute } from '../dist/identity.routes.js';
 
-test('public Catalog contract is covered by the allowlist', () => {
+test('public Event contract is covered by the allowlist', () => {
   const contract = JSON.parse(
-    readFileSync(new URL('../../../services/catalog/openapi.json', import.meta.url), 'utf8'),
+    readFileSync(new URL('../../../services/events/openapi.json', import.meta.url), 'utf8'),
   );
   for (const [path, operations] of Object.entries(contract.paths)) {
     if (!path.startsWith('/api/v1/')) continue;
@@ -19,7 +15,7 @@ test('public Catalog contract is covered by the allowlist', () => {
       .replaceAll('{user}', 'subject')
       .replace(/\{[^}]+\}/g, 'b8efbbd7-a6bf-42e1-93cb-e252d05e98b1');
     for (const method of Object.keys(operations))
-      assert.ok(isCatalogRoute(method.toUpperCase(), example), `${method} ${path}`);
+      assert.ok(isEventRoute(method.toUpperCase(), example), `${method} ${path}`);
   }
 });
 test('Identity contract (organizzatori e staff) is covered by its allowlist, and only that', () => {
@@ -51,9 +47,9 @@ test('internal policy, arbitrary proxies and unsupported verbs are never forward
     '/api/v1/organizations/http://evil.test',
     '/api/v1/auth/session',
   ]) {
-    assert.equal(isCatalogRoute('POST', path), false);
+    assert.equal(isEventRoute('POST', path), false);
   }
-  assert.equal(isCatalogRoute('DELETE', '/api/v1/organizations'), false);
+  assert.equal(isEventRoute('DELETE', '/api/v1/organizations'), false);
 });
 
 test('organizer orders expose only the list: refunds are gone (passo 4a)', () => {
@@ -89,7 +85,7 @@ test('UC-STF-02: lo staff di un evento va a Ticket, solo con i suoi metodi', () 
     ['PUT', '/../../orders'],
   ])
     assert.equal(isEventStaffRoute(method, path + suffix), false, `${method} ${suffix}`);
-  assert.equal(isCatalogRoute('GET', path), false);
+  assert.equal(isEventRoute('GET', path), false);
 });
 
 test('buyer order routes classify only their original methods, paths and response kinds', () => {

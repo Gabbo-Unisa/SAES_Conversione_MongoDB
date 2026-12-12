@@ -12,7 +12,7 @@ pnpm check             Boundaries, API contract, format, lint, types and unit te
 pnpm build             Build every workspace
 pnpm test:smoke        Launch and check all seven applications
 pnpm test:infra        Test actual local dependencies and database isolation
-pnpm test:catalog      Test access, schedules, covers and public catalog in isolated databases
+pnpm test:events       Test event categories, drafts, publication, covers and public catalog
 pnpm test:publication  Test RabbitMQ publication, recovery, idempotency and sales windows
 pnpm test:booking      Test reservation races, expiry, cancellation and restart recovery
 pnpm test:payments     Test payments, refunds, identity, webhooks and crash recovery locally

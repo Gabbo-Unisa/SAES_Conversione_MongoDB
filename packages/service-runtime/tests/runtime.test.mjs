@@ -11,14 +11,14 @@ import {
 } from '../dist/index.js';
 
 test('validates ports and rejects malformed environment configuration', () => {
-  const defaults = { name: 'catalog', port: localServicePorts.catalog };
+  const defaults = { name: 'events', port: localServicePorts.events };
   assert.deepEqual(readServiceConfig({}, defaults), {
-    name: 'catalog',
+    name: 'events',
     port: 4001,
     host: '127.0.0.1',
   });
   assert.equal(readServiceConfig({ PORT: '4500' }, defaults).port, 4500);
-  assert.equal(localServiceOrigin('catalog'), 'http://127.0.0.1:4001');
+  assert.equal(localServiceOrigin('events'), 'http://127.0.0.1:4001');
   for (const port of ['0', '-1', '65536', 'not-a-port', '', '123.5']) {
     assert.throws(() => readServiceConfig({ PORT: port }, defaults));
   }

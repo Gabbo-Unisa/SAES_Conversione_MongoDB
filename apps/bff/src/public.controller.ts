@@ -10,7 +10,7 @@ export class PublicController {
   constructor(@Inject(AuthService) private readonly auth: AuthService) {}
   @Get(['events', 'events/:id']) async events(@Req() request: Request, @Res() response: Response) {
     const upstream = await this.request(
-      upstreamUrl(this.auth.config.CATALOG_URL, request.path, request.originalUrl),
+      upstreamUrl(this.auth.config.EVENTS_URL, request.path, request.originalUrl),
       response,
     );
     response.setHeader('cache-control', upstream.headers.get('cache-control') ?? 'no-store');
@@ -19,7 +19,7 @@ export class PublicController {
   @Get('sales/:id') async sale(@Param('id') rawId: string, @Res() response: Response) {
     const id = parseInput(z.uuid(), rawId);
     const published = await this.request(
-      new URL(`/api/v1/events/${id}`, this.auth.config.CATALOG_URL),
+      new URL(`/api/v1/events/${id}`, this.auth.config.EVENTS_URL),
       response,
     );
     if (!published.ok) {

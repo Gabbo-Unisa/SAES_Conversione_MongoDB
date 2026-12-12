@@ -1,24 +1,12 @@
 import { cache } from 'react';
 import { notFound } from 'next/navigation';
 import { createApiClient, unwrap } from '@eventflow/api-client';
+import { filterKeys, type Search } from './search-api';
 
 const CATALOG_REQUEST_TIMEOUT_MS = 5_000;
 
-export type Search = Record<string, string | string[] | undefined>;
-export const filterKeys = [
-  'q',
-  'city',
-  'from',
-  'to',
-  'page',
-  'pageSize',
-  'sort',
-  'minPrice',
-  'maxPrice',
-] as const;
 function client() {
-  return createApiClient(process.env.BFF_URL ?? process.env.CATALOG_URL ?? 'http://127.0.0.1:4000')
-    .client;
+  return createApiClient(process.env.BFF_URL ?? 'http://127.0.0.1:4000').client;
 }
 export const getEvent = cache(async (id: string) => {
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();

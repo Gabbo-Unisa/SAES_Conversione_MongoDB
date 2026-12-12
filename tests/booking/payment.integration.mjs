@@ -65,11 +65,11 @@ test('only scoped Payments identity authorizes the owned payable snapshot', asyn
   const { order } = await held();
   const path = `/internal/orders/${order.id}/payment-state`;
   assert.equal((await request(path, buyer)).status, 403);
-  const policy = await identity.token('service-policy', {
-    azp: 'eventflow-policy',
-    roles: ['policy-check'],
+  const delivery = await identity.token('service-policy', {
+    azp: 'eventflow-ticket-delivery',
+    roles: ['booking-ticket-delivery'],
   });
-  assert.equal((await request(path, policy)).status, 403);
+  assert.equal((await request(path, delivery)).status, 403);
   const service = await identity.token('service-payments', {
     azp: 'eventflow-payments',
     roles: ['booking-payments'],

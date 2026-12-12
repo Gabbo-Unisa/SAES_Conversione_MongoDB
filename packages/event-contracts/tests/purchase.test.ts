@@ -20,8 +20,6 @@ const sale = {
   endsAt: now,
   salesStartsAt: now,
   salesEndsAt: now,
-  admissionStartsAt: now,
-  admissionEndsAt: now,
 };
 const item = {
   seatId: 'r50-s50',

@@ -424,7 +424,7 @@ importers:
         specifier: 4.23.15
         version: 4.23.15
 
-  services/catalog:
+  services/events:
     dependencies:
       '@aws-sdk/client-s3':
         specifier: 3.1158.0
@@ -435,24 +435,21 @@ importers:
       '@eventflow/messaging':
         specifier: workspace:*
         version: link:../../packages/messaging
+      '@eventflow/mongo':
+        specifier: workspace:*
+        version: link:../../packages/mongo
       '@eventflow/service-runtime':
         specifier: workspace:*
         version: link:../../packages/service-runtime
-      '@eventflow/telemetry':
-        specifier: workspace:*
-        version: link:../../packages/telemetry
       '@nestjs/common':
         specifier: 12.3.2
         version: 12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)
       '@nestjs/platform-express':
         specifier: 12.3.2
         version: 12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@12.3.2)
-      '@prisma/adapter-pg':
-        specifier: 7.10.1
-        version: 7.10.1
-      '@prisma/client':
-        specifier: 7.10.1
-        version: 7.10.1(prisma@7.10.1(@types/node@24.19.2)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@5.9.3))(typescript@5.9.3)
+      mongodb:
+        specifier: 7.10.0
+        version: 7.10.0
       pg:
         specifier: 8.23.1
         version: 8.23.1

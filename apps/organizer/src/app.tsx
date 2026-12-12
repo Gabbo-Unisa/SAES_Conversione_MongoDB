@@ -4,11 +4,8 @@ import { Button, Loading } from '@eventflow/ui';
 import { api, hasRole, loadSession, queryClient, unwrap } from './api';
 import { ErrorMessage } from './feedback';
 import { Organizations } from './organizations';
-import { useOperatorAccess } from './ops/access';
-import { clearOperatorRequests } from './ops/pending';
 import { AUTH_SESSION_POLL_INTERVAL_MS } from '@eventflow/api-client';
 import { Brand } from './brand';
-const OperatorPage = lazy(() => import('./ops/page'));
 const AdminPage = lazy(() => import('./admin'));
 
 const page = location.pathname.replace(/\/$/, '');
@@ -28,15 +25,12 @@ export function App() {
     mutationFn: async () => {
       const result = unwrap(await api.client.POST('/api/v1/auth/logout'));
       queryClient.clear();
-      clearOperatorRequests();
       api.setCsrfToken('');
       location.assign(result.logoutUrl);
     },
   });
   const user = session.data?.user;
-  const operator = useOperatorAccess(user?.sub),
-    isOperatorPage = page === '/organizer/ops',
-    isAdminPage = page === '/organizer/admin',
+  const isAdminPage = page === '/organizer/admin',
     isAdmin = hasRole(user, 'admin'),
     worksForOrganizer = hasRole(user, 'organizer') || hasRole(user, 'staff');
   // L'amministratore della piattaforma non ha un organizzatore: la sua area è la console.
@@ -47,15 +41,7 @@ export function App() {
   return (
     <main>
       <header className="topbar">
-        <Brand
-          caption={
-            isOperatorPage
-              ? 'Area operatore'
-              : isAdminPage
-                ? 'Area amministratore'
-                : 'Area organizzatori'
-          }
-        />
+        <Brand caption={isAdminPage ? 'Area amministratore' : 'Area organizzatori'} />
         <nav aria-label="Account">
           {user && (
             <>
@@ -66,7 +52,6 @@ export function App() {
                 </span>
               )}
               {isAdmin && !isAdminPage && <a href="/organizer/admin">Area amministratore</a>}
-              {operator.data && <a href="/organizer/ops">Area operatore</a>}
               <Button
                 variant="secondary"
                 disabled={logout.isPending}
@@ -84,19 +69,11 @@ export function App() {
         <Loading />
       ) : !user ? (
         <section className="welcome">
-          <h1>
-            {isOperatorPage
-              ? 'Area operatore'
-              : isAdminPage
-                ? 'Area amministratore'
-                : 'Area organizzatori'}
-          </h1>
+          <h1>{isAdminPage ? 'Area amministratore' : 'Area organizzatori'}</h1>
           <p>
-            {isOperatorPage
-              ? 'Accedi con l’account di assistenza.'
-              : isAdminPage
-                ? 'Accedi con l’account dell’amministratore della piattaforma.'
-                : 'Eventi, staff e vendite del tuo organizzatore in un’unica area.'}
+            {isAdminPage
+              ? 'Accedi con l’account dell’amministratore della piattaforma.'
+              : 'Eventi, staff e vendite del tuo organizzatore in un’unica area.'}
           </p>
           <a
             className="ef-button login-link"
@@ -108,25 +85,6 @@ export function App() {
       ) : user.passwordChangeRequired ? (
         // loadSession sta portando l'utente alla pagina del cambio password.
         <Loading />
-      ) : isOperatorPage ? (
-        operator.isPending ? (
-          <Loading />
-        ) : operator.isError ? (
-          <>
-            <ErrorMessage error={operator.error} />
-            <Button onClick={() => void operator.refetch()}>Ripeti la verifica dell’accesso</Button>
-          </>
-        ) : operator.data ? (
-          <Suspense fallback={<Loading />}>
-            <OperatorPage actor={user.sub} canRecover={operator.data.canRecover} />
-          </Suspense>
-        ) : (
-          <section className="panel">
-            <h1>Area operatore</h1>
-            <p role="alert">Non hai accesso all’area operatore.</p>
-            <a href="/organizer/">All’area organizzatori</a>
-          </section>
-        )
       ) : isAdminPage ? (
         isAdmin ? (
           <Suspense fallback={<Loading />}>

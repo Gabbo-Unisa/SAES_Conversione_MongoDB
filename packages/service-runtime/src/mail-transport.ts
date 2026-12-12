@@ -24,7 +24,7 @@ export class Mailpit {
 
   constructor(
     port: number,
-    private readonly source: 'tickets' | 'catalog',
+    private readonly source: 'tickets',
     host: string = defaultSmtpHost,
   ) {
     this.transport = createTransport({

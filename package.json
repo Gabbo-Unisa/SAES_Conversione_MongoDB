@@ -32,7 +32,7 @@
     "identity:seed": "node --env-file=.env services/identity/dist/seed.js",
     "test:identity": "node --env-file=.env --test --test-concurrency=1 --test-timeout=120000 services/identity/tests/*.integration.mjs",
     "db:migrate": "node --env-file=.env scripts/migrate.mjs",
-    "test:catalog": "node --env-file=.env --test --test-timeout=60000 services/catalog/tests/*.integration.mjs",
+    "test:events": "node --env-file=.env --test --test-concurrency=1 --test-timeout=120000 tests/events/*.integration.mjs",
     "api:generate": "node scripts/generate-api.mjs",
     "check:api": "node scripts/generate-api.mjs --check",
     "test:e2e": "node --env-file=.env --test --test-concurrency=1 tests/e2e/*.test.mjs",
@@ -44,7 +44,6 @@
     "payments:reconcile": "node --env-file=.env scripts/reconcile-payment.mjs",
     "test:realtime": "node --env-file=.env --test --test-concurrency=1 --test-timeout=120000 tests/realtime/*.integration.mjs",
     "env:postgres-port": "node scripts/postgres-port.mjs",
-    "test:operators": "node --env-file=.env --test --test-concurrency=1 --test-timeout=120000 tests/operators/*.integration.mjs",
     "test:mongo": "node --env-file=.env --test --test-concurrency=1 --test-timeout=120000 infra/tests/mongodb.integration.mjs packages/mongo/tests/*.integration.mjs"
   },
   "devDependencies": {

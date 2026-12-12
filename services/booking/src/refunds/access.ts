@@ -1,26 +1,15 @@
-import { ApiError, ClientCredentials, requirePolicy } from '@eventflow/service-runtime';
-import type { BookingConfig } from '../config';
+import { ApiError, type UserIdentity } from '@eventflow/service-runtime';
 
+/**
+ * Gli ordini di un organizzatore li vede solo il suo gestore (UC-REP-01). Ruolo e organizzatore
+ * sono scritti da Identity nel token, quindi Booking li controlla da solo, senza chiedere a Event.
+ * Che l'evento sia di quell'organizzatore si controlla poi sui dati della vendita.
+ */
 export class RefundAccess {
-  private readonly identity: ClientCredentials;
-  constructor(private readonly config: BookingConfig) {
-    this.identity = new ClientCredentials(
-      config.IDENTITY_ISSUER,
-      'eventflow-policy',
-      config.POLICY_CLIENT_SECRET,
-    );
-  }
-  async check(actorSubject: string, organizationId: string, eventId: string) {
-    try {
-      await requirePolicy(this.config.CATALOG_URL, await this.identity.token(), {
-        actorSubject,
-        organizationId,
-        eventId,
-        action: 'orders:refund',
-      });
-    } catch (error) {
-      if (error instanceof ApiError) throw error;
-      throw new ApiError(503, 'POLICY_UNAVAILABLE', 'Не удалось проверить право на возврат.');
-    }
+  async check(identity: UserIdentity, organizationId: string) {
+    if (identity.organizerId !== organizationId)
+      throw new ApiError(404, 'NOT_FOUND', 'Evento non trovato.');
+    if (!identity.roles.includes('organizer'))
+      throw new ApiError(403, 'FORBIDDEN', 'Serve l’account del gestore dell’organizzatore.');
   }
 }

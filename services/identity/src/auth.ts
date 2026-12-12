@@ -28,15 +28,15 @@ export const USER_CLIENT = 'eventflow-bff';
 /** I servizi che accettano i token degli utenti (audience). */
 export const SERVICE_AUDIENCES = [
   'eventflow-identity',
-  'eventflow-catalog',
+  'eventflow-events',
   'eventflow-booking',
   'eventflow-payments',
   'eventflow-tickets',
 ];
 
 /**
- * Ruoli degli account. Un account può averne più di uno, separati da virgola (per esempio
- * "ops-view,ops-recover"): è il formato del plugin admin di Better Auth.
+ * Ruoli degli account. Un account può averne più di uno, separati da virgola: è il formato del
+ * plugin admin di Better Auth.
  */
 export const ROLES = {
   customer: 'customer',
@@ -45,8 +45,6 @@ export const ROLES = {
   organizer: 'organizer',
   /** Addetto di un organizzatore (UC-STF-01). */
   staff: 'staff',
-  opsView: 'ops-view',
-  opsRecover: 'ops-recover',
 } as const;
 
 export function parseRoles(role: unknown): string[] {
@@ -231,8 +229,6 @@ export function createAuth(config: IdentityConfig, db: Db, client: MongoClient) 
           [ROLES.customer]: userAc,
           [ROLES.organizer]: userAc,
           [ROLES.staff]: userAc,
-          [ROLES.opsView]: userAc,
-          [ROLES.opsRecover]: userAc,
         },
       }),
       serviceTokens(serviceClients(config), jwtOptions),

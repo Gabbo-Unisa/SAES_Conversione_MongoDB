@@ -30,7 +30,7 @@ export class SearchProxy {
     for (const [key, value] of Object.entries(query))
       if (value !== undefined) params.set(key, String(value));
     try {
-      const url = new URL('/api/v1/search/fallback', this.auth.config.CATALOG_URL);
+      const url = new URL('/api/v1/events', this.auth.config.EVENTS_URL);
       if (suggest) {
         params.set('page', '1');
         params.set('pageSize', String(MAX_SEARCH_SUGGESTIONS));
@@ -38,10 +38,7 @@ export class SearchProxy {
       url.search = params.toString();
       const page = searchPageSchema.parse(await this.fetch(url, response));
       return suggest
-        ? {
-            suggestions: page.events.map(({ id, title, city }) => ({ id, title, city })),
-            limited: true,
-          }
+        ? { suggestions: page.events.map(({ id, title, city }) => ({ id, title, city })) }
         : page;
     } catch {
       throw new ApiError(

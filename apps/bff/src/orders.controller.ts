@@ -82,7 +82,7 @@ export class OrdersController {
   private async requirePublished(id: string, response: Response) {
     let status: number;
     try {
-      const result = await fetch(new URL(`/api/v1/events/${id}`, this.auth.config.CATALOG_URL), {
+      const result = await fetch(new URL(`/api/v1/events/${id}`, this.auth.config.EVENTS_URL), {
         redirect: 'error',
         signal: AbortSignal.timeout(ORDER_PUBLICATION_CHECK_TIMEOUT_MS),
         headers: {
@@ -95,7 +95,7 @@ export class OrdersController {
     } catch {
       throw new ApiError(
         503,
-        'CATALOG_UNAVAILABLE',
+        'EVENTS_UNAVAILABLE',
         'Impossibile verificare la pubblicazione. Ripeti la stessa richiesta.',
       );
     }
@@ -103,7 +103,7 @@ export class OrdersController {
     if (status !== 200)
       throw new ApiError(
         503,
-        'CATALOG_UNAVAILABLE',
+        'EVENTS_UNAVAILABLE',
         'Impossibile verificare la pubblicazione. Ripeti la stessa richiesta.',
       );
   }

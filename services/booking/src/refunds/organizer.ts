@@ -1,5 +1,10 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { ApiError, parseInput, type SecretBox } from '@eventflow/service-runtime';
+import {
+  ApiError,
+  parseInput,
+  type SecretBox,
+  type UserIdentity,
+} from '@eventflow/service-runtime';
 import { message, organizerRefundInput, ticketRefundLockSchema } from '@eventflow/event-contracts';
 import { z } from 'zod';
 import { Database } from '../database';
@@ -41,8 +46,8 @@ export class OrganizerRefunds {
     };
   }
 
-  async canSubscribe(actor: string, organizationId: string, saleId: string) {
-    await this.access.check(actor, organizationId, saleId);
+  async canSubscribe(actor: UserIdentity, organizationId: string, saleId: string) {
+    await this.access.check(actor, organizationId);
     if (
       !(await this.db.sale.findFirst({
         where: { id: saleId, organizationId },
@@ -53,8 +58,8 @@ export class OrganizerRefunds {
     return { allowed: true };
   }
 
-  async list(actor: string, organizationId: string, saleId: string, page: number) {
-    await this.access.check(actor, organizationId, saleId);
+  async list(actor: UserIdentity, organizationId: string, saleId: string, page: number) {
+    await this.access.check(actor, organizationId);
     return this.db.$transaction(
       async (tx) => {
         const sale = await tx.sale.findFirst({ where: { id: saleId, organizationId } });
@@ -95,7 +100,7 @@ export class OrganizerRefunds {
   }
 
   async request(
-    actor: string,
+    identity: UserIdentity,
     organizationId: string,
     saleId: string,
     orderId: string,
@@ -104,7 +109,8 @@ export class OrganizerRefunds {
   ) {
     const key = parseInput(z.uuid(), rawKey).toLowerCase();
     const { reason } = parseInput(organizerRefundInput, input);
-    await this.access.check(actor, organizationId, saleId);
+    await this.access.check(identity, organizationId);
+    const actor = identity.subject;
     const payloadHash = createHash('sha256')
       .update(JSON.stringify({ organizationId, saleId, orderId, reason }))
       .digest('hex');

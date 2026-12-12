@@ -1,15 +1,10 @@
 import Link from 'next/link';
 import type { Schemas } from '@eventflow/api-client';
-import { pageLink, type Search } from './catalog-api';
+import { pageLink } from './catalog-api';
 import { EventCard } from './event-card';
+import type { Search } from './search-api';
 
-export function EventList({
-  result,
-  search,
-}: {
-  result: Schemas['PublicEventPage'];
-  search: Search;
-}) {
+export function EventList({ result, search }: { result: Schemas['SearchPage']; search: Search }) {
   return (
     <div id="catalog">
       <div className="results-heading">

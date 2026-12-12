@@ -1,7 +1,7 @@
 /**
  * Aiuti per i test del tempo reale (tests/realtime). Girano dentro identity-sandbox.mjs: le
  * sessioni sono account veri dell'Identity di prova, e il database del BFF è quello temporaneo.
- * Ogni prova avvia una o più copie del BFF con un finto booking/catalog e un namespace RabbitMQ
+ * Ogni prova avvia una o più copie del BFF con un finto booking/events e un namespace RabbitMQ
  * tutto suo.
  */
 import { randomUUID } from 'node:crypto';
@@ -51,7 +51,7 @@ export async function realtimeFixture(overrides = {}, { snapshotSeats = 0, ...op
     priceMinor: 2500,
     state: 'AVAILABLE',
   }));
-  // Finto booking e catalog: l'ordine è del solo «owner», gli ordini dell'evento li vede il
+  // Finto booking e events: l'ordine è del solo «owner», gli ordini dell'evento li vede il
   // «manager» finché non gli si tolgono i permessi.
   const upstream = createServer((req, res) => {
     upstreamRequests++;
@@ -80,7 +80,7 @@ export async function realtimeFixture(overrides = {}, { snapshotSeats = 0, ...op
     ...process.env,
     MESSAGE_NAMESPACE: namespace,
     BOOKING_URL: `http://127.0.0.1:${upstream.address().port}`,
-    CATALOG_URL: `http://127.0.0.1:${upstream.address().port}`,
+    EVENTS_URL: `http://127.0.0.1:${upstream.address().port}`,
     REALTIME_HEARTBEAT_MS: '1000',
     REALTIME_USER_CONNECTIONS: '2',
     ...overrides,

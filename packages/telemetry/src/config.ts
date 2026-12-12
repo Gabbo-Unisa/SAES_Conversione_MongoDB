@@ -31,7 +31,7 @@ export function telemetryConfig(
     throw new Error('Invalid trace export endpoint');
   const internalOrigins = [
     'BFF_URL',
-    'CATALOG_URL',
+    'EVENTS_URL',
     'BOOKING_URL',
     'PAYMENTS_URL',
     'TICKETS_URL',

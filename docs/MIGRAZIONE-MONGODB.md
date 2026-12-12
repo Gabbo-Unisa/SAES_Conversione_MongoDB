@@ -22,10 +22,13 @@ Dalla cartella della copia:
     docker compose run --rm test-mongo
     docker compose run --rm test-identity
     docker compose run --rm test-realtime
+    docker compose run --rm test-events
+    docker compose run --rm test-pubblicazione
 
 Il primo comando costruisce l'immagine e avvia tutto; `--remove-orphans` toglie i container dei
 servizi che non ci sono più (per esempio Redis). Il secondo lancia i test di MongoDB, il terzo
-quelli di Identity e del login nel BFF, il quarto quelli del tempo reale con più copie del BFF.
+quelli di Identity e del login nel BFF, il quarto quelli del tempo reale con più copie del BFF, il
+quinto quelli di Event, il sesto quelli di Event e Booking insieme.
 
 ## Decisioni
 
@@ -425,14 +428,102 @@ test rimasti sugli ordini dell'organizzatore. Nel browser, su `http://localhost:
    richiesta» porta a «Esito recuperato» con l'orario originale;
 5. il cliente vede «Utilizzato» con data e ora; nel database ogni biglietto ha un solo ingresso.
 
+## Passo 4b: Event su MongoDB
+
+Il catalogo è diventato il servizio **Event** (`services/events`, database `events`, con utente
+proprio creato dal setup). Il container `catalog` non c'è più, al suo posto c'è `events`. Le
+raccolte, con regole e indici in `services/events/src/mongo-schema.ts`:
+
+- `organizers`: copia della denominazione degli organizzatori, dai messaggi di Identity;
+- `categories`: le categorie di evento (UC-ADM-02);
+- `events`: gli eventi, con luogo, date, prezzi e stato della pubblicazione nello stesso documento;
+- `layouts`: la disposizione dei posti, tenuta a parte perché può averne 20.000: così elenchi e
+  ricerche non la leggono;
+- `covers`: i dati delle locandine (i file restano nell'archivio S3);
+- `publication_retries`: le richieste «riprova a pubblicare» già viste;
+- `sales_orders`, `sales_payments`, `sales_refunds`: i dati delle statistiche, che passeranno ad
+  Analytics con il passo 6;
+- `backfills`: i lavori fatti una volta sola; `outbox` e `inbox`, come negli altri servizi.
+
+**Stati dell'evento (UC-EVT-04).** Nel database si salva solo la pubblicazione. Bozza, Pubblicato,
+In corso e Concluso li calcola `eventState` (`packages/event-contracts/src/events.ts`) da inizio e
+fine, al momento della lettura. Non serve un programma che cambi gli stati a orario, e lo stato non
+può restare indietro. Ticket usa la stessa funzione. Inizio e fine sono istanti assoluti, ricavati
+dal fuso orario del luogo.
+
+**Categorie di evento (UC-ADM-02).** Il setup ne crea otto, una volta sola: se l'amministratore ne
+elimina una, non torna. Il nome è unico senza distinguere le maiuscole (indice unico). Una categoria
+disattivata resta sugli eventi pubblicati, ma una bozza deve sceglierne un'altra. Si elimina solo se
+nessun evento già pubblicato la usa. Gli eventi salvano l'id della categoria, non il nome: se il nome
+cambia, cambia ovunque.
+
+**Gara tra eliminazione e pubblicazione.** Le due operazioni scrivono tutte e due sul documento della
+categoria, quindi MongoDB le mette in fila: o l'evento si pubblica e la categoria resta, o la
+categoria sparisce e la pubblicazione viene rifiutata.
+
+**Creare e modificare (UC-EVT-01, UC-EVT-02).** Una bozza si salva anche incompleta. Il luogo ora ha
+un nome, e si può riprendere un luogo già usato. Cosa si può cambiare dipende dallo stato:
+
+| Stato | Si può cambiare |
+|---|---|
+| Bozza (o pubblicazione rifiutata) | tutto |
+| Pubblicato | descrizione, categoria di evento, locandina |
+| In corso | descrizione, locandina |
+| Concluso | niente |
+
+La traccia permette anche titolo, date e luogo dopo la pubblicazione: arriva con il 4c, perché
+Booking tiene una copia fissa di date, posti e prezzi.
+
+**Pubblicare (UC-EVT-04).** Prima della conferma il sito mostra tutto quello che manca, con un
+pulsante per andare a correggerlo, oppure il riepilogo. Avvisa se nessun addetto è assegnato e che
+non si torna in Bozza. La conferma vale solo per la versione letta nel riepilogo: se intanto la
+bozza è cambiata, si ripete. I posti si calcolano fuori dalla transazione, che accetta solo quella
+stessa versione.
+
+**Amministratore (UC-ADM-04).** L'area `/organizer/admin` ha tre schede: Organizzatori, Eventi e
+Categorie. La ricerca copre gli eventi pubblicati, in corso e conclusi di tutti, mai le bozze. La
+pagina di un organizzatore elenca i suoi eventi.
+
+**Permessi.** Ruolo e organizzatore stanno nel token di Identity, e ogni servizio li controlla da
+solo. Booking non chiede più al catalogo se una persona può vedere gli ordini: risponde anche se
+Event è fermo.
+
+**Trasferimento dei dati.** Il setup copia una volta sola organizzatori, eventi, locandine e
+statistiche da PostgreSQL (`services/events/src/import-catalog.ts`). Gli id restano gli stessi, quindi
+Booking, Payments e Ticket riconoscono gli eventi. Il vecchio database viene solo letto. Due dati non
+c'erano e si ricavano così:
+
+- la categoria degli eventi già pubblicati è «Altro» (il gestore la può cambiare);
+- il nome del luogo è la prima parte dell'indirizzo, fino alla virgola.
+
+Sul sito avviato sono passati 29 organizzatori, 5 eventi, 4 locandine e 3 ordini, gli stessi di
+PostgreSQL. Prima del trasferimento non c'erano messaggi in attesa né pubblicazioni a metà.
+
+**Tolto perché non chiesto dalla traccia, o perché lo fa già un altro servizio:** console operatore,
+inviti, membri e registro del catalogo, «Apertura dei varchi» e «Chiusura dei varchi», la tabella
+`StaffAssignment`. Le code RabbitMQ `catalog` e `catalog-refunds` le cancella Event all'avvio.
+
+**Test.** Due servizi nuovi in `compose.yaml`, con database temporanei e code separate:
+
+- `test-events` (51 test): categorie, bozze, pubblicazione, stati automatici, catalogo, ricerca
+  dell'amministratore, isolamento tra organizzatori, locandine, statistiche, trasferimento;
+- `test-pubblicazione` (13 test): Event e Booking insieme. Se Booking è fermo la pubblicazione aspetta
+  e si completa al suo ritorno; messaggi persi o ripetuti non creano posti doppi.
+
+Verifica del 12/12/2026: superati `pnpm check`, 51 test di Event, 13 di Event con Booking, 17 di
+Ticket, 14 di concorrenza, 16 di MongoDB, 37 di Identity e del BFF, 6 del tempo reale. Delle suite di
+Booking e Payments, mai lanciate per intero dopo il passaggio a Better Auth, resta un fallimento già
+presente prima di questo passo: il database di Booking accetta ordini fino a 6 posti al prezzo
+massimo, mentre la regola è 4 (l'API li rifiuta). Si corregge nel 4c, con il validatore nuovo.
+
+Nel browser, su `http://localhost:8081`, è provato il sito pubblico: elenco, filtri, scheda
+dell'evento con i posti liberi, un evento «In corso» e uno concluso, fuori dall'elenco ma leggibile.
+**Da provare:** le aree del gestore e dell'amministratore.
+
 ## Prossimi passi
 
 Ogni servizio si riscrive una volta sola: passaggio a MongoDB e allineamento alla traccia insieme.
 
-- **4b. Event.** Il catalogo diventa Event: stati In corso e Concluso automatici nel fuso del luogo,
-  categorie di evento (UC-ADM-02), ricerca dell'amministratore (UC-ADM-04); via inviti e console
-  operativa; via gli orari dei varchi dalla configurazione dell'evento e la tabella
-  `StaffAssignment`.
 - **4c. Reservation, Order e Payment.** La prenotazione si divide in Reservation e Order; stati della
   traccia con l'attesa di 2 minuti del pagamento; parametri in configurazione; commissione con
   storico (UC-ADM-03); pagamenti su MongoDB con Stripe in modalità test; via i rimborsi automatici
@@ -443,16 +534,11 @@ Ogni servizio si riscrive una volta sola: passaggio a MongoDB e allineamento all
 
 ## Da controllare
 
-- **Inviti del catalogo.** La tabella `Invitation` e l'invio delle email degli inviti restano, ma
-  non si usano più. Si tolgono quando il catalogo passa a MongoDB.
-- **Orari dei varchi nella configurazione dell'evento.** In «Configura la vendita» l'organizzatore
-  sceglie ancora «Apertura dei varchi» e «Chiusura dei varchi», ma dal passo 4a Ticket non li usa:
-  vale il parametro di sistema. I due campi si tolgono nel 4b, con il resto del catalogo.
-- **Resti fermi fino ai passi successivi.** Il vecchio database PostgreSQL `tickets` (e
-  `TICKETS_DATABASE_URL`) non lo usa più nessuno: si toglie nel passo 5. La tabella
-  `StaffAssignment` del catalogo è ferma: si toglie nel 4b. I rimborsi automatici dei pagamenti
-  arrivati in ritardo restano in Booking e Payments fino al 4c. La console operatore mostra ancora
-  catalogo, prenotazioni e pagamenti.
+- **Resti fermi fino ai passi successivi.** I vecchi database PostgreSQL `tickets` e `catalog` non li
+  usa più nessuno: si tolgono nel passo 5. I rimborsi automatici dei pagamenti arrivati in ritardo
+  restano in Booking e Payments fino al 4c.
+- **Utente MongoDB `catalog`.** Lo aveva creato il passo 1 e non è mai servito: il servizio usa
+  l'utente `events`. Resta nel database, e vede solo un database vuoto.
 
 - **CPU delle VM: controllata.** MongoDB dalla 5.0 in poi richiede le istruzioni AVX sui
   processori x86. Sulle VM del dipartimento `grep -c avx /proc/cpuinfo` dà 4: MongoDB 8 parte.

@@ -1,148 +1,78 @@
+/**
+ * Messa in vendita di un evento con i servizi veri: Event (MongoDB) e Booking (PostgreSQL) si
+ * parlano solo con RabbitMQ. Si controllano guasti, messaggi persi e messaggi ripetuti.
+ */
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
-import { eventually } from './helpers/eventually.mjs';
 import { connect } from 'amqplib';
-import { catalogFixture } from '../services/catalog/tests/fixture.mjs';
-import { bookingFixture } from './helpers/booking.mjs';
-import { cleanBroker } from './helpers/broker.mjs';
-import { ProvisionSale } from '../services/booking/dist/provision.js';
+import { saleRoutes } from '../packages/event-contracts/dist/index.js';
 import { Broker, Outbox, MessageWorker } from '../packages/messaging/dist/index.js';
 import { ChangeAvailability } from '../services/booking/dist/availability.js';
+import { ProvisionSale } from '../services/booking/dist/provision.js';
 import { SaleReader, salesState } from '../services/booking/dist/sale-reader.js';
-import { saleRoutes } from '../packages/event-contracts/dist/index.js';
-
-// Dal passo 4a l'outbox del catalogo contiene anche i messaggi evento.*: qui contano solo le
-// richieste di messa in vendita.
-const provisioning = {
-  where: { envelope: { path: ['eventType'], equals: 'SaleProvisionRequested.v1' } },
-};
+import { bookingFixture } from './helpers/booking.mjs';
+import { cleanBroker } from './helpers/broker.mjs';
+import { configuration, eventsService } from './helpers/events-service.mjs';
+import { eventually } from './helpers/eventually.mjs';
 
 const namespace = `eventflow-test-${randomUUID()}`;
-let catalog, booking, owner, eventPath, eventId, coverId, envelope;
-const configuration = {
-  city: 'Chisinau',
-  address: 'Music Street 12',
-  timeZone: 'Europe/Chisinau',
-  startsAt: '2035-06-01T16:00:00Z',
-  endsAt: '2035-06-01T18:00:00Z',
-  salesStartsAt: '2035-05-01T09:00:00Z',
-  salesEndsAt: '2035-06-01T15:30:00Z',
-  admissionStartsAt: '2035-06-01T15:00:00Z',
-  admissionEndsAt: '2035-06-01T18:00:00Z',
-  currency: 'EUR',
-  categories: [{ id: 'standard', name: 'Standard', priceMinor: 2500 }],
-  layout: {
-    rows: 2,
-    columns: 3,
-    defaultCategoryId: 'standard',
-    overrides: [{ row: 2, number: 3, categoryId: 'standard', disabled: true }],
-  },
-};
+let events, booking, owner, draft, outbox, envelope;
+
+const publication = async () =>
+  (await events.data.events.findOne({ _id: draft.id }))?.publication ?? null;
+const coverIsPublic = async () =>
+  (await events.data.covers.findOne({ _id: draft.coverId })).isPublic;
+const provisionRequests = () =>
+  outbox.countDocuments({ 'envelope.eventType': 'SaleProvisionRequested.v1' });
+const publish = () =>
+  events.request(`${draft.path}/publication`, owner.auth, 'POST', { revision: draft.revision });
+const priceOf = async (seatId) =>
+  (await booking.db.seatInventory.findFirst({ where: { saleId: draft.id, seatId } })).priceMinor;
+
 before(async () => {
-  catalog = await catalogFixture({ AMQP_URL: process.env.AMQP_URL, MESSAGE_NAMESPACE: namespace });
-  owner = await catalog.token();
-  // L'organizzatore arriva da Identity (UC-ADM-01), come in produzione.
-  const org = { body: { id: await catalog.organization({ name: 'Publisher' }) } };
-  eventPath = `/api/v1/organizations/${org.body.id}/events`;
-  const draft = await catalog.request(eventPath, owner, 'POST', {
-    title: 'Summer concert',
-    description: 'Live music in the garden.',
-  });
-  eventId = draft.body.id;
-  eventPath += `/${eventId}`;
+  events = await eventsService({ namespace });
+  outbox = events.db.collection('outbox');
+  owner = await events.organizer('Organizzatore che pubblica');
+  draft = await events.readyDraft(owner);
 });
 after(async () => {
   await booking?.close();
-  await catalog?.close();
+  await events?.close();
   await cleanBroker(namespace);
 });
 
-test('publication validates completeness, revision and access before writing any outbox event', async () => {
-  assert.equal(
-    (await catalog.request(eventPath + '/publication', owner, 'POST', { revision: 0 })).status,
-    422,
-  );
-  assert.equal(await catalog.db.outbox.count(provisioning), 0);
-  assert.equal(
-    (
-      await catalog.request(eventPath + '/configuration', owner, 'PUT', {
-        revision: 0,
-        configuration,
-      })
-    ).status,
-    200,
-  );
-  coverId = randomUUID();
-  await catalog.db.coverAsset.create({
-    data: {
-      id: coverId,
-      eventId,
-      objectKey: `fixture/${coverId}.webp`,
-      width: 100,
-      height: 100,
-      bytes: 100,
-    },
-  });
-  await catalog.db.eventDraft.update({ where: { id: eventId }, data: { coverId } });
-  assert.equal(
-    (await catalog.request(eventPath + '/publication', owner, 'POST', { revision: 0 })).status,
-    409,
-  );
-  const outsider = await catalog.token({ sub: randomUUID() });
-  assert.equal(
-    (await catalog.request(eventPath + '/publication', outsider, 'POST', { revision: 1 })).status,
-    404,
-  );
-  assert.equal(await catalog.db.outbox.count(provisioning), 0);
-});
-test('Booking outage leaves publication pending; retry cannot change frozen prices or seats', async () => {
-  const first = await catalog.request(eventPath + '/publication', owner, 'POST', { revision: 1 });
-  assert.equal(first.status, 201);
+test('se Booking è fermo la pubblicazione resta in attesa e si completa al suo ritorno', async () => {
+  const first = await publish();
+  assert.equal(first.status, 201, JSON.stringify(first.body));
   assert.equal(first.body.state, 'PROVISIONING');
-  assert.equal((await catalog.request(`/api/v1/events/${eventId}`)).status, 404);
-  assert.equal((await catalog.request('/api/v1/events')).body.total, 0);
-  const second = await catalog.request(eventPath + '/publication', owner, 'POST', { revision: 1 });
-  assert.equal(second.body.eventId, first.body.eventId);
-  assert.equal(await catalog.db.outbox.count(provisioning), 1);
-  assert.equal(
-    (
-      await catalog.request(eventPath + '/configuration', owner, 'PUT', {
-        revision: 1,
-        configuration,
-      })
-    ).body.code,
-    'SALE_FROZEN',
-  );
+  assert.equal((await events.request(`/api/v1/events/${draft.id}`)).status, 404);
+  assert.equal((await events.ok('/api/v1/events')).total, 0);
+  // Ripetere la richiesta non crea una seconda messa in vendita e i posti sono bloccati.
+  assert.equal((await publish()).body.state, 'PROVISIONING');
+  assert.equal(await provisionRequests(), 1);
+  const frozen = await events.request(`${draft.path}/configuration`, owner.auth, 'PUT', {
+    revision: draft.revision,
+    configuration: configuration(),
+  });
+  assert.equal(frozen.body.code, 'SALE_FROZEN');
   const row = await eventually(
-    () => catalog.db.outbox.findFirst(provisioning),
-    (row) => row?.sentAt,
+    () => outbox.findOne({ 'envelope.eventType': 'SaleProvisionRequested.v1' }),
+    (item) => !!item?.sentAt,
   );
   envelope = row.envelope;
-  assert.equal(
-    (await catalog.db.publication.findUnique({ where: { eventId } })).state,
-    'PROVISIONING',
-  );
-  assert.equal(
-    (await catalog.db.coverAsset.findUnique({ where: { id: coverId } })).isPublic,
-    false,
-  );
+  assert.equal((await publication()).state, 'PROVISIONING');
+  assert.equal(await coverIsPublic(), false);
   booking = await bookingFixture(namespace);
-  await eventually(
-    () => catalog.db.publication.findUnique({ where: { eventId } }),
-    (value) => value?.state === 'PUBLISHED',
-  );
+  await eventually(publication, (value) => value?.state === 'PUBLISHED');
+  assert.equal((await events.ok(`/api/v1/events/${draft.id}`)).state, 'PUBBLICATO');
   assert.equal(await booking.db.sale.count(), 1);
-  assert.equal((await catalog.request(`/api/v1/events/${eventId}`)).status, 200);
   assert.equal(await booking.db.seatInventory.count(), 5);
-  assert.equal((await booking.db.seatInventory.findFirst()).priceMinor, 2500);
-  assert.equal((await catalog.db.coverAsset.findUnique({ where: { id: coverId } })).isPublic, true);
+  assert.deepEqual([await priceOf('r1-s1'), await priceOf('r1-s2')], [4000, 2500]);
+  assert.equal(await coverIsPublic(), true);
 });
-test('lost publisher confirmations and replayed commands do not duplicate inventory or overwrite the snapshot', async () => {
-  const request = await eventually(
-    () => catalog.db.outbox.findUnique({ where: { id: envelope.eventId } }),
-    (row) => !!row?.sentAt,
-  );
+test('messaggi ripetuti non duplicano i posti e non cambiano i prezzi già in vendita', async () => {
+  const request = await outbox.findOne({ _id: envelope.eventId });
   const receipt = await eventually(
     () =>
       booking.db.outbox.findFirst({
@@ -150,16 +80,17 @@ test('lost publisher confirmations and replayed commands do not duplicate invent
       }),
     (row) => !!row?.sentAt,
   );
-  await catalog.db.outbox.update({
-    where: { id: request.id },
-    data: { sentAt: null, availableAt: new Date(0) },
-  });
+  // Come se la conferma di RabbitMQ fosse andata persa: i due messaggi ripartono.
+  await outbox.updateOne(
+    { _id: request._id },
+    { $set: { sentAt: null, availableAt: new Date(0) } },
+  );
   await booking.db.outbox.update({
     where: { id: receipt.id },
     data: { sentAt: null, availableAt: new Date(0) },
   });
   await eventually(
-    () => catalog.db.outbox.findUnique({ where: { id: request.id } }),
+    () => outbox.findOne({ _id: request._id }),
     (row) => row?.sentAt && row.attempts > request.attempts,
   );
   await eventually(
@@ -187,8 +118,9 @@ test('lost publisher confirmations and replayed commands do not duplicate invent
     /Invalid sale snapshot/,
   );
   assert.equal(await booking.db.seatInventory.count(), 5);
-  assert.equal((await booking.db.seatInventory.findFirst()).priceMinor, 2500);
+  assert.equal(await priceOf('r1-s2'), 2500);
   assert.equal(await booking.db.inbox.count(), 3);
+  assert.equal((await publication()).state, 'PUBLISHED');
 });
 test('malformed messages are confirmed into a dead-letter queue instead of looping or touching domain data', async () => {
   const connection = await connect(process.env.AMQP_URL);
@@ -205,24 +137,26 @@ test('malformed messages are confirmed into a dead-letter queue instead of loopi
     await connection.close();
   }
 });
-test('outbox leases are exclusive, survive a relay crash and reject a stale settlement', async () => {
-  const isolated = await catalogFixture();
+test('outbox su PostgreSQL: un messaggio è preso da una copia sola e si recupera dopo un guasto', async () => {
+  const isolated = await bookingFixture(`eventflow-test-${randomUUID()}`, 0, {
+    EVENTFLOW_WORKLOAD: 'http',
+  });
   try {
     const item = { ...envelope, eventId: randomUUID() };
     await isolated.db.outbox.create({ data: { id: item.eventId, envelope: item } });
-    const outbox = new Outbox((sql, ...values) => isolated.db.$queryRawUnsafe(sql, ...values));
-    const claims = await Promise.all([outbox.claim(), outbox.claim()]);
+    const store = new Outbox((sql, ...values) => isolated.db.$queryRawUnsafe(sql, ...values));
+    const claims = await Promise.all([store.claim(), store.claim()]);
     assert.equal(claims.filter(Boolean).length, 1);
     const first = claims.find(Boolean);
     await isolated.db.outbox.update({
       where: { id: item.eventId },
       data: { availableAt: new Date(0) },
     });
-    const recovered = await outbox.claim();
+    const recovered = await store.claim();
     assert.notEqual(first.lease, recovered.lease);
-    await outbox.settle(first.id, first.lease, true, first.attempts);
+    await store.settle(first.id, first.lease, true, first.attempts);
     assert.equal((await isolated.db.outbox.findUnique({ where: { id: first.id } })).sentAt, null);
-    await outbox.settle(recovered.id, recovered.lease, true, recovered.attempts);
+    await store.settle(recovered.id, recovered.lease, true, recovered.attempts);
     assert.ok((await isolated.db.outbox.findUnique({ where: { id: first.id } })).sentAt);
   } finally {
     await isolated.close();
@@ -296,32 +230,31 @@ test('unroutable publications fail; transient consumer errors retry with a delay
   }
 });
 
-test('pause/resume exposes pending acknowledgment and stale commands cannot undo the latest version', async () => {
+test('sospensione e ripresa: si vede la conferma in attesa e vale solo l’ultimo comando', async () => {
   const change = (paused, expectedVersion) =>
-    catalog.request(eventPath + '/availability', owner, 'PUT', { paused, expectedVersion });
+    events.request(`${draft.path}/availability`, owner.auth, 'PUT', { paused, expectedVersion });
   assert.equal((await change(true, 0)).status, 200);
-  await eventually(
-    () => catalog.db.publication.findUnique({ where: { eventId } }),
-    (value) => value.acknowledgedVersion === 1,
-  );
-  assert.equal((await booking.db.sale.findUnique({ where: { id: eventId } })).paused, true);
+  await eventually(publication, (value) => value.acknowledgedVersion === 1);
+  assert.equal((await booking.db.sale.findUnique({ where: { id: draft.id } })).paused, true);
   const worker = booking.app.get(MessageWorker);
   await worker.stop();
   try {
     assert.equal((await change(false, 1)).status, 200);
     assert.equal((await change(true, 1)).status, 409);
     assert.equal((await change(true, 2)).status, 200);
-    const pending = (await catalog.request(eventPath, owner)).body.publication;
+    const pending = (await events.ok(draft.path, owner.auth)).publication;
     assert.equal(pending.commandVersion, 3);
     assert.equal(pending.acknowledgedVersion, 1);
-    const commands = (await catalog.db.outbox.findMany())
+    // Booking riceve i comandi in ordine inverso, con un doppione.
+    const commands = (
+      await outbox.find({ 'envelope.eventType': 'SaleAvailabilityRequested.v1' }).toArray()
+    )
       .map((row) => row.envelope)
-      .filter((event) => event.eventType === 'SaleAvailabilityRequested.v1')
       .sort((a, b) => b.data.commandVersion - a.data.commandVersion);
     const handler = new ChangeAvailability(booking.db);
     for (const event of commands) await handler.handle(event);
     await handler.handle(commands[0]);
-    const sale = await booking.db.sale.findUnique({ where: { id: eventId } });
+    const sale = await booking.db.sale.findUnique({ where: { id: draft.id } });
     assert.equal(sale.commandVersion, 3);
     assert.equal(sale.paused, true);
     await assert.rejects(
@@ -335,18 +268,12 @@ test('pause/resume exposes pending acknowledgment and stale commands cannot undo
   } finally {
     worker.start();
   }
-  await eventually(
-    () => catalog.db.publication.findUnique({ where: { eventId } }),
-    (value) => value.acknowledgedVersion === 3,
-  );
-  const confirmed = (await catalog.request(eventPath, owner)).body.publication;
+  await eventually(publication, (value) => value.acknowledgedVersion === 3);
+  const confirmed = (await events.ok(draft.path, owner.auth)).publication;
   assert.equal(confirmed.acknowledgedPaused, true);
   assert.equal((await change(false, 3)).status, 200);
-  await eventually(
-    () => catalog.db.publication.findUnique({ where: { eventId } }),
-    (value) => value.acknowledgedVersion === 4,
-  );
-  assert.equal((await new SaleReader(booking.db).read(eventId)).state, 'SCHEDULED');
+  await eventually(publication, (value) => value.acknowledgedVersion === 4);
+  assert.equal((await new SaleReader(booking.db).read(draft.id)).state, 'SCHEDULED');
 });
 test('sales windows use the database clock and start-inclusive/end-exclusive boundaries even after resume', async () => {
   const start = new Date('2035-06-01T10:00:00Z'),

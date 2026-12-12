@@ -80,14 +80,19 @@ function SaleDetails({ id, timeZone }: { id: string; timeZone: string }) {
       </Alert>
     );
   const data = sale.data.data;
-  const categories = new Map<string, { name: string; price: number; count: number }>();
+  const categories = new Map<
+    string,
+    { name: string; price: number; seats: number; free: number }
+  >();
   for (const seat of data.seats) {
     const category = categories.get(seat.categoryId) ?? {
       name: seat.categoryName,
       price: seat.priceMinor,
-      count: 0,
+      seats: 0,
+      free: 0,
     };
-    category.count++;
+    category.seats++;
+    if (seat.state === 'AVAILABLE') category.free++;
     categories.set(seat.categoryId, category);
   }
   return (
@@ -103,7 +108,11 @@ function SaleDetails({ id, timeZone }: { id: string; timeZone: string }) {
           <li key={key}>
             <span>
               {category.name}
-              <small>Posti: {category.count}</small>
+              <small>
+                {category.free
+                  ? `Posti liberi: ${category.free} su ${category.seats}`
+                  : 'Posti esauriti'}
+              </small>
             </span>
             <strong>{formatPrice(category.price)}</strong>
           </li>

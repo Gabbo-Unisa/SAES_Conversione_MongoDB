@@ -1,6 +1,7 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Badge, Button, EmptyState, Loading } from '@eventflow/ui';
 import { api, queryClient, unwrap, type Schemas } from './api';
+import { eventStaffOptions } from './event-queries';
 import { ErrorMessage } from './feedback';
 import { eventStates } from './staff-area';
 
@@ -20,17 +21,9 @@ export function EventStaff({
   eventId: string;
   onOpenTeam: () => void;
 }) {
-  const key = ['event-staff', organizerId, eventId];
   const path = { organizerId, eventId };
-  const staff = useQuery({
-    queryKey: key,
-    queryFn: async () =>
-      unwrap(
-        await api.client.GET('/api/v1/organizations/{organizerId}/events/{eventId}/staff', {
-          params: { path },
-        }),
-      ),
-  });
+  const options = eventStaffOptions(organizerId, eventId);
+  const staff = useQuery(options);
   const change = useMutation({
     mutationFn: async ({ userId, assign }: { userId: string; assign: boolean }) => {
       const params = { params: { path: { ...path, userId } } };
@@ -46,7 +39,7 @@ export function EventStaff({
             ),
       );
     },
-    onSuccess: (data) => queryClient.setQueryData(key, data),
+    onSuccess: (data) => queryClient.setQueryData(options.queryKey, data),
   });
   if (staff.isPending) return <Loading />;
   if (!staff.data)

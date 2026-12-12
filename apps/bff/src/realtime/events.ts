@@ -17,7 +17,7 @@ export function realtimeHints(event: EventEnvelope): RealtimeHint[] {
     if (
       !result.success ||
       result.data.id !== event.aggregateId ||
-      event.producer === 'catalog' ||
+      event.producer === 'events' ||
       (result.data.scope !== 'order' && event.producer !== 'booking')
     )
       throw invalid();

@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { TokenVerifier } from '../../packages/service-runtime/dist/index.js';
+import { routeIdentityRequests, TokenVerifier } from '../../packages/service-runtime/dist/index.js';
+
+// I token hanno come emittente l'indirizzo pubblico: dentro i container si va a quello interno.
+routeIdentityRequests(process.env);
 
 async function token(client, secret) {
   const response = await fetch(`${process.env.IDENTITY_ISSUER}/service-token`, {
@@ -18,16 +21,18 @@ test('real Identity payments identity has only its Booking audience and cannot i
   const verifier = new TokenVerifier(process.env.IDENTITY_ISSUER, 'eventflow-booking');
   assert.ok((await verifier.service(auth, 'eventflow-payments', 'booking-payments')).subject);
   await assert.rejects(verifier.user(auth));
-  await assert.rejects(verifier.machine(auth));
   await assert.rejects(
-    new TokenVerifier(process.env.IDENTITY_ISSUER, 'eventflow-catalog').service(
+    new TokenVerifier(process.env.IDENTITY_ISSUER, 'eventflow-events').service(
       auth,
       'eventflow-payments',
       'booking-payments',
     ),
   );
-  const policy = await token('eventflow-policy', process.env.POLICY_CLIENT_SECRET);
-  await assert.rejects(verifier.service(policy, 'eventflow-payments', 'booking-payments'));
+  const delivery = await token(
+    'eventflow-ticket-delivery',
+    process.env.TICKET_DELIVERY_CLIENT_SECRET,
+  );
+  await assert.rejects(verifier.service(delivery, 'eventflow-payments', 'booking-payments'));
 });
 
 test('real Identity operator identity is scoped to reconciliation in Payments', async () => {

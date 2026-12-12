@@ -16,7 +16,6 @@ import { ConfirmPayment } from './payments/confirm';
 import { RefundAccess } from './refunds/access';
 import { OrganizerRefunds } from './refunds/organizer';
 import { OrganizerOrdersController, OrderUpdatesAccessController } from './refunds/controller';
-import { BookingOps } from './ops.controller';
 
 import { bookingBrokerReadiness, bookingWorkerProviders } from './worker-providers';
 
@@ -36,10 +35,9 @@ export class AppModule {
               DeliveryContextController,
               OrganizerOrdersController,
               OrderUpdatesAccessController,
-              BookingOps,
             ],
       providers: [
-        { provide: RefundAccess, useFactory: () => new RefundAccess(config) },
+        RefundAccess,
         {
           provide: OrganizerRefunds,
           inject: [Database, RefundAccess, SecretBox],

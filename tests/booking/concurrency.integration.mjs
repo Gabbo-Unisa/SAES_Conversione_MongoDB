@@ -197,7 +197,7 @@ test('acknowledged pause rejects new buyers while preserving an existing hold', 
   const token = await identity.token('pause');
   const held = (await reserve(fixture.origin, token, sale.id, ['r1-s1'])).body;
   await new ChangeAvailability(fixture.db).handle(
-    message('catalog', 'SaleAvailabilityRequested.v1', sale.id, 1, {
+    message('events', 'SaleAvailabilityRequested.v1', sale.id, 1, {
       commandVersion: 1,
       paused: true,
     }),

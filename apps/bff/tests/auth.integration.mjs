@@ -1,7 +1,7 @@
 /**
  * Test del login nel BFF con il vero Identity (Better Auth), dentro la rete di compose:
  *   docker compose run --rm test-identity
- * Il BFF gira dentro il test, con un finto catalog che registra le richieste che riceve. Identity
+ * Il BFF gira dentro il test, con un finto servizio Event che registra le richieste che riceve. Identity
  * e il database del BFF sono quelli temporanei di tests/helpers/identity-sandbox.mjs.
  */
 import assert from 'node:assert/strict';
@@ -55,7 +55,7 @@ before(async () => {
     );
   });
   await new Promise((done) => upstream.listen(0, '127.0.0.1', done));
-  config.CATALOG_URL = `http://127.0.0.1:${upstream.address().port}`;
+  config.EVENTS_URL = `http://127.0.0.1:${upstream.address().port}`;
   app = await createApplication(AppModule.configure(config));
   app.useLogger(false);
   await app.listen(0, '127.0.0.1');
@@ -226,17 +226,17 @@ test('il BFF sostituisce gli header d’identità del browser con un token verif
     assert.equal(request.headers['x-request-id'], requestId);
     const token = request.headers.authorization.split(' ')[1];
     const payload = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString());
-    assert.ok([payload.aud].flat().includes('eventflow-catalog'));
+    assert.ok([payload.aud].flat().includes('eventflow-events'));
     assert.equal(payload.iss, config.IDENTITY_ISSUER);
     assert.equal(typeof payload.iat, 'number');
     assert.ok(payload.exp > Date.now() / 1000);
-    const user = await new TokenVerifier(config.IDENTITY_ISSUER, 'eventflow-catalog').user(
+    const user = await new TokenVerifier(config.IDENTITY_ISSUER, 'eventflow-events').user(
       request.headers.authorization,
     );
     assert.equal(user.email, email);
     assert.equal(user.givenName, 'Paolo');
     const count = forwarded.length;
-    // Una scrittura che il BFF inoltra al catalogo: la creazione di un evento.
+    // Una scrittura che il BFF inoltra a Event: la creazione di un evento.
     const events = `/api/v1/organizations/${randomUUID()}/events`;
     const denied = await call(events, {
       cookie,

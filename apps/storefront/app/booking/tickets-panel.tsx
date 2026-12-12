@@ -10,7 +10,7 @@ import {
 } from '@eventflow/api-client';
 import { seatLabel } from '@eventflow/event-contracts';
 import { Alert, Button } from '@eventflow/ui';
-import { formatEventDateTime } from '../format';
+import { formatEventDateTime, venueAddress } from '../format';
 
 const TICKET_ISSUANCE_POLL_INTERVAL_MS = 3_000;
 
@@ -191,7 +191,7 @@ export function TicketsPanel({
             {formatEventDateTime(event.data.startsAt, event.data.timeZone)}
           </time>
           {' · '}
-          {event.data.city}, {event.data.address}
+          {venueAddress(event.data)}, {event.data.city}
         </p>
       )}
       {tickets.isError ? (

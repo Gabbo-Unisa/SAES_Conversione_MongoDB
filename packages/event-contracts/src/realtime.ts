@@ -10,7 +10,7 @@ export const realtimeHintSchema = z.discriminatedUnion('scope', [
 export type RealtimeHint = z.infer<typeof realtimeHintSchema>;
 
 export function realtimeInvalidation(
-  producer: Exclude<EventEnvelope['producer'], 'catalog'>,
+  producer: Exclude<EventEnvelope['producer'], 'events'>,
   hint: RealtimeHint,
 ) {
   const data = realtimeHintSchema.parse(hint);

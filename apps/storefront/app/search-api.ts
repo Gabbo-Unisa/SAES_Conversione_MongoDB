@@ -1,7 +1,21 @@
 import { createApiClient, unwrap } from '@eventflow/api-client';
-import type { Search } from './catalog-api';
 
 const SEARCH_REQUEST_TIMEOUT_MS = 6_000;
+
+export type Search = Record<string, string | string[] | undefined>;
+export const filterKeys = [
+  'q',
+  'city',
+  'categoryId',
+  'organizerId',
+  'from',
+  'to',
+  'page',
+  'pageSize',
+  'sort',
+  'minPrice',
+  'maxPrice',
+] as const;
 
 export class SearchInputError extends Error {}
 export function priceMinor(value: string | string[] | undefined) {
@@ -14,8 +28,7 @@ export function priceMinor(value: string | string[] | undefined) {
   return minor;
 }
 export async function searchEvents(search: Search) {
-  const keys = ['q', 'city', 'from', 'to', 'page', 'pageSize', 'sort', 'minPrice', 'maxPrice'];
-  for (const key of keys)
+  for (const key of filterKeys)
     if (Array.isArray(search[key]))
       throw new SearchInputError('Indica ogni filtro una sola volta.');
   const text = (key: string) => (typeof search[key] === 'string' ? search[key] : '');
@@ -33,6 +46,8 @@ export async function searchEvents(search: Search) {
         query: {
           q: text('q'),
           city: text('city'),
+          ...(text('categoryId') && { categoryId: text('categoryId') }),
+          ...(text('organizerId') && { organizerId: text('organizerId') }),
           ...(text('from') && { from: text('from') }),
           ...(text('to') && { to: text('to') }),
           ...(minPriceMinor !== undefined && { minPriceMinor }),

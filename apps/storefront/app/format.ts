@@ -19,6 +19,18 @@ export function formatEventDateTime(instant: string, timeZone: string) {
   return formatter.format(new Date(instant));
 }
 
+type Place = { venueName: string; address: string; city: string };
+
+/** Il nome del luogo può coincidere con l'inizio dell'indirizzo: in quel caso non si ripete. */
+export function venueAddress({ venueName, address }: Pick<Place, 'venueName' | 'address'>) {
+  return address.startsWith(venueName) ? address : `${venueName}, ${address}`;
+}
+
+/** Il luogo in breve, per le schede del catalogo. */
+export function formatPlace({ venueName, city }: Pick<Place, 'venueName' | 'city'>) {
+  return `${venueName}, ${city}`;
+}
+
 export function formatPrice(minor: number) {
   return formatMoney(minor, EVENT_CURRENCY);
 }

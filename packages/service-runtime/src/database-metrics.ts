@@ -7,18 +7,13 @@ type PoolSnapshot = () => {
   idle: number;
   waiting: number;
 };
-type DatabaseRole = 'catalog' | 'booking' | 'payments' | 'tickets';
+type DatabaseRole = 'booking' | 'payments';
 
 const outbox = `
   (SELECT count(*)::float8 FROM "Outbox" WHERE "sentAt" IS NULL) AS outbox_pending,
   (SELECT GREATEST(0, EXTRACT(EPOCH FROM (now() - min(COALESCE((envelope->>'occurredAt')::timestamptz, "availableAt"))))::float8) FROM "Outbox" WHERE "sentAt" IS NULL) AS outbox_oldest`;
-const mail = `
-  (SELECT count(*)::float8 FROM "DeliveryJob" WHERE state = 'PENDING') AS mail_pending,
-  (SELECT count(*)::float8 FROM "DeliveryJob" WHERE state = 'DEAD') AS mail_dead`;
 const sql: Record<DatabaseRole, string> = {
-  catalog: `SELECT ${outbox}, ${mail}`,
   booking: `SELECT ${outbox}`,
-  tickets: `SELECT ${outbox}, ${mail}, (SELECT count(*)::float8 FROM "Ticket" WHERE "usedAt" IS NOT NULL) AS tickets_used`,
   payments: `SELECT ${outbox},
     (SELECT count(*)::float8 FROM "PaymentAttempt" WHERE state NOT IN ('SUCCEEDED', 'CANCELLED', 'REQUIRES_REVIEW') OR (state = 'SUCCEEDED' AND "bookingState" = 'PENDING')) AS payment_pending,
     (SELECT GREATEST(0, EXTRACT(EPOCH FROM (now() - min("nextRunAt"))))::float8 FROM "PaymentAttempt" WHERE state NOT IN ('SUCCEEDED', 'CANCELLED', 'REQUIRES_REVIEW') OR (state = 'SUCCEEDED' AND "bookingState" = 'PENDING')) AS payment_oldest,
@@ -30,15 +25,12 @@ const sql: Record<DatabaseRole, string> = {
 const names: Record<string, SnapshotName> = {
   outbox_pending: 'eventflow_outbox_pending',
   outbox_oldest: 'eventflow_outbox_oldest_seconds',
-  mail_pending: 'eventflow_mail_pending',
-  mail_dead: 'eventflow_mail_dead',
   payment_pending: 'eventflow_payment_pending',
   payment_oldest: 'eventflow_payment_oldest_seconds',
   payment_review: 'eventflow_payment_review',
   refund_pending: 'eventflow_refund_pending',
   refund_oldest: 'eventflow_refund_oldest_seconds',
   refund_review: 'eventflow_refund_review',
-  tickets_used: 'eventflow_tickets_used',
 };
 
 export function observeDatabase(role: DatabaseRole, query: Query, pool: PoolSnapshot) {

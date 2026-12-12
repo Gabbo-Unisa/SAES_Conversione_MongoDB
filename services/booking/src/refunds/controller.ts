@@ -11,17 +11,13 @@ export class OrganizerOrdersController {
     @Inject(OrganizerRefunds) private readonly refunds: OrganizerRefunds,
   ) {}
 
-  private async actor(authorization: string | undefined) {
-    const actor = await this.verifier.user(authorization);
-    return actor.subject;
-  }
   @Get() async list(
     @Headers('authorization') auth: string | undefined,
     @Param('organizationId') org: string,
     @Param('eventId') event: string,
     @Query() input: unknown,
   ) {
-    const actor = await this.actor(auth);
+    const actor = await this.verifier.user(auth);
     const { page } = parseInput(z.strictObject({ page: orderPageSchema }), input);
     return this.refunds.list(
       actor,
@@ -47,7 +43,7 @@ export class OrderUpdatesAccessController {
   ) {
     const actor = await this.verifier.user(auth);
     return this.refunds.canSubscribe(
-      actor.subject,
+      actor,
       parseInput(z.uuid(), org).toLowerCase(),
       parseInput(z.uuid(), event).toLowerCase(),
     );
