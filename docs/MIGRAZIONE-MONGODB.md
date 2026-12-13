@@ -759,7 +759,6 @@ messo in vendita prima di questo passo.
 Ogni servizio si riscrive una volta sola: passaggio a MongoDB e allineamento alla traccia insieme.
 
 - **5.** Via PostgreSQL e Prisma.
-- **Stampa del biglietto** (UC-ACQ-05, 4a): è un Must e manca.
 - **6.** Notification e Analytics. **7.** Le Could che mancano. **8.** DevOps (Dockerfile per
   servizio, Kubernetes, Jenkinsfile), anche in parallelo dopo il 4c.
 

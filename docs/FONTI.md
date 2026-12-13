@@ -382,3 +382,11 @@ I percorsi `services/booking/...` scritti nelle tabelle qui sopra non esistono p
 | `apps/storefront/app/booking/event-changes.tsx` | nostro | Prima e adesso, per i dati cambiati dopo la scelta del cliente |
 | `apps/storefront/app/booking/{seat-picker,reservation-details,payment-panel}.tsx` | EventFlow e nostri, modificati | Conferma delle variazioni, biglietti gratuiti |
 | `tests/{reservations/change,events/changes,orders/commission,tickets/event-tickets}.integration.mjs` | nostri | Un file per ogni funzione nuova |
+
+### Stampa del biglietto (UC-ACQ-05, 4a)
+
+| File | Origine | Note |
+|---|---|---|
+| `apps/storefront/app/booking/{ticket-print,ticket-sheet}.tsx`, `booking/ticket-access.ts`, `app/orders/[id]/tickets/[ticketId]/stampa/page.tsx` | nostri | Versione stampabile: dati, QR e codice in chiaro |
+| `apps/storefront/app/booking/tickets-panel.tsx`, `styles.css` | EventFlow, modificati | Collegamento «Stampa il biglietto» e regole per la stampa |
+| `apps/storefront/tests/ticket-sheet.test.mjs`, `tests/tickets/http.integration.mjs` | nostri | Contenuto del foglio; un altro cliente non vede QR e codice |

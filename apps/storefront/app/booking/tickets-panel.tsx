@@ -2,12 +2,13 @@
 
 import { useId, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { LIVE_QUERY_RECHECK_INTERVAL_MS, unwrap, type Schemas } from '@eventflow/api-client';
+import { LIVE_QUERY_RECHECK_INTERVAL_MS, type Schemas } from '@eventflow/api-client';
 import { seatLabel } from '@eventflow/event-contracts';
 import { Alert, Button } from '@eventflow/ui';
 import { formatEventDateTime } from '../format';
 import { StaleNotice, type BuyerApi } from './client';
 import { EventFacts, useEvent } from './event-facts';
+import { ticketQrPath, useTicketCode } from './ticket-access';
 
 const TICKET_ISSUANCE_POLL_INTERVAL_MS = 3_000;
 const TICKET_USE_POLL_INTERVAL_MS = 5_000;
@@ -23,19 +24,7 @@ function ManualCode({
   orderId: string;
   ticketId: string;
 }) {
-  const code = useQuery({
-    queryKey: ['ticket-code', buyer, orderId, ticketId],
-    queryFn: async ({ signal }) =>
-      unwrap(
-        await api.client.GET('/api/v1/orders/{id}/tickets/{ticketId}/code', {
-          params: { path: { id: orderId, ticketId } },
-          cache: 'no-store',
-          signal,
-        }),
-      ).code,
-    gcTime: 0,
-    staleTime: Infinity,
-  });
+  const code = useTicketCode(api, buyer, orderId, ticketId);
   const [feedback, setFeedback] = useState('');
   async function copy(value: string) {
     try {
@@ -117,7 +106,7 @@ function Ticket({
         ) : (
           <img
             className="buyer-ticket-qr"
-            src={`/api/v1/orders/${orderId}/tickets/${ticket.id}/qr`}
+            src={ticketQrPath(orderId, ticket.id)}
             alt={`QR per l’ingresso. ${seat}`}
             width={240}
             height={240}
@@ -133,6 +122,13 @@ function Ticket({
         {showCode ? 'Nascondi il codice' : 'Mostra il codice da inserire a mano'}
       </Button>
       {showCode && <ManualCode api={api} buyer={buyer} orderId={orderId} ticketId={ticket.id} />}
+      <a
+        className="ef-button ef-button--secondary ticket-print-link"
+        href={`/orders/${orderId}/tickets/${ticket.id}/stampa`}
+        aria-label={`Stampa il biglietto: ${seat}`}
+      >
+        Stampa il biglietto
+      </a>
     </li>
   );
 }

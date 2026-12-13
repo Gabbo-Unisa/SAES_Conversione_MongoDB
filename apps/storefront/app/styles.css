@@ -673,3 +673,101 @@ summary:focus-visible {
 .event-changes dd {
   margin: 2px 0 0;
 }
+
+/* Stampa del biglietto (UC-ACQ-05, 4a). */
+.ticket-print-link {
+  display: inline-block;
+  margin: 4px 8px 4px 0;
+  text-decoration: none;
+}
+.print-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.print-actions p {
+  width: 100%;
+  margin: 0;
+}
+.ticket-sheet {
+  max-width: 520px;
+  margin: 0 auto;
+  padding: 24px;
+  border: 2px solid var(--site-line);
+  border-radius: 16px;
+  background: white;
+  color: black;
+  text-align: center;
+}
+.ticket-sheet-brand {
+  margin: 0 0 8px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+}
+.ticket-sheet h1 {
+  margin: 0 0 16px;
+  font-size: 28px;
+  overflow-wrap: anywhere;
+}
+.ticket-sheet dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 14px;
+  margin: 0 0 16px;
+  text-align: left;
+}
+.ticket-sheet dt {
+  font-weight: 600;
+}
+.ticket-sheet dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.ticket-sheet-qr {
+  display: block;
+  margin: 0 auto;
+  max-width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+}
+.ticket-sheet-code {
+  display: block;
+  margin-top: 8px;
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+.ticket-sheet-note {
+  margin: 14px 0 0;
+  font-size: 13px;
+}
+
+/*
+ * Le regole valgono solo nella pagina del biglietto. `:has` le rende anche più specifiche di quelle
+ * di theme.css e account-page.css, che vengono caricati dopo questo file.
+ */
+@media print {
+  body:has(.ticket-sheet) :is(.site-header, .site-footer, .print-actions, .ef-alert) {
+    display: none !important;
+  }
+  :root:has(.ticket-sheet),
+  :root:has(.ticket-sheet) body,
+  .storefront-page:has(.ticket-sheet),
+  .account-page-content:has(.ticket-sheet) {
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    background: white !important;
+  }
+  .ticket-sheet {
+    max-width: 130mm;
+    border-color: black;
+    border-radius: 0;
+    break-inside: avoid;
+  }
+  .ticket-sheet-qr {
+    width: 50mm;
+    height: 50mm;
+  }
+}

@@ -118,8 +118,8 @@ credenziali vere.
 
 ## Da sistemare lungo la strada
 
-- [ ] **Stampa del biglietto (UC-ACQ-05, 4a): è un Must e manca.** Serve una versione stampabile con i
-      dati del biglietto, lo stesso QR e il codice in chiaro. Oggi QR e codice si vedono solo a schermo.
+- [x] **Stampa del biglietto (UC-ACQ-05, 4a).** Pagina di stampa per ogni biglietto: dati, QR e codice
+      in chiaro. Da provare a mano l'anteprima di stampa vera del browser.
 
 - [ ] Test end-to-end con il browser (`tests/e2e`): cercano ancora i testi russi e la pagina di
       Keycloak, e usano aiuti tolti con Booking. Vanno riscritti, compreso il varco nuovo.

@@ -161,6 +161,12 @@ test(
       assert.equal(ticket.status, 'EMESSO');
       assert.equal(ticket.usedAt, null);
       const { code: credential } = (await call(`${ticketsPath}/${ticket.id}/code`, buyer)).body;
+      // UC-ACQ-05: elenco, QR e codice sono solo del cliente che ha comprato.
+      const another = await identity.token('altro-cliente', { ...audience, roles: ['customer'] });
+      for (const path of ['', `/${ticket.id}/code`, `/${ticket.id}/qr`]) {
+        assert.equal((await call(`${ticketsPath}${path}`, another)).status, 404, path);
+        assert.equal((await call(`${ticketsPath}${path}`)).status, 401, path);
+      }
       const verified = await call('/api/v1/check-in/verify', staff, 'POST', {
         eventId,
         credential,
