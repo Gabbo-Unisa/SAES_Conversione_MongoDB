@@ -120,6 +120,8 @@ credenziali vere.
 
 - [x] **Stampa del biglietto (UC-ACQ-05, 4a).** Pagina di stampa per ogni biglietto: dati, QR e codice
       in chiaro. Da provare a mano l'anteprima di stampa vera del browser.
+- [x] **Sezione «I miei biglietti» (UC-ACQ-05).** Elenco di tutti i biglietti del cliente, dettaglio e
+      stampa.
 
 - [ ] Test end-to-end con il browser (`tests/e2e`): cercano ancora i testi russi e la pagina di
       Keycloak, e usano aiuti tolti con Booking. Vanno riscritti, compreso il varco nuovo.

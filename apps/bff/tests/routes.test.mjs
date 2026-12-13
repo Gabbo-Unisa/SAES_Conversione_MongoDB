@@ -104,6 +104,7 @@ test('percorso d’acquisto: passano solo queste rotte, ognuna verso il suo serv
     ['GET', order, { service: 'ORDERS' }],
     ['GET', `${order}/payment-status`, { service: 'PAYMENTS' }],
     ['POST', `${order}/payment-attempt/fake-confirm`, { service: 'PAYMENTS' }],
+    ['GET', '/api/v1/tickets', { service: 'TICKETS' }],
     ['GET', `${order}/tickets`, { service: 'TICKETS' }],
     ['GET', `${order}/tickets/${id}/code`, { service: 'TICKETS' }],
     ['GET', `${order}/tickets/${id}/qr`, { service: 'TICKETS', png: true }],
@@ -121,6 +122,7 @@ test('percorso d’acquisto: passano solo queste rotte, ognuna verso il suo serv
   for (const [method, path] of [
     ['GET', `${orders}/${id.toUpperCase()}`],
     ['GET', `${order}/updates`],
+    ['GET', `/api/v1/tickets/${id}`],
     ['GET', `${order}/tickets/%2e%2e`],
     // L'avvio del pagamento e il suo esito sono chiamate interne tra i servizi.
     ['POST', `${order}/payment-attempt`],

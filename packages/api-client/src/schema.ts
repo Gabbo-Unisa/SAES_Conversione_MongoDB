@@ -793,6 +793,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/tickets': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** @description Tutti i biglietti del cliente, dagli acquisti più recenti (UC-ACQ-05). Mai il codice né il QR. */
+    get: operations['listMyTickets'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/orders/{id}/tickets': {
     parameters: {
       query?: never;
@@ -1875,6 +1892,28 @@ export interface components {
       page: number;
       pageSize: number;
       pages: number;
+    };
+    MyTicket: {
+      /** Format: uuid */
+      id: string;
+      sectorName: string;
+      row: number;
+      number: number;
+      categoryName: string;
+      /** @enum {string} */
+      status: 'EMESSO' | 'UTILIZZATO';
+      /** Format: date-time */
+      usedAt: string | null;
+      /** Format: uuid */
+      orderId: string;
+      /** Format: uuid */
+      eventId: string;
+    };
+    MyTicketList: {
+      tickets: components['schemas']['MyTicket'][];
+      total: number;
+      page: number;
+      pageSize: number;
     };
     /** @description Credenziali temporanee, mostrate una sola volta. */
     TemporaryCredentials: {
@@ -3923,6 +3962,28 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['ApiError'];
+        };
+      };
+    };
+  };
+  listMyTickets: {
+    parameters: {
+      query?: {
+        page?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Una pagina dei biglietti del cliente */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['MyTicketList'];
         };
       };
     };

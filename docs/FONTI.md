@@ -387,6 +387,16 @@ I percorsi `services/booking/...` scritti nelle tabelle qui sopra non esistono p
 
 | File | Origine | Note |
 |---|---|---|
-| `apps/storefront/app/booking/{ticket-print,ticket-sheet}.tsx`, `booking/ticket-access.ts`, `app/orders/[id]/tickets/[ticketId]/stampa/page.tsx` | nostri | Versione stampabile: dati, QR e codice in chiaro |
+| `apps/storefront/app/booking/{ticket-print,ticket-sheet}.tsx`, `booking/ticket-access.ts`, `app/orders/[id]/tickets/[ticketId]/page.tsx` | nostri | Versione stampabile: dati, QR e codice in chiaro |
 | `apps/storefront/app/booking/tickets-panel.tsx`, `styles.css` | EventFlow, modificati | Collegamento «Stampa il biglietto» e regole per la stampa |
 | `apps/storefront/tests/ticket-sheet.test.mjs`, `tests/tickets/http.integration.mjs` | nostri | Contenuto del foglio; un altro cliente non vede QR e codice |
+
+### «I miei biglietti» (UC-ACQ-05)
+
+| File | Origine | Note |
+|---|---|---|
+| `services/tickets/src/controller.ts` (`GET /api/v1/tickets`), `mongo-schema.ts`, `openapi.json` | nostri | Tutti i biglietti del cliente, a pagine, senza QR né codice |
+| `apps/bff/src/orders.{routes,controller}.ts` | EventFlow, modificati | La nuova rotta passa al servizio Ticket |
+| `apps/storefront/app/tickets/*`, `booking/{ticket-list,my-ticket,ticket-status}.tsx` | nostri | Elenco dei biglietti e stato di ogni biglietto |
+| `apps/storefront/app/account.tsx` | EventFlow, modificato | Voce di menu «I miei biglietti» |
+| `apps/storefront/tests/my-ticket.test.mjs` | nostro | Riga dell'elenco: collegamento al dettaglio, mai il QR |

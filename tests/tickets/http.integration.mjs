@@ -198,6 +198,32 @@ test(
       assert.equal(used.usedAt, admitted.body.entry.at);
       assert.equal((await call(ticketsPath, staff)).status, 404);
 
+      // UC-ACQ-05, «I miei biglietti»: tutti i biglietti del cliente, a pagine, senza codici.
+      for (let order = 0; order < 5; order++)
+        await publish(
+          paidOrder(randomUUID(), { seats: 4, eventId, organizerId, buyerSubject: 'cliente' }),
+        );
+      await eventually(
+        () => db.collection('tickets').countDocuments({ buyerSubject: 'cliente' }),
+        (found) => found === 21,
+      );
+      const first = await call('/api/v1/tickets', buyer);
+      assert.equal(first.status, 200);
+      assert.equal(first.headers.get('cache-control'), 'no-store');
+      assert.equal(first.body.total, 21);
+      assert.equal(first.body.pageSize, 20);
+      assert.equal(first.body.tickets.length, 20);
+      const second = await call('/api/v1/tickets?page=2', buyer);
+      // Il biglietto del primo acquisto è il più vecchio: sta in fondo, ed è quello usato.
+      assert.deepEqual(second.body.tickets, [{ ...used, orderId, eventId }]);
+      assert.ok(first.body.tickets.every((item) => item.id !== used.id && item.code === undefined));
+      // Un altro cliente non vede niente, e nessun parametro cambia di chi sono i biglietti.
+      const nobody = await call('/api/v1/tickets', another);
+      assert.deepEqual([nobody.body.total, nobody.body.tickets], [0, []]);
+      assert.equal((await call('/api/v1/tickets?buyerSubject=cliente', another)).status, 422);
+      assert.equal((await call('/api/v1/tickets?page=0', buyer)).status, 422);
+      assert.equal((await call('/api/v1/tickets')).status, 401);
+
       // La revoca vale da subito.
       assert.equal((await call(`${staffPath}/${userId}`, manager, 'DELETE')).status, 200);
       const revoked = await call(`/api/v1/check-in/events/${eventId}`, staff);

@@ -10,7 +10,7 @@ import { TicketSheet } from './ticket-sheet';
 
 type Ids = { orderId: string; ticketId: string };
 
-/** La versione stampabile di un biglietto del cliente (UC-ACQ-05, 4a). */
+/** Il dettaglio di un biglietto del cliente, pronto da stampare (UC-ACQ-05, passo 4 e 4a). */
 function Printable({ api, buyer, orderId, ticketId }: Ids & { api: BuyerApi; buyer: string }) {
   const [qr, setQr] = useState<'loading' | 'ready' | 'failed'>('loading');
   const [attempt, setAttempt] = useState(0);
@@ -37,9 +37,14 @@ function Printable({ api, buyer, orderId, ticketId }: Ids & { api: BuyerApi; buy
   const code = useTicketCode(api, buyer, orderId, ticketId, Boolean(ticket));
   const event = useEvent(api, order.data?.eventId ?? '', Boolean(order.data));
   const back = (
-    <a className="back-link" href={`/orders/${orderId}`}>
-      Torna all’ordine
-    </a>
+    <>
+      <a className="back-link" href="/tickets">
+        I miei biglietti
+      </a>{' '}
+      <a className="back-link" href={`/orders/${orderId}`}>
+        Torna all’ordine
+      </a>
+    </>
   );
 
   const failed = [order, tickets, code, event].find((query) => query.isLoadingError);
@@ -113,8 +118,8 @@ function Page({ orderId, ticketId }: Ids) {
   return (
     <BuyerOnly
       session={session}
-      returnTo={`/orders/${orderId}/tickets/${ticketId}/stampa`}
-      label="Accedi per stampare il biglietto"
+      returnTo={`/orders/${orderId}/tickets/${ticketId}`}
+      label="Accedi per vedere il biglietto"
     >
       {(buyer) => (
         <Printable key={buyer} api={api} buyer={buyer} orderId={orderId} ticketId={ticketId} />

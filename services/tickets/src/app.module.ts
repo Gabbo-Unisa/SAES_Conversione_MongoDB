@@ -3,7 +3,7 @@ import { HealthModule, Readiness, TokenVerifier } from '@eventflow/service-runti
 import { MONGO_CLIENT, MONGO_DATABASE, MongoModule, pingMongo } from '@eventflow/mongo';
 import type { Db, MongoClient } from 'mongodb';
 import type { TicketsConfig } from './config';
-import { TicketController } from './controller';
+import { BuyerTicketsController, TicketController } from './controller';
 import { CheckInController } from './check-in.controller';
 import { EventStaffController } from './event-staff.controller';
 import { EventTicketsController } from './event-tickets.controller';
@@ -39,7 +39,13 @@ export class AppModule {
       controllers:
         config.EVENTFLOW_WORKLOAD === 'worker'
           ? []
-          : [TicketController, CheckInController, EventStaffController, EventTicketsController],
+          : [
+              TicketController,
+              BuyerTicketsController,
+              CheckInController,
+              EventStaffController,
+              EventTicketsController,
+            ],
       providers: [
         TicketsReadiness,
         {

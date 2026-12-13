@@ -44,6 +44,7 @@ function AccountControls({ returnTo }: { returnTo: string }) {
             <span className="account-email" title={session.data.user.email}>
               {session.data.user.email}
             </span>
+            <a href="/tickets">I miei biglietti</a>
             <a href="/orders">I miei ordini</a>
             <Button variant="secondary" disabled={logout.isPending} onClick={() => logout.mutate()}>
               Esci

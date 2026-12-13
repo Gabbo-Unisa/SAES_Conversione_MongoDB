@@ -15,7 +15,7 @@ const ORDER_PUBLICATION_CHECK_TIMEOUT_MS = 5_000;
 @Controller('api/v1')
 export class OrdersController {
   constructor(@Inject(AuthService) private readonly auth: AuthService) {}
-  @All(['reservations', 'reservations/{*path}', 'orders', 'orders/{*path}'])
+  @All(['reservations', 'reservations/{*path}', 'orders', 'orders/{*path}', 'tickets'])
   async forward(@Req() request: Request, @Res() response: Response) {
     const path = request.path;
     const route = orderRoute(request.method, path);

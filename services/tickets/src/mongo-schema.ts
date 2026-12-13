@@ -84,6 +84,19 @@ export const ticketsSchema: SchemaDefinition = {
       },
       // I biglietti di un ordine, per il cliente che l'ha comprato (UC-ACQ-05).
       { name: 'tickets_buyer', key: { buyerSubject: 1, orderId: 1 } },
+      // Tutti i biglietti di un cliente, dagli acquisti più recenti («I miei biglietti»).
+      {
+        name: 'tickets_buyer_recent',
+        key: {
+          buyerSubject: 1,
+          issuedAt: -1,
+          orderId: 1,
+          sectorName: 1,
+          row: 1,
+          number: 1,
+          _id: 1,
+        },
+      },
       // I biglietti emessi di un evento, per il suo gestore (UC-REP-01).
       {
         name: 'tickets_event',

@@ -1,5 +1,5 @@
 import { notFound } from 'next/navigation';
-import { TicketPrint } from '../../../../../booking/ticket-print';
+import { TicketPrint } from '../../../../booking/ticket-print';
 
 // Il titolo diventa il nome proposto per il PDF.
 export const metadata = {

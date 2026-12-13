@@ -5,10 +5,10 @@ import { useQuery } from '@tanstack/react-query';
 import { LIVE_QUERY_RECHECK_INTERVAL_MS, type Schemas } from '@eventflow/api-client';
 import { seatLabel } from '@eventflow/event-contracts';
 import { Alert, Button } from '@eventflow/ui';
-import { formatEventDateTime } from '../format';
 import { StaleNotice, type BuyerApi } from './client';
 import { EventFacts, useEvent } from './event-facts';
 import { ticketQrPath, useTicketCode } from './ticket-access';
+import { TicketStatus } from './ticket-status';
 
 const TICKET_ISSUANCE_POLL_INTERVAL_MS = 3_000;
 const TICKET_USE_POLL_INTERVAL_MS = 5_000;
@@ -75,21 +75,7 @@ function Ticket({
     <li className="buyer-ticket">
       <h3>{seat}</h3>
       <p>{ticket.categoryName}</p>
-      {/* UC-ACQ-05: stato del biglietto; se è stato usato, data e ora dell'ingresso. */}
-      <p className={`buyer-ticket-status${ticket.usedAt ? ' used' : ''}`}>
-        {ticket.usedAt ? (
-          <>
-            Utilizzato:{' '}
-            <time dateTime={ticket.usedAt}>
-              {timeZone
-                ? formatEventDateTime(ticket.usedAt, timeZone)
-                : new Date(ticket.usedAt).toLocaleString('it')}
-            </time>
-          </>
-        ) : (
-          'Emesso'
-        )}
-      </p>
+      <TicketStatus ticket={ticket} timeZone={timeZone} />
       <Button
         variant="secondary"
         aria-expanded={showQr}
@@ -124,7 +110,7 @@ function Ticket({
       {showCode && <ManualCode api={api} buyer={buyer} orderId={orderId} ticketId={ticket.id} />}
       <a
         className="ef-button ef-button--secondary ticket-print-link"
-        href={`/orders/${orderId}/tickets/${ticket.id}/stampa`}
+        href={`/orders/${orderId}/tickets/${ticket.id}`}
         aria-label={`Stampa il biglietto: ${seat}`}
       >
         Stampa il biglietto

@@ -674,6 +674,20 @@ summary:focus-visible {
   margin: 2px 0 0;
 }
 
+.my-ticket h2 {
+  margin: 0 0 6px;
+  font-size: 20px;
+  overflow-wrap: anywhere;
+}
+.my-ticket > p {
+  margin: 4px 0;
+  padding: 0;
+  border: 0;
+}
+.my-ticket > a {
+  margin-top: 10px;
+}
+
 /* Stampa del biglietto (UC-ACQ-05, 4a). */
 .ticket-print-link {
   display: inline-block;
