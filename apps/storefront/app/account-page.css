@@ -87,12 +87,12 @@
   font-weight: 650;
 }
 
-.order-state[data-state='CONFIRMED'] {
+.order-state[data-state='COMPLETATO'] {
   color: #195d40;
   background: #e7f4ec;
 }
 
-.order-state:is([data-state='EXPIRED'], [data-state='CANCELLED']) {
+.order-state:is([data-state='ANNULLATO'], [data-state='SCADUTA'], [data-state='ANNULLATA']) {
   color: #804914;
   background: #fff0de;
 }
@@ -121,6 +121,12 @@
 
 .order-hold .countdown {
   font-size: clamp(25px, 6vw, 40px);
+}
+
+.reservation-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
 }
 
 .order-total {

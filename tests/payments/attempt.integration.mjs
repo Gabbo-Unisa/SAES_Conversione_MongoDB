@@ -1,222 +1,323 @@
+/**
+ * UC-ACQ-03: il tentativo di pagamento di un ordine, con il pagamento simulato. L'esito si annuncia
+ * una volta sola, anche con guasti del provider, controlli ripetuti o due copie del servizio.
+ */
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { before, after, test } from 'node:test';
-import { paymentsFixture } from '../helpers/payments.mjs';
-import { jsonRequest } from '../helpers/identity.mjs';
-import { seedSale } from '../helpers/sale.mjs';
-import { ageOrder } from '../helpers/order.mjs';
-import { eventually } from '../helpers/eventually.mjs';
+import { after, before, test } from 'node:test';
+import { paymentOutcomeSchema } from '../../packages/event-contracts/dist/index.js';
+import { PermanentMessageError } from '../../packages/messaging/dist/index.js';
 import { ProcessAttempt } from '../../services/payments/dist/attempts/process.js';
-import { BookingClient } from '../../services/payments/dist/booking-client.js';
-import { FakePaymentProvider } from '../../services/payments/dist/providers/fake.js';
-let fixture, buyer;
+import { paymentsService } from '../helpers/payments-service.mjs';
+
+let service;
 before(async () => {
-  fixture = await paymentsFixture();
-  buyer = await fixture.identity.token('buyer', {
-    aud: ['eventflow-booking', 'eventflow-payments'],
+  service = await paymentsService();
+});
+after(() => service?.close());
+
+test('un ordine ha un solo pagamento: ripetere la richiesta ritrova lo stesso', async () => {
+  const body = service.input();
+  const answers = await Promise.all(Array.from({ length: 10 }, () => service.start(body)));
+  assert.deepEqual([...new Set(answers.map(({ status }) => status))], [200]);
+  assert.equal(new Set(answers.map((answer) => answer.body.attemptId)).size, 1);
+  assert.equal(await service.data.attempts.countDocuments({ orderId: body.orderId }), 1);
+
+  const other = await service.start({ ...body, amountMinor: body.amountMinor + 1 });
+  assert.equal(other.status, 409);
+  assert.equal(other.body.code, 'PAYMENT_CONFLICT');
+  const late = await service.start(
+    service.input({ deadline: new Date(Date.now() - 1).toISOString() }),
+  );
+  assert.equal(late.status, 409);
+  assert.equal(late.body.code, 'ORDER_CLOSED');
+});
+
+test('pagamento riuscito: l’esito verificato arriva a Order una volta sola', async () => {
+  const order = await service.payable();
+  const { body: before } = await service.status(order);
+  assert.equal(before.state, 'DA_PAGARE');
+  assert.equal(before.canPay, true);
+  assert.equal(before.amountMinor, order.amountMinor);
+  assert.equal(before.deadline, order.deadline);
+
+  assert.equal((await service.confirm(order, 'success')).status, 202);
+  // La pagina ha ricevuto la conferma, ma decide solo il controllo presso il provider.
+  assert.deepEqual(await service.messages(order.orderId), []);
+  await service.process(order);
+  await service.process(order);
+
+  const [outcome, ...others] = await service.messages(order.orderId);
+  assert.equal(others.length, 0);
+  assert.equal(outcome.producer, 'payments');
+  assert.deepEqual(
+    { ...paymentOutcomeSchema.parse(outcome.data), verifiedAt: null },
+    {
+      orderId: order.orderId,
+      attemptId: order.attemptId,
+      outcome: 'ACCETTATO',
+      provider: 'fake',
+      providerPaymentId: `fake_pi_${order.attemptId}`,
+      buyerSubject: order.buyerSubject,
+      amountMinor: order.amountMinor,
+      currency: 'EUR',
+      verifiedAt: null,
+    },
+  );
+  const { body: after } = await service.status(order);
+  assert.equal(after.state, 'ACCETTATO');
+  assert.equal(after.canPay, false);
+  const again = await service.confirm(order, 'decline');
+  assert.equal(again.status, 409);
+  assert.equal(again.body.code, 'PAYMENT_NOT_PAYABLE');
+});
+
+test('pagamento rifiutato: il tentativo si chiude e Order lo sa (6b)', async () => {
+  const order = await service.payable();
+  assert.equal((await service.confirm(order, 'decline')).status, 202);
+  await service.process(order);
+  const [outcome, ...others] = await service.messages(order.orderId);
+  assert.equal(outcome.data.outcome, 'RIFIUTATO');
+  assert.equal(others.length, 0);
+  assert.equal((await service.stored(order)).state, 'RIFIUTATO');
+  assert.equal((await service.confirm(order, 'success')).status, 409);
+});
+
+test('elaborazione lunga: l’esito positivo arrivato dopo il limite si annuncia lo stesso', async () => {
+  const order = await service.payable();
+  await service.confirm(order, 'processing');
+  await service.process(order);
+  assert.equal((await service.stored(order)).state, 'IN_ELABORAZIONE');
+  await service.deadlineAt(order);
+  await service.deliver(service.cancelled(order.orderId));
+  await service.process(order);
+  // Il provider sta ancora lavorando: non si può chiudere, e non si smette di controllare.
+  assert.equal((await service.stored(order)).state, 'IN_ELABORAZIONE');
+  assert.deepEqual(await service.messages(order.orderId), []);
+
+  // L'elaborazione simulata dura 3 minuti, più dell'attesa massima: qui la si fa finire subito.
+  const { matchedCount } = await service.data.fakePayments.updateOne(
+    { attemptId: order.attemptId, settlesAt: { $gt: new Date(Date.now() + 120_000) } },
+    { $set: { settlesAt: new Date() } },
+  );
+  assert.equal(matchedCount, 1);
+  await service.process(order);
+  // Sarà Order a registrarlo come pagamento tardivo, senza riaprire l'ordine (6c).
+  const [outcome] = await service.messages(order.orderId);
+  assert.equal(outcome.data.outcome, 'ACCETTATO');
+});
+
+test('tempo massimo passato senza pagare: il pagamento si chiude anche presso il provider', async () => {
+  const order = await service.payable();
+  await service.deadlineAt(order);
+  const { body } = await service.status(order);
+  assert.equal(body.canPay, false);
+  assert.equal((await service.confirm(order, 'success')).status, 409);
+  await service.process(order);
+  assert.equal((await service.stored(order)).state, 'CHIUSO');
+  const payment = await service.data.fakePayments.findOne({ attemptId: order.attemptId });
+  assert.equal(payment.status, 'cancelled');
+  // La scadenza dell'ordine la decide il Timer di Reservation: qui nessun esito da annunciare.
+  assert.deepEqual(await service.messages(order.orderId), []);
+});
+
+test('ordine annullato: il suo pagamento si chiude, e se non c’è ancora non si apre più', async () => {
+  const open = await service.payable();
+  const event = service.cancelled(open.orderId);
+  await service.deliver(event);
+  await service.deliver(event);
+  await service.processor.run(open.attemptId);
+  assert.equal((await service.stored(open)).state, 'CHIUSO');
+  assert.equal((await service.confirm(open, 'success')).status, 409);
+
+  const body = service.input();
+  await service.deliver(service.cancelled(body.orderId));
+  const refused = await service.start(body);
+  assert.equal(refused.status, 409);
+  assert.equal(refused.body.code, 'ORDER_CLOSED');
+  await assert.rejects(
+    service.deliver({ ...service.cancelled(body.orderId), producer: 'reservations' }),
+    PermanentMessageError,
+  );
+});
+
+test('annullamento e apertura insieme: di un ordine annullato non resta un pagamento aperto', async () => {
+  for (let i = 0; i < 12; i++) {
+    const body = service.input();
+    const [started] = await Promise.all([
+      service.start(body),
+      service.deliver(service.cancelled(body.orderId)),
+    ]);
+    if (started.status !== 200) {
+      assert.equal(started.body.code, 'ORDER_CLOSED');
+      continue;
+    }
+    const order = { ...body, attemptId: started.body.attemptId };
+    await service.process(order);
+    const { state, closeRequested } = await service.stored(order);
+    assert.equal(closeRequested, true);
+    assert.equal(state, 'CHIUSO');
+  }
+});
+
+test('pagamento e chiusura insieme: vale quello che è successo presso il provider', async () => {
+  for (let i = 0; i < 12; i++) {
+    const order = await service.payable();
+    await Promise.all([
+      service.confirm(order, 'success'),
+      service.deliver(service.cancelled(order.orderId)).then(() => service.process(order)),
+    ]);
+    await service.process(order);
+    const { status } = await service.data.fakePayments.findOne({ attemptId: order.attemptId });
+    const { state } = await service.stored(order);
+    const outcomes = (await service.messages(order.orderId)).map(({ data }) => data.outcome);
+    if (status === 'succeeded') {
+      assert.equal(state, 'ACCETTATO');
+      assert.deepEqual(outcomes, ['ACCETTATO']);
+    } else {
+      assert.equal(status, 'cancelled');
+      assert.equal(state, 'CHIUSO');
+      assert.deepEqual(outcomes, []);
+    }
+  }
+});
+
+test('risposta persa dal provider: si riprova senza creare un secondo pagamento', async () => {
+  const body = service.input();
+  const { body: attempt } = await service.start(body);
+  const order = { ...body, ...attempt, token: await service.buyer(body.buyerSubject) };
+  service.provider.inject('create', { loseResponse: true });
+  await service.processor.run(order.attemptId);
+  const failed = await service.stored(order);
+  assert.equal(failed.state, 'IN_PREPARAZIONE');
+  assert.equal(failed.failures, 1);
+  assert.equal(failed.lease, null);
+  assert.ok(failed.nextRunAt > failed.updatedAt, 'Il prossimo controllo è più avanti');
+  await service.process(order);
+  assert.equal((await service.stored(order)).state, 'DA_PAGARE');
+  assert.equal(await service.data.fakePayments.countDocuments({ orderId: order.orderId }), 1);
+
+  service.provider.inject('retrieve', { failBefore: true });
+  const unknown = await service.status(order);
+  assert.equal(unknown.status, 503);
+  assert.equal(unknown.body.retryable, true);
+  assert.equal((await service.status(order)).body.canPay, true);
+});
+
+test('due copie del servizio sullo stesso tentativo annunciano un solo esito', async () => {
+  const copy = new ProcessAttempt(service.db, service.fixture.client, service.provider);
+  for (let i = 0; i < 10; i++) {
+    const order = await service.payable();
+    await service.confirm(order, 'success');
+    await Promise.all([
+      service.process(order),
+      copy.run(order.attemptId),
+      service.process(order),
+      copy.run(order.attemptId),
+    ]);
+    // Una copia può aver ceduto il tentativo all'altra: al giro dopo l'esito c'è comunque.
+    await service.process(order);
+    assert.equal((await service.messages(order.orderId)).length, 1);
+    assert.equal((await service.stored(order)).state, 'ACCETTATO');
+  }
+});
+
+test('una copia caduta a metà controllo non blocca il tentativo', async () => {
+  const order = await service.payable();
+  await service.confirm(order, 'success');
+  await service.data.attempts.updateOne(
+    { _id: order.attemptId },
+    { $set: { lease: randomUUID(), nextRunAt: new Date(Date.now() + 60_000) } },
+  );
+  assert.equal(await service.processor.run(order.attemptId), false);
+  await service.data.attempts.updateOne(
+    { _id: order.attemptId },
+    { $set: { nextRunAt: new Date(Date.now() - 1) } },
+  );
+  assert.equal(await service.processor.run(order.attemptId), true);
+  assert.equal((await service.stored(order)).state, 'ACCETTATO');
+});
+
+test('un pagamento diverso da quello richiesto si ferma e aspetta una persona', async () => {
+  const order = await service.payable();
+  await service.data.fakePayments.updateOne(
+    { attemptId: order.attemptId },
+    { $set: { status: 'succeeded', amountMinor: order.amountMinor - 1 } },
+  );
+  await service.process(order);
+  const stored = await service.stored(order);
+  assert.equal(stored.state, 'DA_VERIFICARE');
+  assert.equal(stored.reviewCode, 'PROVIDER_BINDING_MISMATCH');
+  assert.deepEqual(await service.messages(order.orderId), []);
+  assert.equal(await service.process(order), false);
+});
+
+test('la pagina si aggiorna solo quando lo stato cambia davvero', async () => {
+  const order = await service.payable();
+  const hints = () => service.messages(order.orderId, 'RealtimeInvalidated.v1');
+  const initial = (await hints()).length;
+  assert.equal(initial, 2);
+  await service.process(order);
+  await service.process(order);
+  assert.equal((await hints()).length, initial);
+  await service.confirm(order, 'success');
+  await service.process(order);
+  const all = await hints();
+  assert.equal(all.length, initial + 1);
+  assert.deepEqual(all[0].data, { scope: 'order', id: order.orderId });
+});
+
+test('ognuno vede solo il proprio pagamento, e solo Order ne può aprire uno', async () => {
+  const order = await service.payable();
+  const stranger = { ...order, token: await service.buyer('un-altro-cliente') };
+  assert.equal((await service.status(stranger)).status, 404);
+  assert.equal((await service.confirm(stranger, 'success')).status, 404);
+  assert.equal((await service.status({ ...order, token: undefined })).status, 401);
+  assert.equal((await service.confirm(order, 'regalo')).status, 422);
+
+  const path = '/internal/payment-attempts';
+  const body = service.input();
+  for (const token of [
+    undefined,
+    order.token,
+    await service.identity.token('eventflow-orders', {
+      aud: 'eventflow-payments',
+      azp: 'eventflow-orders',
+      roles: [],
+    }),
+    await service.identity.token('eventflow-ticket-delivery', {
+      aud: 'eventflow-payments',
+      azp: 'eventflow-ticket-delivery',
+      roles: ['payments-start'],
+    }),
+  ]) {
+    const { status } = await service.request(path, token, 'POST', body);
+    assert.ok([401, 403].includes(status), `Risposta inattesa: ${status}`);
+  }
+  assert.equal(await service.data.attempts.countDocuments({ orderId: body.orderId }), 0);
+});
+
+test('MongoDB rifiuta tentativi incoerenti, anche se il codice sbagliasse', async () => {
+  const order = await service.payable();
+  const stored = await service.stored(order);
+  const copy = (changes) => ({
+    ...stored,
+    _id: randomUUID(),
+    orderId: randomUUID(),
+    providerPaymentId: `fake_pi_${randomUUID()}`,
+    ...changes,
   });
-});
-after(async () => {
-  await fixture?.close();
-});
-const request = (...args) => jsonRequest(fixture.origin, ...args);
-async function held() {
-  const sale = await seedSale(fixture.booking.db);
-  const response = await jsonRequest(
-    fixture.booking.origin,
-    '/api/v1/orders',
-    buyer,
-    'POST',
-    { saleId: sale.id, seatIds: ['r1-s1'] },
-    randomUUID(),
-  );
-  assert.equal(response.status, 201);
-  return response.body;
-}
-async function create(order, key = randomUUID()) {
-  const result = await request(
-    `/api/v1/orders/${order.id}/payment-attempt`,
-    buyer,
-    'POST',
-    {},
-    key,
-  );
-  assert.equal(result.status, 202);
-  return result.body;
-}
-async function run(id) {
-  await fixture.processor.wake(id);
-  // A broker consumer may briefly hold this row; the production loop retries skipped claims.
-  await eventually(() => fixture.processor.run(id), Boolean);
-}
-
-test('repeated creation across keys gives one attempt and rejects changed order, price and owner', async () => {
-  const order = await held(),
-    key = randomUUID();
-  const first = await create(order, key);
-  assert.deepEqual(await create(order, key.toUpperCase()), first);
-  const responses = await Promise.all(Array.from({ length: 15 }, () => create(order)));
-  assert.ok(responses.every((p) => p.attemptId === first.attemptId));
-  const another = await held();
-  assert.equal(
-    (await request(`/api/v1/orders/${another.id}/payment-attempt`, buyer, 'POST', {}, key)).status,
-    409,
-  );
-  assert.equal(
-    (
-      await request(
-        `/api/v1/orders/${order.id}/payment-attempt`,
-        buyer,
-        'POST',
-        { amountMinor: 1 },
-        randomUUID(),
-      )
-    ).status,
-    422,
-  );
-  const outsider = await fixture.identity.token('other', { aud: 'eventflow-payments' });
-  assert.equal((await request(`/api/v1/orders/${order.id}/payment-status`, outsider)).status, 404);
-  assert.equal(
-    (
-      await request(
-        `/api/v1/orders/${order.id}/payment-attempt`,
-        outsider,
-        'POST',
-        {},
-        randomUUID(),
-      )
-    ).status,
-    404,
-  );
-  assert.equal(
-    (
-      await request(
-        `/api/v1/orders/${order.id}/payment-attempt`,
-        undefined,
-        'POST',
-        {},
-        randomUUID(),
-      )
-    ).status,
-    401,
-  );
-});
-
-test('lost create response recovers with same provider key after replacing processor and provider', async () => {
-  const order = await held(),
-    created = await create(order);
-  fixture.provider.inject('create', { loseResponse: true });
-  await run(created.attemptId);
-  assert.equal(
-    (await fixture.db.paymentAttempt.findUnique({ where: { id: created.attemptId } })).state,
-    'NEEDS_RECONCILIATION',
-  );
-  const restarted = new ProcessAttempt(
-    fixture.db,
-    fixture.app.get(BookingClient),
-    new FakePaymentProvider(fixture.db),
-  );
-  await restarted.wake(created.attemptId);
-  await restarted.run(created.attemptId);
-  const status = await request(`/api/v1/orders/${order.id}/payment-status`, buyer);
-  assert.equal(status.body.canPay, true);
-  assert.equal(status.body.publishableKey, null);
-  assert.equal(status.headers.get('cache-control'), 'no-store');
-  assert.equal(await fixture.db.fakePayment.count({ where: { attemptId: created.attemptId } }), 1);
-});
-
-test('successful fake payment travels through real RabbitMQ to Booking and back', async () => {
-  const order = await held(),
-    created = await create(order);
-  await run(created.attemptId);
-  assert.equal(
-    (
-      await request(`/api/v1/orders/${order.id}/payment-attempt/fake-confirm`, buyer, 'POST', {
-        outcome: 'success',
-      })
-    ).status,
-    202,
-  );
-  await run(created.attemptId);
-  const saved = await eventually(
-    () => fixture.db.paymentAttempt.findUnique({ where: { id: created.attemptId } }),
-    (p) => p.bookingState === 'CONFIRMED',
-  );
-  assert.equal(saved.state, 'SUCCEEDED');
-  assert.equal(
-    (await fixture.booking.db.order.findUnique({ where: { id: order.id } })).state,
-    'CONFIRMED',
-  );
-  const status = (await request(`/api/v1/orders/${order.id}/payment-status`, buyer)).body;
-  assert.equal(status.canPay, false);
-  assert.equal(status.clientSecret, null);
-  assert.equal(await fixture.processor.run(created.attemptId), false);
-  assert.equal(
-    (await fixture.db.outbox.findMany()).filter(
-      (e) => e.envelope.aggregateId === order.id && e.envelope.eventType === 'PaymentSucceeded.v1',
-    ).length,
-    1,
-  );
-});
-
-test('expiry during a slow create never exposes a payable form and cancels the provider intent', async () => {
-  const order = await held(),
-    created = await create(order);
-  fixture.provider.inject('create', { delayMs: 250 });
-  const pending = run(created.attemptId);
-  await eventually(
-    () => fixture.db.paymentAttempt.findUnique({ where: { id: created.attemptId } }),
-    (p) => p.authorized,
-  );
-  await ageOrder(fixture.booking.db, order.id);
-  await pending;
-  const status = (await request(`/api/v1/orders/${order.id}/payment-status`, buyer)).body;
-  assert.equal(status.canPay, false);
-  assert.equal(status.state, 'CANCELLED');
-  assert.equal(
-    (await fixture.db.fakePayment.findUnique({ where: { attemptId: created.attemptId } })).status,
-    'cancelled',
-  );
-});
-
-test('processing survives cancellation and late success requests a single durable refund', async () => {
-  const order = await held(),
-    created = await create(order);
-  await run(created.attemptId);
-  const attempt = await fixture.db.paymentAttempt.findUnique({ where: { id: created.attemptId } });
-  await fixture.provider.confirm(attempt.providerPaymentId, 'processing');
-  await jsonRequest(fixture.booking.origin, `/api/v1/orders/${order.id}/cancel`, buyer, 'POST');
-  await run(created.attemptId);
-  assert.equal(
-    (await fixture.db.paymentAttempt.findUnique({ where: { id: created.attemptId } })).state,
-    'PROCESSING',
-  );
-  await fixture.provider.confirm(attempt.providerPaymentId, 'success');
-  await run(created.attemptId);
-  const refund = await eventually(
-    () => fixture.db.refundOperation.findUnique({ where: { attemptId: created.attemptId } }),
-    Boolean,
-  );
-  assert.equal(refund.state, 'PENDING');
-  assert.equal(refund.amountMinor, order.totalMinor);
-  assert.equal(
-    (await fixture.booking.db.order.findUnique({ where: { id: order.id } })).state,
-    'CANCELLED',
-  );
-});
-
-test('a cancelled order before processing creates no provider payment even if its event arrives early', async () => {
-  const order = await held(),
-    created = await create(order);
-  await jsonRequest(fixture.booking.origin, `/api/v1/orders/${order.id}/cancel`, buyer, 'POST');
-  await eventually(
-    () => fixture.db.closedOrder.findUnique({ where: { orderId: order.id } }),
-    Boolean,
-  );
-  await run(created.attemptId);
-  assert.equal(await fixture.db.fakePayment.count({ where: { attemptId: created.attemptId } }), 0);
-  assert.equal(
-    (await fixture.db.paymentAttempt.findUnique({ where: { id: created.attemptId } })).state,
-    'CANCELLED',
+  const refused = (changes) =>
+    assert.rejects(service.data.attempts.insertOne(copy(changes)), { code: 121 });
+  await refused({ state: 'ACCETTATO', providerPaymentId: null });
+  await refused({ state: 'DA_VERIFICARE', reviewCode: null });
+  await refused({ amountMinor: 0 });
+  await refused({ state: 'PAGATO' });
+  await assert.rejects(service.data.attempts.insertOne(copy({ orderId: stored.orderId })), {
+    code: 11000,
+  });
+  await assert.rejects(
+    service.data.attempts.insertOne(copy({ providerPaymentId: stored.providerPaymentId })),
+    { code: 11000 },
   );
 });

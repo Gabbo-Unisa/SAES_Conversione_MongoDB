@@ -159,11 +159,7 @@ export class CheckIn {
       // Nella transazione il biglietto non può cambiare sotto i piedi: se succede, è un errore.
       if (matchedCount !== 1) throw new Error('Il biglietto è cambiato durante la registrazione');
       // Il cliente vede subito il biglietto «Utilizzato».
-      await enqueue(
-        this.db,
-        session,
-        realtimeInvalidation('tickets', { scope: 'order', id: outcome.ticket.orderId }),
-      );
+      await enqueue(this.db, session, realtimeInvalidation('tickets', outcome.ticket.orderId));
       return reply('ADMITTED', now, {
         ticket: ticketView(outcome.ticket),
         entry: entryView(entry),

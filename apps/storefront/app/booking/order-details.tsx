@@ -1,78 +1,35 @@
 'use client';
-import { useCallback, useEffect, useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useCallback, useEffect } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { LIVE_QUERY_RECHECK_INTERVAL_MS, ApiRequestError, unwrap } from '@eventflow/api-client';
-import { seatLabel } from '@eventflow/event-contracts';
 import { Alert, Button } from '@eventflow/ui';
-import { BookingProvider, orderLabels, SignIn, useBuyer } from './client';
-import { formatPrice } from '../format';
+import {
+  BookingProvider,
+  BuyerOnly,
+  orderLabels,
+  StaleNotice,
+  useBuyer,
+  type BuyerApi,
+} from './client';
+import { Countdown } from './countdown';
 import { PaymentPanel } from './payment-panel';
+import { PurchaseItems } from './purchase-items';
 import { TicketsPanel } from './tickets-panel';
-import { RefundPanel } from './refund-panel';
 import { useLiveUpdates } from './use-live-updates';
 
-const HOLD_COUNTDOWN_TICK_MS = 250;
-const HELD_ORDER_POLL_INTERVAL_MS = 3_000;
-const CONFIRMED_ORDER_POLL_INTERVAL_MS = 5_000;
-const REFUND_REVIEW_POLL_INTERVAL_MS = 15_000;
+const OPEN_ORDER_POLL_INTERVAL_MS = 3_000;
 
-function Countdown({
-  expiresAt,
-  serverNow,
-  startedAt,
-}: {
-  expiresAt: string;
-  serverNow: string;
-  startedAt: number;
-}) {
-  const [tick, setTick] = useState(() => performance.now());
-  useEffect(() => {
-    const timer = setInterval(() => setTick(performance.now()), HOLD_COUNTDOWN_TICK_MS);
-    return () => clearInterval(timer);
-  }, []);
-  // Subtract the full request duration conservatively; device wall-clock changes have no effect.
-  const seconds = Math.max(
-    0,
-    Math.floor(
-      (Date.parse(expiresAt) - Date.parse(serverNow) - Math.max(0, tick - startedAt)) / 1000,
-    ),
-  );
-  return (
-    <p
-      className="countdown"
-      role="timer"
-      aria-label="Tempo rimasto alla scadenza della prenotazione"
-    >
-      {seconds
-        ? `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
-        : 'Tempo scaduto. Verifico lo stato…'}
-    </p>
-  );
-}
-function Details({ id }: { id: string }) {
-  const { api, session } = useBuyer();
-  const cache = useQueryClient(),
-    buyer = session.data?.user?.sub;
-  const cached = cache.getQueryData<{ data: { state: string } }>(['order', id, buyer]);
+function Details({ id, api, buyer }: { id: string; api: BuyerApi; buyer: string }) {
+  const cache = useQueryClient();
   const refresh = useCallback(async () => {
-    await Promise.all(
-      ['order', 'payment', 'tickets'].map((key) =>
-        cache.cancelQueries({ queryKey: [key, id, buyer] }),
-      ),
-    );
-    await Promise.all(
-      ['order', 'payment', 'tickets'].map((key) =>
-        cache.invalidateQueries({ queryKey: [key, id, buyer] }),
-      ),
-    );
+    const keys = ['order', 'payment', 'tickets'].map((key) => ({ queryKey: [key, id, buyer] }));
+    await Promise.all(keys.map((key) => cache.cancelQueries(key)));
+    await Promise.all(keys.map((key) => cache.invalidateQueries(key)));
   }, [cache, id, buyer]);
-  // Cancelled and expired orders can still receive late-payment compensation updates.
-  const live = useLiveUpdates(
-    buyer && cached?.data.state !== 'REFUNDED' ? `/api/v1/orders/${id}/updates` : null,
-    refresh,
-  );
+  // Anche dopo un annullamento: un pagamento può riuscire un attimo dopo, e il cliente deve saperlo.
+  const live = useLiveUpdates(`/api/v1/orders/${id}/updates`, refresh);
   useEffect(() => {
-    // Redirect parameters are not proof of payment; remove client secrets from browser history.
+    // I parametri del ritorno da Stripe non provano il pagamento: si tolgono dalla cronologia.
     const url = new URL(location.href);
     for (const key of ['payment_intent', 'payment_intent_client_secret', 'redirect_status'])
       url.searchParams.delete(key);
@@ -80,8 +37,7 @@ function Details({ id }: { id: string }) {
       history.replaceState(history.state, '', url.pathname + url.search + url.hash);
   }, []);
   const order = useQuery({
-    queryKey: ['order', id, session.data?.user?.sub],
-    enabled: Boolean(session.data?.user),
+    queryKey: ['order', id, buyer],
     queryFn: async ({ signal }) => {
       const startedAt = performance.now();
       const data = unwrap(
@@ -90,33 +46,16 @@ function Details({ id }: { id: string }) {
       return { data, startedAt };
     },
     refetchInterval: (query) => {
-      const data = query.state.data?.data;
-      if (live && data && !query.state.error) return LIVE_QUERY_RECHECK_INTERVAL_MS;
-      if (data?.state === 'HELD') return HELD_ORDER_POLL_INTERVAL_MS;
-      if (data?.state === 'CONFIRMED')
-        return data.refund?.state === 'REQUIRES_REVIEW'
-          ? REFUND_REVIEW_POLL_INTERVAL_MS
-          : CONFIRMED_ORDER_POLL_INTERVAL_MS;
-      return false;
+      const state = query.state.data?.data.state;
+      if (!state) return false;
+      if (query.state.error) return OPEN_ORDER_POLL_INTERVAL_MS;
+      // Un ordine chiuso non cambia più: dei biglietti si occupa il loro riquadro.
+      if (state === 'ANNULLATO' || state === 'COMPLETATO') return false;
+      return live ? LIVE_QUERY_RECHECK_INTERVAL_MS : OPEN_ORDER_POLL_INTERVAL_MS;
     },
   });
-  const cancel = useMutation({
-    mutationFn: async () =>
-      unwrap(await api.client.POST('/api/v1/orders/{id}/cancel', { params: { path: { id } } })),
-    onSuccess: () => void order.refetch(),
-  });
-  if (session.isPending) return <p role="status">Verifico l’account…</p>;
-  if (session.isError)
-    return (
-      <Alert>
-        Impossibile verificare l’account.{' '}
-        <Button onClick={() => void session.refetch()}>Riprova</Button>
-      </Alert>
-    );
-  if (!session.data.user)
-    return <SignIn returnTo={`/orders/${id}`} label="Accedi per aprire l’ordine" />;
   if (order.isPending) return <p role="status">Carico l’ordine…</p>;
-  if (order.isError)
+  if (order.isLoadingError)
     return (
       <Alert>
         {order.error instanceof ApiRequestError
@@ -125,7 +64,9 @@ function Details({ id }: { id: string }) {
         <Button onClick={() => void order.refetch()}>Riprova</Button>
       </Alert>
     );
-  const data = order.data.data;
+  const { data, startedAt } = order.data;
+  // Dopo un rifiuto la prenotazione resta valida fino alla sua scadenza originaria (UC-ACQ-03, 6b).
+  const canRetry = data.state === 'ANNULLATO' && data.cancelReason !== 'TEMPO_SCADUTO';
   return (
     <article className="order-card order-details" data-live={live ? 'true' : 'false'}>
       <header className="order-heading">
@@ -134,67 +75,44 @@ function Details({ id }: { id: string }) {
           {orderLabels[data.state]}
         </p>
       </header>
-      {data.state === 'HELD' && (
+      <StaleNotice query={order} />
+      {data.state === 'IN_ATTESA' && (
         <div className="order-hold">
           <Countdown
-            expiresAt={data.expiresAt}
+            until={data.paymentDeadline}
             serverNow={data.serverNow}
-            startedAt={order.data.startedAt}
+            startedAt={startedAt}
+            label="Tempo rimasto per completare il pagamento"
           />
-          <p>I posti restano riservati fino alla scadenza della prenotazione.</p>
+          <p>Completa il pagamento entro questo tempo: i posti restano riservati.</p>
         </div>
       )}
-      <ul className="price-list">
-        {data.items.map((item) => (
-          <li key={item.seatId}>
-            <span>
-              {seatLabel(item)}
-              <small>{item.categoryName}</small>
-            </span>
-            <strong>{formatPrice(item.priceMinor)}</strong>
-          </li>
-        ))}
-      </ul>
-      <p className="order-total">Totale: {formatPrice(data.totalMinor)}</p>
-      {data.refund && (
-        <RefundPanel
-          refund={data.refund}
-          totalMinor={data.totalMinor}
-          refresh={() => void order.refetch()}
-          busy={order.isFetching}
-        />
+      <PurchaseItems items={data.items} totalMinor={data.totalMinor} />
+      {(data.state === 'IN_ATTESA' || data.state === 'ANNULLATO') && (
+        <PaymentPanel order={data} buyer={buyer} api={api} live={live} />
       )}
-      {(!data.refund || data.refund.state === 'REJECTED') && (
-        <PaymentPanel
-          key={`payment:${session.data.user.sub}`}
-          id={id}
-          buyer={session.data.user.sub}
-          orderState={data.state}
-          live={live}
-          api={api}
-        />
+      {canRetry && (
+        <p>
+          <a className="site-action" href={`/reservations/${data.reservationId}`}>
+            Torna alla prenotazione
+          </a>{' '}
+          Se il tempo non è scaduto, puoi riprovare a pagare.
+        </p>
       )}
-      {data.state === 'CONFIRMED' && (!data.refund || data.refund.state === 'REJECTED') && (
-        <TicketsPanel
-          key={`tickets:${session.data.user.sub}`}
-          order={data}
-          buyer={session.data.user.sub}
-          api={api}
-          live={live}
-        />
+      {data.state === 'PAGATO' && (
+        <section className="tickets-panel" aria-label="Biglietti">
+          <h2>Biglietti in preparazione</h2>
+          <p role="status">
+            Il pagamento è confermato. I biglietti compariranno qui tra poco: non serve pagare di
+            nuovo.
+          </p>
+        </section>
       )}
-      {data.state === 'HELD' && (
-        <Button variant="secondary" disabled={cancel.isPending} onClick={() => cancel.mutate()}>
-          {cancel.isPending ? 'Annullamento…' : 'Annulla la prenotazione'}
-        </Button>
-      )}
-      {cancel.error && (
-        <Alert>
-          Esito dell’annullamento sconosciuto. Riprova ad annullare o aggiorna lo stato.
-        </Alert>
+      {data.state === 'COMPLETATO' && (
+        <TicketsPanel order={data} buyer={buyer} api={api} live={live} />
       )}
       <p className="order-links">
-        <a className="back-link" href={`/events/${data.saleId}`}>
+        <a className="back-link" href={`/events/${data.eventId}`}>
           Torna all’evento
         </a>
         <a className="back-link" href="/orders">
@@ -205,10 +123,20 @@ function Details({ id }: { id: string }) {
     </article>
   );
 }
+
+function Page({ id }: { id: string }) {
+  const { api, session } = useBuyer();
+  return (
+    <BuyerOnly session={session} returnTo={`/orders/${id}`} label="Accedi per aprire l’ordine">
+      {(buyer) => <Details key={buyer} id={id} api={api} buyer={buyer} />}
+    </BuyerOnly>
+  );
+}
+
 export function OrderDetails({ id }: { id: string }) {
   return (
     <BookingProvider>
-      <Details id={id} />
+      <Page id={id} />
     </BookingProvider>
   );
 }

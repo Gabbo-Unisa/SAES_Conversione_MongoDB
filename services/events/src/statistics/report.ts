@@ -31,17 +31,16 @@ function safeNumber(value: number) {
     throw new ApiError(503, 'STATISTICS_TOO_LARGE', 'Restringi il periodo o scegli un evento.');
   return value;
 }
-function metrics(row: StatisticsMetrics) {
+function metrics(row: StatisticsMetrics): StatisticsMetrics {
   return {
     capacity: safeNumber(row.capacity),
     soldSeats: safeNumber(row.soldSeats),
-    heldSeats: safeNumber(row.heldSeats),
     availableSeats: safeNumber(row.availableSeats),
-    confirmedOrders: safeNumber(row.confirmedOrders),
+    orders: safeNumber(row.orders),
+    tickets: safeNumber(row.tickets),
     revenueMinor: safeNumber(row.revenueMinor),
-    paidMinor: safeNumber(row.paidMinor),
-    refundedMinor: safeNumber(row.refundedMinor),
-    netMinor: safeNumber(row.paidMinor - row.refundedMinor),
+    commissionMinor: safeNumber(row.commissionMinor),
+    netMinor: safeNumber(row.netMinor),
   };
 }
 
@@ -75,7 +74,7 @@ function reportResponse(
     const row = byDate.get(date);
     return {
       date,
-      confirmedOrders: safeNumber(row?.confirmedOrders ?? 0),
+      orders: safeNumber(row?.orders ?? 0),
       revenueMinor: safeNumber(row?.revenueMinor ?? 0),
     };
   });
@@ -117,7 +116,6 @@ export class StatisticsReport {
     const data = await readStatistics(this.db, this.client, {
       organizerId,
       eventId: query.eventId,
-      now,
       start: period.start,
       until: period.until,
       page: query.page,

@@ -1,4 +1,5 @@
-import { createServer } from 'node:http';
+import { randomUUID } from 'node:crypto';
+import { Agent, createServer } from 'node:http';
 import { createProxyMiddleware } from 'http-proxy-middleware';
 import { createAdmission } from './gateway-limits.mjs';
 import { localServiceOrigin } from './local-services.mjs';
@@ -8,7 +9,8 @@ const updatesPath =
 const uuidSegment = '[a-f0-9-]{36}';
 const eventScope = `organizations/${uuidSegment}/events/${uuidSegment}`;
 const extendedApiRoutes = [
-  { methods: ['POST'], path: /^\/api\/v1\/orders$/ },
+  // Prenotare: il BFF controlla prima che l'evento sia pubblicato, poi chiama Reservation.
+  { methods: ['POST'], path: /^\/api\/v1\/reservations$/ },
   {
     methods: ['GET', 'POST'],
     path: new RegExp(`^/api/v1/(?:covers/${uuidSegment}|${eventScope}/cover)/?$`, 'i'),
@@ -25,6 +27,14 @@ function isUnder(path, prefix) {
 function needsExtendedApiTimeout(method, path) {
   return extendedApiRoutes.some((route) => route.methods.includes(method) && route.path.test(path));
 }
+
+/**
+ * Collegamenti tenuti aperti verso i servizi, per non riaprirli a ogni richiesta.
+ * Un servizio chiude da solo quelli fermi da qualche secondo: se il gateway ne riusa uno proprio in
+ * quel momento, la richiesta cade e l'utente vede un 503. Con una scadenza (`timeout`) Node legge il
+ * tempo annunciato dal servizio e li chiude un secondo prima.
+ */
+const IDLE_CONNECTION_MS = 30_000;
 
 export function createGateway({
   bff = localServiceOrigin('bff'),
@@ -43,6 +53,7 @@ export function createGateway({
   proxyTimeouts = {},
 } = {}) {
   const admit = createAdmission(limits);
+  const agent = new Agent({ keepAlive: true, maxFreeSockets: 64, timeout: IDLE_CONNECTION_MS });
   const canonical = canonicalOrigin && new URL(canonicalOrigin);
   // The outer socket must stay open past the BFF's own deadline and response handling.
   const { standardMs = 15_000, extendedApiMs = 25_000 } = proxyTimeouts;
@@ -57,26 +68,40 @@ export function createGateway({
   ) {
     return createProxyMiddleware({
       target,
+      agent,
       changeOrigin: false,
       proxyTimeout: stream ? 0 : timeoutMs,
       on: {
         proxyReq: (upstream, request, response) => {
           if (stream) response.once('close', () => upstream.destroy());
           // L'indirizzo vero di chi chiama, scritto dal gateway (quello mandato dal browser si
-          // ignora): Identity lo usa per i limiti sui tentativi di accesso.
+          // ignora): serve ai limiti per indirizzo, sugli accessi e sulle pagine aperte in tempo reale.
           if (clientAddress) upstream.setHeader('x-real-ip', request.socket.remoteAddress ?? '');
         },
-        error: (_error, _request, response) => {
+        error: (error, request, response) => {
+          // Senza questa riga un servizio irraggiungibile non lascerebbe tracce nei log.
+          console.error(
+            JSON.stringify({
+              kind: 'gateway_error',
+              target: new URL(target).host,
+              method: request.method,
+              path: new URL(request.url, 'http://gateway').pathname,
+              code: error.code ?? error.message,
+            }),
+          );
           if ('writeHead' in response && !response.headersSent) {
+            const requestId = randomUUID();
             response.writeHead(503, {
               'content-type': 'application/json',
               'cache-control': 'no-store',
               'retry-after': '1',
+              'x-request-id': requestId,
             });
             response.end(
               JSON.stringify({
                 code: 'UNAVAILABLE',
-                message: 'Service unavailable',
+                message: 'Il servizio non è disponibile al momento. Riprova tra poco.',
+                requestId,
                 retryable: true,
               }),
             );
@@ -93,7 +118,7 @@ export function createGateway({
   }
   const api = proxy(bff),
     extendedApi = proxy(bff, { timeoutMs: extendedApiMs }),
-    updates = proxy(bff, { stream: true }),
+    updates = proxy(bff, { stream: true, clientAddress: true }),
     workspace = proxy(organizer),
     publicSite = proxy(storefront),
     identityApi = proxy(identity, { clientAddress: true }),
@@ -165,6 +190,7 @@ export function createGateway({
     if (!admit(request, response, group)) return;
     void route(path, request.method)(request, response);
   });
+  server.once('close', () => agent.destroy());
   server.on('upgrade', (request, socket, head) => {
     const url = new URL(request.url, 'http://gateway');
     if (url.pathname.startsWith('/internal/') || url.pathname.startsWith('/api/')) {

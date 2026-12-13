@@ -379,6 +379,56 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/reservations': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** @description Le prenotazioni in corso del cliente. */
+    get: operations['listMyReservations'];
+    put?: never;
+    /** @description Prenota posti scelti sulla mappa, oppure una quantità per categoria (UC-ACQ-01, UC-ACQ-02). */
+    post: operations['createReservation'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/reservations/{id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['getReservation'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/reservations/{id}/cancel': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations['cancelReservation'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/orders': {
     parameters: {
       query?: never;
@@ -388,7 +438,8 @@ export interface paths {
     };
     get: operations['listMyOrders'];
     put?: never;
-    post: operations['reserveOrder'];
+    /** @description Avvia il pagamento di una prenotazione (UC-ACQ-03). Se il pagamento non parte, l’ordine torna già Annullato e la prenotazione resta Attiva. */
+    post: operations['startOrder'];
     delete?: never;
     options?: never;
     head?: never;
@@ -411,22 +462,6 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  '/api/v1/orders/{id}/cancel': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    post: operations['cancelMyOrder'];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
   '/api/v1/organizations/{organizationId}/events/{eventId}/orders': {
     parameters: {
       query?: never;
@@ -434,6 +469,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
+    /** @description Solo gli ordini Completati (UC-REP-01). */
     get: operations['getOrganizerOrders'];
     put?: never;
     post?: never;
@@ -565,22 +601,6 @@ export interface paths {
     get: operations['suggestEvents'];
     put?: never;
     post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/orders/{id}/payment-attempt': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    post: operations['createPaymentAttempt'];
     delete?: never;
     options?: never;
     head?: never;
@@ -957,12 +977,11 @@ export interface components {
     SalesMetrics: {
       capacity: number;
       soldSeats: number;
-      heldSeats: number;
       availableSeats: number;
-      confirmedOrders: number;
+      orders: number;
+      tickets: number;
       revenueMinor: number;
-      paidMinor: number;
-      refundedMinor: number;
+      commissionMinor: number;
       netMinor: number;
     };
     SalesEventStatistics: {
@@ -975,12 +994,11 @@ export interface components {
       updatedAt: string | null;
       capacity: number;
       soldSeats: number;
-      heldSeats: number;
       availableSeats: number;
-      confirmedOrders: number;
+      orders: number;
+      tickets: number;
       revenueMinor: number;
-      paidMinor: number;
-      refundedMinor: number;
+      commissionMinor: number;
       netMinor: number;
     };
     SalesStatistics: {
@@ -999,7 +1017,7 @@ export interface components {
       series: {
         /** Format: date */
         date: string;
-        confirmedOrders: number;
+        orders: number;
         revenueMinor: number;
       }[];
       total: number;
@@ -1317,7 +1335,7 @@ export interface components {
         number: number;
         priceMinor: number;
         /** @enum {string} */
-        state: 'AVAILABLE' | 'HELD' | 'SOLD';
+        state: 'LIBERO' | 'RISERVATO' | 'VENDUTO';
       }[];
       /** Format: date-time */
       serverNow: string;
@@ -1325,34 +1343,125 @@ export interface components {
       salesStartsAt: string;
       /** Format: date-time */
       salesEndsAt: string;
-      seatMap?: components['schemas']['VenueMap'] | null;
+      seatMap: components['schemas']['VenueMap'] | null;
+      /** @description Biglietti per prenotazione, contando tutte le categorie. */
+      maxTickets: number;
+      /** @description Durata di una prenotazione. */
+      reservationMinutes: number;
+    };
+    ReservedSeat: {
+      seatId: string;
+      /** @description Nome del settore; vuoto nelle sale senza settori. */
+      sectorName: string;
+      row: number;
+      number: number;
+      categoryId: string;
+      categoryName: string;
+      priceMinor: number;
+    };
+    Reservation: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      eventId: string;
+      title: string;
+      /** @enum {string} */
+      state: 'ATTIVA' | 'IN_PAGAMENTO' | 'CONVERTITA' | 'SCADUTA' | 'ANNULLATA';
+      /** @enum {string} */
+      currency: 'EUR';
+      totalMinor: number;
+      items: components['schemas']['ReservedSeat'][];
+      /** Format: date-time */
+      createdAt: string;
+      /**
+       * Format: date-time
+       * @description Scadenza originaria: non cambia dopo un pagamento rifiutato.
+       */
+      expiresAt: string;
+      /** @description L’ordine in pagamento, o quello concluso. */
+      payment: {
+        /** Format: uuid */
+        orderId: string;
+        /** Format: date-time */
+        deadline: string;
+      } | null;
+      /** Format: date-time */
+      serverNow: string;
+    };
+    ReservationList: {
+      items: components['schemas']['Reservation'][];
+      /** Format: date-time */
+      serverNow: string;
+    };
+    ReserveInput:
+      | {
+          /** Format: uuid */
+          eventId: string;
+          /** @description Al massimo quanti ne indica maxTickets nella vendita. */
+          seatIds: string[];
+        }
+      | {
+          /** Format: uuid */
+          eventId: string;
+          tickets: {
+            categoryId: string;
+            quantity: number;
+          }[];
+        };
+    ReservationPayment: {
+      /** Format: uuid */
+      reservationId: string;
+      /** Format: uuid */
+      eventId: string;
+      /** Format: uuid */
+      organizerId: string;
+      buyerSubject: string;
+      title: string;
+      /** @enum {unknown} */
+      state: 'IN_PAGAMENTO' | 'CONVERTITA';
+      /** Format: uuid */
+      orderId: string;
+      /** Format: date-time */
+      deadline: string;
+      /** @enum {unknown} */
+      currency: 'EUR';
+      totalMinor: number;
+      items: components['schemas']['ReservedSeat'][];
+    };
+    ReservationOutcome: {
+      /** @enum {string} */
+      state: 'ATTIVA' | 'IN_PAGAMENTO' | 'CONVERTITA' | 'SCADUTA' | 'ANNULLATA';
+      converted: boolean;
     };
     Order: {
       /** Format: uuid */
       id: string;
       /** Format: uuid */
-      saleId: string;
+      reservationId: string;
+      /** Format: uuid */
+      eventId: string;
       title: string;
+      /** @enum {string} */
+      state: 'IN_ATTESA' | 'PAGATO' | 'COMPLETATO' | 'ANNULLATO';
+      /** @enum {unknown} */
+      cancelReason: 'PAGAMENTO_RIFIUTATO' | 'PAGAMENTO_NON_AVVIATO' | 'TEMPO_SCADUTO' | null;
       /** @enum {string} */
       currency: 'EUR';
       totalMinor: number;
-      /** @enum {string} */
-      state: 'HELD' | 'CONFIRMED' | 'EXPIRED' | 'CANCELLED' | 'REFUNDED';
+      items: components['schemas']['ReservedSeat'][];
       /** Format: date-time */
       createdAt: string;
+      /**
+       * Format: date-time
+       * @description Tempo massimo di attesa dell’esito del pagamento.
+       */
+      paymentDeadline: string;
       /** Format: date-time */
-      expiresAt: string;
+      paidAt: string | null;
+      /** Format: date-time */
+      completedAt: string | null;
       /** Format: date-time */
       serverNow: string;
-      items: {
-        seatId: string;
-        sectorName: string;
-        categoryName: string;
-        row: number;
-        number: number;
-        priceMinor: number;
-      }[];
-      refund?: components['schemas']['OrderRefund'] | null;
     };
     OrderList: {
       items: components['schemas']['Order'][];
@@ -1362,51 +1471,26 @@ export interface components {
       /** Format: date-time */
       serverNow: string;
     };
-    ReserveOrder: {
-      /** Format: uuid */
-      saleId: string;
-      seatIds: string[];
-    };
-    PaymentOrder: {
-      /** Format: uuid */
-      orderId: string;
-      buyerSubject: string;
-      amountMinor: number;
-      /** @constant */
-      currency: 'EUR';
-      /** Format: date-time */
-      expiresAt: string;
-      /** Format: date-time */
-      serverNow: string;
-      /** @enum {unknown} */
-      state: 'HELD' | 'CONFIRMED' | 'EXPIRED' | 'CANCELLED' | 'REFUNDED';
-    };
-    OrderRefund: {
+    OrganizerOrder: {
       /** Format: uuid */
       id: string;
-      /** Format: uuid */
-      orderId: string;
-      reason: string;
-      /** @enum {unknown} */
-      state: 'FENCING' | 'PENDING' | 'REQUIRES_REVIEW' | 'REJECTED' | 'SUCCEEDED';
-      code: string | null;
-      /** Format: date-time */
-      createdAt: string;
-      /** Format: date-time */
-      updatedAt: string;
-      /** Format: date-time */
-      completedAt: string | null;
-    };
-    OrganizerOrder: components['schemas']['Order'] & {
-      /** @description Chi ha comprato (UC-REP-01). Null se l'ordine è precedente o l'account non ha il dato. */
+      /** @description Chi ha comprato. Null se l’account non ha il dato. */
       customer: {
         firstName: string | null;
         lastName: string | null;
         email: string | null;
       };
       /** Format: date-time */
-      refundDeadline: string;
-      canRequestRefund: boolean;
+      paidAt: string;
+      ticketCount: number;
+      items: components['schemas']['ReservedSeat'][];
+      /** @enum {string} */
+      currency: 'EUR';
+      totalMinor: number;
+      /** @description Aliquota applicata, in centesimi di punto: 500 = 5%. */
+      commissionBasisPoints: number;
+      commissionMinor: number;
+      netMinor: number;
     };
     OrganizerOrderList: {
       orders: components['schemas']['OrganizerOrder'][];
@@ -1462,25 +1546,22 @@ export interface components {
       attemptId: string;
       /** Format: uuid */
       orderId: string;
-      /** @enum {unknown} */
+      /** @enum {string} */
       provider: 'fake' | 'stripe';
-      /** @enum {unknown} */
+      /** @enum {string} */
       state:
-        | 'CREATED'
-        | 'REQUIRES_ACTION'
-        | 'PROCESSING'
-        | 'SUCCEEDED'
-        | 'CANCELLED'
-        | 'NEEDS_RECONCILIATION'
-        | 'REQUIRES_REVIEW';
-      /** @enum {unknown} */
-      bookingState: 'PENDING' | 'CONFIRMED' | 'REFUND_PENDING' | 'REFUNDED' | 'REQUIRES_REVIEW';
+        | 'IN_PREPARAZIONE'
+        | 'DA_PAGARE'
+        | 'IN_ELABORAZIONE'
+        | 'ACCETTATO'
+        | 'RIFIUTATO'
+        | 'CHIUSO'
+        | 'DA_VERIFICARE';
       amountMinor: number;
-      /** @constant */
+      /** @enum {string} */
       currency: 'EUR';
-      /** @enum {unknown} */
-      refundState: 'PENDING' | 'UNKNOWN' | 'SUCCEEDED' | 'REQUIRES_REVIEW' | null;
-      reviewCode: string | null;
+      /** Format: date-time */
+      deadline: string;
       canPay: boolean;
       clientSecret: string | null;
       publishableKey: string | null;
@@ -2679,11 +2760,139 @@ export interface operations {
       };
     };
   };
+  listMyReservations: {
+    parameters: {
+      query?: {
+        eventId?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Success */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ReservationList'];
+        };
+      };
+      /** @description Request failed */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+    };
+  };
+  createReservation: {
+    parameters: {
+      query?: never;
+      header: {
+        'Idempotency-Key': string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ReserveInput'];
+      };
+    };
+    responses: {
+      /** @description Success */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Reservation'];
+        };
+      };
+      /** @description Request failed */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+    };
+  };
+  getReservation: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Success */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Reservation'];
+        };
+      };
+      /** @description Request failed */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+    };
+  };
+  cancelReservation: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Success */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Reservation'];
+        };
+      };
+      /** @description Request failed */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+    };
+  };
   listMyOrders: {
     parameters: {
       query?: {
         page?: number;
-        saleId?: string;
+        eventId?: string;
       };
       header?: never;
       path?: never;
@@ -2711,7 +2920,7 @@ export interface operations {
       };
     };
   };
-  reserveOrder: {
+  startOrder: {
     parameters: {
       query?: never;
       header: {
@@ -2722,7 +2931,10 @@ export interface operations {
     };
     requestBody: {
       content: {
-        'application/json': components['schemas']['ReserveOrder'];
+        'application/json': {
+          /** Format: uuid */
+          reservationId: string;
+        };
       };
     };
     responses: {
@@ -2747,37 +2959,6 @@ export interface operations {
     };
   };
   getMyOrder: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        id: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Success */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['Order'];
-        };
-      };
-      /** @description Request failed */
-      default: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['ApiError'];
-        };
-      };
-    };
-  };
-  cancelMyOrder: {
     parameters: {
       query?: never;
       header?: never;
@@ -3122,34 +3303,6 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['ApiError'];
-        };
-      };
-    };
-  };
-  createPaymentAttempt: {
-    parameters: {
-      query?: never;
-      header: {
-        'Idempotency-Key': string;
-      };
-      path: {
-        id: string;
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': Record<string, never>;
-      };
-    };
-    responses: {
-      /** @description Success */
-      202: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['PaymentAttemptReference'];
         };
       };
     };

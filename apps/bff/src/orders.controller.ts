@@ -11,18 +11,19 @@ const ORDERS_API_RATE = { scope: 'orders', limit: 120 };
 const ORDER_PROXY_TIMEOUT_MS = 12_000;
 const ORDER_PUBLICATION_CHECK_TIMEOUT_MS = 5_000;
 
-@Controller('api/v1/orders')
+/** Il percorso d'acquisto del cliente. Passano solo le rotte di orders.routes.ts. */
+@Controller('api/v1')
 export class OrdersController {
   constructor(@Inject(AuthService) private readonly auth: AuthService) {}
-  @All(['', '{*path}'])
+  @All(['reservations', 'reservations/{*path}', 'orders', 'orders/{*path}'])
   async forward(@Req() request: Request, @Res() response: Response) {
     const path = request.path;
     const route = orderRoute(request.method, path);
     if (!route) throw new ApiError(404, 'NOT_FOUND', 'Percorso non trovato.');
     const session = await requireProxySession(this.auth, request, ORDERS_API_RATE);
     if (route.reserve) {
-      const { saleId } = parseInput(z.object({ saleId: z.uuid() }), request.body);
-      await this.requirePublished(saleId, response);
+      const { eventId } = parseInput(z.object({ eventId: z.uuid() }), request.body);
+      await this.requirePublished(eventId, response);
     }
     let upstream: globalThis.Response;
     let body: unknown;
@@ -73,7 +74,8 @@ export class OrdersController {
   }
   private unavailable(service: OrderUpstream) {
     const messages = {
-      BOOKING: 'Le prenotazioni non sono disponibili al momento. Ripeti la stessa richiesta.',
+      RESERVATIONS: 'Le prenotazioni non sono disponibili al momento. Ripeti la stessa richiesta.',
+      ORDERS: 'Gli ordini non sono disponibili al momento. Ripeti la stessa richiesta.',
       PAYMENTS: 'Verifico lo stato del pagamento. Non pagare di nuovo.',
       TICKETS: 'I biglietti non sono disponibili al momento. Riprova.',
     };

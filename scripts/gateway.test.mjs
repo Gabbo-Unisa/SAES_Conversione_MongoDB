@@ -43,7 +43,11 @@ test('gateway preserves same-origin routes and cookies, blocks private policy an
       servers[0].closeAllConnections();
       servers[0].close(done);
     });
-    assert.equal((await fetch(origin + '/api/v1/auth/session')).status, 503);
+    const unavailable = await fetch(origin + '/api/v1/auth/session');
+    const problem = await unavailable.json();
+    assert.equal(unavailable.status, 503);
+    assert.match(problem.message, /non è disponibile/);
+    assert.equal(problem.requestId, unavailable.headers.get('x-request-id'));
     assert.equal((await fetch(origin + '/health/ready')).status, 200);
   } finally {
     await Promise.all(
@@ -55,6 +59,33 @@ test('gateway preserves same-origin routes and cookies, blocks private policy an
           }),
       ),
     );
+  }
+});
+
+test('il gateway scrive l’indirizzo vero di chi chiama e ignora quello mandato dal browser', async () => {
+  const upstream = createServer((request, response) =>
+    response.end(JSON.stringify({ address: request.headers['x-real-ip'] ?? null })),
+  );
+  let gateway;
+  try {
+    await new Promise((done) => upstream.listen(0, '127.0.0.1', done));
+    const target = `http://127.0.0.1:${upstream.address().port}`;
+    gateway = createGateway({ bff: target, identity: target });
+    await new Promise((done) => gateway.listen(0, '127.0.0.1', done));
+    const origin = `http://127.0.0.1:${gateway.address().port}`;
+    for (const path of [
+      '/api/v1/sales/9caab5f0-598d-4c5c-a39a-d3d518c1d84c/updates',
+      '/api/v1/identity/get-session',
+    ]) {
+      const response = await fetch(origin + path, { headers: { 'x-real-ip': '203.0.113.1' } });
+      assert.match((await response.json()).address, /127\.0\.0\.1$/, path);
+    }
+  } finally {
+    for (const server of [gateway, upstream]) {
+      if (!server?.listening) continue;
+      server.closeAllConnections();
+      await new Promise((done) => server.close(done));
+    }
   }
 });
 
@@ -137,9 +168,10 @@ test('gateway lets bounded slow API operations finish and still times out regula
     const event = `/api/v1/organizations/${id}/events/${id}`;
     const calls = [
       ['GET', `${event}/cover`, 200],
-      ['POST', '/api/v1/orders', 200],
+      ['POST', '/api/v1/reservations', 200],
       ['GET', '/api/v1/events', 503],
       ['GET', '/api/v1/orders', 503],
+      ['GET', '/api/v1/reservations', 503],
     ];
     await Promise.all(
       calls.map(async ([method, path, status]) => {
@@ -149,6 +181,34 @@ test('gateway lets bounded slow API operations finish and still times out regula
         else assert.deepEqual(await response.json(), {});
       }),
     );
+  } finally {
+    for (const server of [gateway, upstream]) {
+      if (!server?.listening) continue;
+      server.closeAllConnections();
+      await new Promise((done) => server.close(done));
+    }
+  }
+});
+
+test('il gateway chiude un collegamento fermo prima del servizio, così non ne riusa uno già chiuso', async () => {
+  // Il servizio annuncia 2 secondi e chiude dopo 3 (Node ne aggiunge uno): il gateway chiude dopo 1.
+  const upstream = createServer((_request, response) => response.end('{}'));
+  upstream.keepAliveTimeout = 2000;
+  const closedBy = [];
+  upstream.on('connection', (socket) => {
+    const opened = performance.now();
+    socket.once('close', () => closedBy.push(performance.now() - opened));
+  });
+  let gateway;
+  try {
+    await new Promise((done) => upstream.listen(0, '127.0.0.1', done));
+    gateway = createGateway({ bff: `http://127.0.0.1:${upstream.address().port}` });
+    await new Promise((done) => gateway.listen(0, '127.0.0.1', done));
+    const url = `http://127.0.0.1:${gateway.address().port}/api/v1/events`;
+    assert.equal((await fetch(url)).status, 200);
+    await new Promise((done) => setTimeout(done, 1800));
+    assert.equal(closedBy.length, 1, 'il collegamento fermo è ancora aperto');
+    assert.equal((await fetch(url)).status, 200);
   } finally {
     for (const server of [gateway, upstream]) {
       if (!server?.listening) continue;

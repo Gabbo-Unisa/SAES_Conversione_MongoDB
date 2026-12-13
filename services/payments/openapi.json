@@ -1,7 +1,7 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "EventFlow Payments",
+    "title": "SAES-OPS Payment",
     "version": "1.0.0"
   },
   "security": [
@@ -10,54 +10,6 @@
     }
   ],
   "paths": {
-    "/api/v1/orders/{id}/payment-attempt": {
-      "post": {
-        "operationId": "createPaymentAttempt",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        "responses": {
-          "202": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PaymentAttemptReference"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/orders/{id}/payment-status": {
       "get": {
         "operationId": "getPaymentStatus",
@@ -165,61 +117,63 @@
         }
       }
     },
-    "/internal/payments/reconcile": {
+    "/internal/payment-attempts": {
       "post": {
-        "operationId": "reconcilePaymentOperation",
-        "description": "Requires eventflow-operator service identity and payments-reconcile role. Never exposed by BFF.",
-        "parameters": [
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
+        "operationId": "startPayment",
+        "description": "Solo per Order (eventflow-orders, ruolo payments-start). L’API Gateway non la inoltra.",
+        "parameters": [],
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "type": "object",
-                "additionalProperties": false,
-                "required": ["kind", "targetId", "reason"],
                 "properties": {
-                  "kind": {
-                    "enum": ["payment", "refund"]
-                  },
-                  "targetId": {
+                  "orderId": {
                     "type": "string",
                     "format": "uuid"
                   },
-                  "reason": {
+                  "buyerSubject": {
+                    "type": "string"
+                  },
+                  "amountMinor": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "currency": {
+                    "enum": ["EUR"]
+                  },
+                  "deadline": {
                     "type": "string",
-                    "minLength": 8,
-                    "maxLength": 240
+                    "format": "date-time"
                   }
-                }
+                },
+                "required": ["orderId", "buyerSubject", "amountMinor", "currency", "deadline"],
+                "additionalProperties": false
               }
             }
           }
         },
         "responses": {
-          "202": {
-            "description": "Reconciliation scheduled and audited"
-          }
-        }
-      }
-    },
-    "/internal/payments/review": {
-      "get": {
-        "operationId": "listPaymentReviews",
-        "description": "Operator-only bounded diagnostic list, without buyer identities or credentials.",
-        "responses": {
           "200": {
-            "description": "Up to 100 entries per operation kind"
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentAttemptReference"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
         }
       }
@@ -249,20 +203,6 @@
       },
       "PaymentStatus": {
         "type": "object",
-        "required": [
-          "attemptId",
-          "orderId",
-          "provider",
-          "state",
-          "bookingState",
-          "amountMinor",
-          "currency",
-          "refundState",
-          "reviewCode",
-          "canPay",
-          "clientSecret",
-          "publishableKey"
-        ],
         "properties": {
           "attemptId": {
             "type": "string",
@@ -273,33 +213,32 @@
             "format": "uuid"
           },
           "provider": {
+            "type": "string",
             "enum": ["fake", "stripe"]
           },
           "state": {
+            "type": "string",
             "enum": [
-              "CREATED",
-              "REQUIRES_ACTION",
-              "PROCESSING",
-              "SUCCEEDED",
-              "CANCELLED",
-              "NEEDS_RECONCILIATION",
-              "REQUIRES_REVIEW"
+              "IN_PREPARAZIONE",
+              "DA_PAGARE",
+              "IN_ELABORAZIONE",
+              "ACCETTATO",
+              "RIFIUTATO",
+              "CHIUSO",
+              "DA_VERIFICARE"
             ]
           },
-          "bookingState": {
-            "enum": ["PENDING", "CONFIRMED", "REFUND_PENDING", "REFUNDED", "REQUIRES_REVIEW"]
-          },
           "amountMinor": {
-            "type": "integer"
+            "type": "integer",
+            "minimum": 1
           },
           "currency": {
-            "const": "EUR"
+            "type": "string",
+            "enum": ["EUR"]
           },
-          "refundState": {
-            "enum": ["PENDING", "UNKNOWN", "SUCCEEDED", "REQUIRES_REVIEW", null]
-          },
-          "reviewCode": {
-            "type": ["string", "null"]
+          "deadline": {
+            "type": "string",
+            "format": "date-time"
           },
           "canPay": {
             "type": "boolean"
@@ -310,7 +249,19 @@
           "publishableKey": {
             "type": ["string", "null"]
           }
-        }
+        },
+        "required": [
+          "attemptId",
+          "orderId",
+          "provider",
+          "state",
+          "amountMinor",
+          "currency",
+          "deadline",
+          "canPay",
+          "clientSecret",
+          "publishableKey"
+        ]
       },
       "PaymentAccepted": {
         "type": "object",
@@ -320,6 +271,34 @@
             "const": true
           }
         }
+      },
+      "ApiError": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "requestId": {
+            "type": "string"
+          },
+          "retryable": {
+            "type": "boolean"
+          },
+          "fieldErrors": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "required": ["code", "message", "requestId", "retryable"],
+        "additionalProperties": false
       }
     }
   }

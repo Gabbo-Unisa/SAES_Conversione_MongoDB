@@ -17,14 +17,13 @@ import {
 
 const boundaries = [0.001, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10];
 const consumers = new Set([
-  'booking',
   'events',
+  'reservations',
+  'orders',
   'payments',
   'tickets',
   'statistics',
   'realtime',
-  'booking-refunds',
-  'payment-refunds',
 ]);
 
 export class Metrics {

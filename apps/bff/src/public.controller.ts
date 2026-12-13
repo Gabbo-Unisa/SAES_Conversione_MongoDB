@@ -28,7 +28,7 @@ export class PublicController {
     }
     await published.body?.cancel();
     const upstream = await this.request(
-      new URL(`/api/v1/sales/${id}`, this.auth.config.BOOKING_URL),
+      new URL(`/api/v1/sales/${id}`, this.auth.config.RESERVATIONS_URL),
       response,
     );
     response.setHeader('cache-control', 'no-store');

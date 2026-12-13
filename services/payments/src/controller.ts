@@ -1,74 +1,51 @@
-import { Body, Controller, Get, Headers, HttpCode, Inject, Param, Post, Res } from '@nestjs/common';
-import { ApiError, parseInput, TokenVerifier } from '@eventflow/service-runtime';
-import type { Response } from 'express';
+import { Body, Controller, Get, Headers, HttpCode, Inject, Param, Post } from '@nestjs/common';
 import { z } from 'zod';
-import { CreateAttempt } from './attempts/create';
-import { ReadPayment } from './attempts/read';
+import { ApiError, parseInput, TokenVerifier } from '@eventflow/service-runtime';
 import { ProcessAttempt } from './attempts/process';
-import { BookingClient } from './booking-client';
+import { ReadPayment } from './attempts/read';
+import { StartPayment } from './attempts/start';
 import { FakePaymentProvider } from './providers/fake';
 import type { PaymentProvider } from './providers/provider';
 
-@Controller('api/v1/orders')
+const orderIdOf = (value: string) => parseInput(z.uuid(), value).toLowerCase();
+
+/** Il pagamento di un ordine, per il cliente che l'ha fatto. */
+@Controller('api/v1/orders/:id')
 export class PaymentController {
   constructor(
     @Inject(TokenVerifier) private readonly verifier: TokenVerifier,
-    @Inject(CreateAttempt) private readonly create: CreateAttempt,
-    @Inject(ReadPayment) private readonly read: ReadPayment,
-    @Inject(ProcessAttempt) private readonly process: ProcessAttempt,
-    @Inject(BookingClient) private readonly booking: BookingClient,
+    @Inject(ReadPayment) private readonly payments: ReadPayment,
+    @Inject(ProcessAttempt) private readonly attempts: ProcessAttempt,
     @Inject('PAYMENT_PROVIDER') private readonly provider: PaymentProvider,
   ) {}
-  private async buyer(auth: string | undefined) {
-    const buyer = await this.verifier.user(auth);
-    return buyer.subject;
+
+  @Get('payment-status')
+  async status(@Headers('authorization') auth: string | undefined, @Param('id') id: string) {
+    const { subject } = await this.verifier.user(auth);
+    return this.payments.run(orderIdOf(id), subject);
   }
-  @Post(':id/payment-attempt')
-  @HttpCode(202)
-  async start(
-    @Headers('authorization') auth: string | undefined,
-    @Headers('idempotency-key') key: string | undefined,
-    @Param('id') id: string,
-    @Body() body: unknown,
-    @Res({ passthrough: true }) response: Response,
-  ) {
-    const buyer = await this.buyer(auth);
-    parseInput(z.strictObject({}), body ?? {});
-    response.setHeader('cache-control', 'no-store');
-    return this.create.run(buyer, parseInput(z.uuid(), id).toLowerCase(), key, auth!);
-  }
-  @Get(':id/payment-status')
-  async status(
-    @Headers('authorization') auth: string | undefined,
-    @Param('id') id: string,
-    @Res({ passthrough: true }) response: Response,
-  ) {
-    const buyer = await this.buyer(auth);
-    response.setHeader('cache-control', 'no-store');
-    return this.read.run(parseInput(z.uuid(), id).toLowerCase(), buyer);
-  }
-  @Post(':id/payment-attempt/fake-confirm')
+
+  /** Solo con il pagamento simulato: chi prova il sito sceglie come va a finire. */
+  @Post('payment-attempt/fake-confirm')
   @HttpCode(202)
   async simulate(
     @Headers('authorization') auth: string | undefined,
     @Param('id') id: string,
     @Body() body: unknown,
-    @Res({ passthrough: true }) response: Response,
   ) {
     if (!(this.provider instanceof FakePaymentProvider))
       throw new ApiError(404, 'NOT_FOUND', 'Percorso non trovato.');
-    const buyer = await this.buyer(auth);
-    const orderId = parseInput(z.uuid(), id).toLowerCase();
+    const { subject } = await this.verifier.user(auth);
     const { outcome } = parseInput(
       z.strictObject({ outcome: z.enum(['success', 'decline', 'processing']) }),
       body,
     );
-    const attempt = await this.read.owned(orderId, buyer);
-    const order = await this.booking.state(orderId);
+    const attempt = await this.payments.owned(orderIdOf(id), subject);
     if (
-      order.state !== 'HELD' ||
       !attempt.providerPaymentId ||
-      !['REQUIRES_ACTION', 'PROCESSING'].includes(attempt.state)
+      !['DA_PAGARE', 'IN_ELABORAZIONE'].includes(attempt.state) ||
+      attempt.closeRequested ||
+      attempt.deadline <= new Date()
     )
       throw new ApiError(
         409,
@@ -76,8 +53,23 @@ export class PaymentController {
         'Al momento il pagamento non si può eseguire.',
       );
     await this.provider.confirm(attempt.providerPaymentId, outcome);
-    await this.process.wake(attempt.id);
-    response.setHeader('cache-control', 'no-store');
+    await this.attempts.wake(attempt._id);
     return { accepted: true };
+  }
+}
+
+/** Chiamata interna di Order: l'API Gateway non la inoltra ai client. */
+@Controller('internal/payment-attempts')
+export class StartPaymentController {
+  constructor(
+    @Inject(TokenVerifier) private readonly verifier: TokenVerifier,
+    @Inject(StartPayment) private readonly start: StartPayment,
+  ) {}
+
+  @Post()
+  @HttpCode(200)
+  async create(@Headers('authorization') auth: string | undefined, @Body() body: unknown) {
+    await this.verifier.service(auth, 'eventflow-orders', 'payments-start');
+    return this.start.run(body);
   }
 }

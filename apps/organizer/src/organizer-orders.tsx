@@ -7,6 +7,11 @@ import { eventListOptions } from './event-queries';
 import { ErrorMessage } from './feedback';
 import { useLiveUpdates } from './use-live-updates';
 import { liveQueryPollInterval } from '@eventflow/api-client';
+import { seatLabel } from '@eventflow/event-contracts';
+
+/** L'aliquota è in centesimi di punto: 500 è il 5%. */
+const formatPercent = (basisPoints: number) =>
+  `${(basisPoints / 100).toLocaleString('it', { maximumFractionDigits: 2 })}%`;
 
 /** UC-REP-01: del cliente si mostrano solo nome, cognome ed email. */
 function customerLabel(customer: Schemas['OrganizerOrder']['customer']) {
@@ -16,8 +21,8 @@ function customerLabel(customer: Schemas['OrganizerOrder']['customer']) {
 }
 
 /**
- * UC-REP-01: gli ordini pagati degli eventi dell'organizzatore. I rimborsi di EventFlow non ci
- * sono più (non sono nella traccia): passo 4a.
+ * UC-REP-01: gli ordini completati degli eventi dell'organizzatore, con la commissione della
+ * piattaforma e il ricavo netto.
  */
 export function OrganizerOrders({ id }: { id: string }) {
   const [eventId, setEventId] = useState('');
@@ -28,7 +33,7 @@ export function OrganizerOrders({ id }: { id: string }) {
   return (
     <section aria-label="Ordini">
       <h2>Ordini</h2>
-      <p>Gli ordini pagati di ogni evento pubblicato, con i posti e il cliente.</p>
+      <p>Gli ordini completati di ogni evento pubblicato, con i posti e il cliente.</p>
       <ErrorMessage error={events.error} />
       {events.isPending && <Loading />}
       {published.length > 0 ? (
@@ -93,22 +98,35 @@ function OrderList({ organizationId, eventId }: { organizationId: string; eventI
       {list.isPending && <Loading />}
       {!list.isError && list.data && (
         <>
-          <p>Ordini pagati: {list.data.total}</p>
+          <p>Ordini completati: {list.data.total}</p>
           {list.data.orders.length === 0 && (
             <EmptyState title="Ancora nessun ordine">
-              Qui compariranno gli ordini pagati di questo evento.
+              Qui compariranno gli ordini completati di questo evento.
             </EmptyState>
           )}
-          <div className="refund-orders">
+          <div className="organizer-orders">
             {list.data.orders.map((order) => (
-              <article className="refund-order" key={order.id} aria-label={`Ordine ${order.id}`}>
+              <article className="organizer-order" key={order.id} aria-label={`Ordine ${order.id}`}>
                 <h3>Ordine {order.id}</h3>
                 <p>Cliente: {customerLabel(order.customer)}</p>
                 <p>
-                  {formatMoney(order.totalMinor, order.currency)} · posti: {order.items.length}
+                  {formatMoney(order.totalMinor, order.currency)} · biglietti: {order.ticketCount}
                 </p>
-                <p className="muted">Creato il {formatLocalDateTime(order.createdAt)}</p>
-                <Badge>Ordine confermato</Badge>
+                <ul>
+                  {order.items.map((item) => (
+                    <li key={item.seatId}>
+                      {seatLabel(item)} · {item.categoryName} ·{' '}
+                      {formatMoney(item.priceMinor, order.currency)}
+                    </li>
+                  ))}
+                </ul>
+                <p>
+                  Commissione della piattaforma ({formatPercent(order.commissionBasisPoints)}):{' '}
+                  {formatMoney(order.commissionMinor, order.currency)} · ricavo netto:{' '}
+                  {formatMoney(order.netMinor, order.currency)}
+                </p>
+                <p className="muted">Pagato il {formatLocalDateTime(order.paidAt)}</p>
+                <Badge>Completato</Badge>
               </article>
             ))}
           </div>

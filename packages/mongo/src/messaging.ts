@@ -90,7 +90,7 @@ export async function enqueue(db: Db, session: ClientSession, envelope: EventEnv
 }
 
 /**
- * L'outbox su MongoDB, per il MessageWorker di @eventflow/messaging (come Outbox su PostgreSQL).
+ * L'outbox su MongoDB, per il MessageWorker di @eventflow/messaging.
  * Più copie dello stesso servizio possono pubblicare insieme: ognuna prenota un messaggio alla
  * volta con un aggiornamento indivisibile, quindi due copie non prendono mai lo stesso messaggio.
  */

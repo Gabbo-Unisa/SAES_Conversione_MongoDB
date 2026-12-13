@@ -1,6 +1,6 @@
 # SAES-OPS: tutto il sistema con un solo comando.
 #
-#   docker compose up -d --build
+#   docker compose up -d --build --remove-orphans
 #
 # Il sito risponde su SITE_URL (predefinito http://localhost:8080). Su un server va impostato
 # l'indirizzo con cui gli utenti lo raggiungono, per esempio nel file .env accanto a questo file:
@@ -206,8 +206,9 @@ services:
       retries: 20
     restart: unless-stopped
 
-  # 3. Prepara MongoDB (replica set, utenti dei servizi, raccolte), crea le tabelle di PostgreSQL
-  #    (migrazioni), le categorie di evento iniziali e gli account di prova di Identity.
+  # 3. Prepara MongoDB (replica set, utenti dei servizi, raccolte), le categorie di evento iniziali
+  #    e gli account di prova di Identity. La prima volta trasferisce in MongoDB i dati dei vecchi
+  #    database su PostgreSQL: catalogo (seed.js di Event), prenotazioni, ordini e pagamenti.
   setup:
     <<: *app
     command:
@@ -215,9 +216,14 @@ services:
       - -c
       - >-
         node --env-file=/config/.env scripts/mongo-setup.mjs &&
-        node --env-file=/config/.env scripts/migrate.mjs &&
         node --env-file=/config/.env services/events/dist/seed.js &&
+        node --env-file=/config/.env services/reservations/dist/import-booking.js &&
+        node --env-file=/config/.env services/orders/dist/import-booking.js &&
+        node --env-file=/config/.env services/payments/dist/import-payments.js &&
         node --env-file=/config/.env services/identity/dist/seed.js
+    environment:
+      # Aliquota per gli ordini trasferiti da Booking, che non avevano una commissione.
+      COMMISSION_PERCENT: ${COMMISSION_PERCENT:-5}
     volumes:
       - config:/config
     depends_on:
@@ -251,15 +257,34 @@ services:
     environment:
       HEALTH_PORT: '4001'
 
-  booking:
+  # Reservation: posti in vendita, prenotazioni e Timer. I parametri di sistema della traccia si
+  # cambiano nel file .env accanto a questo file: durata di una prenotazione (minuti), massimo di
+  # biglietti per prenotazione, attesa dell'esito del pagamento (secondi).
+  reservations:
     <<: *app
-    working_dir: /app/services/booking
+    working_dir: /app/services/reservations
     command: ['node', '--env-file=/config/.env', 'dist/main.js']
     depends_on: *ready
     healthcheck: *health
     environment:
       HEALTH_PORT: '4002'
+      RESERVATION_MINUTES: ${RESERVATION_MINUTES:-10}
+      MAX_TICKETS_PER_RESERVATION: ${MAX_TICKETS_PER_RESERVATION:-4}
+      PAYMENT_WAIT_SECONDS: ${PAYMENT_WAIT_SECONDS:-120}
 
+  # Order: ordini, commissione della piattaforma e regia dell'acquisto. COMMISSION_PERCENT è
+  # l'aliquota iniziale (parametro di sistema, di base 5).
+  orders:
+    <<: *app
+    working_dir: /app/services/orders
+    command: ['node', '--env-file=/config/.env', 'dist/main.js']
+    depends_on: *ready
+    healthcheck: *health
+    environment:
+      HEALTH_PORT: '4006'
+      COMMISSION_PERCENT: ${COMMISSION_PERCENT:-5}
+
+  # Payment: pagamento simulato, oppure Stripe in modalità test.
   payments:
     <<: *app
     working_dir: /app/services/payments
@@ -373,7 +398,7 @@ services:
         if [ -z "$$STRIPE_API_KEY" ]; then echo 'Stripe non configurato.'; exit 0; fi;
         exec stripe listen --skip-update --device-name saes-ops
         --forward-to http://gateway:8080/api/v1/webhooks/stripe
-        --events payment_intent.succeeded,payment_intent.payment_failed,payment_intent.processing,payment_intent.canceled,refund.created,refund.updated,refund.failed
+        --events payment_intent.succeeded,payment_intent.payment_failed,payment_intent.processing,payment_intent.canceled
     environment:
       STRIPE_API_KEY: ${STRIPE_SECRET_KEY:-}
       STRIPE_CLI_TELEMETRY_OPTOUT: '1'
@@ -381,26 +406,43 @@ services:
       gateway: { condition: service_healthy }
     restart: on-failure
 
-  # Test di concorrenza delle regole della traccia: niente vendite oltre la capienza (Booking, su
-  # PostgreSQL) e un solo ingresso per biglietto (Ticket, su MongoDB). Non parte con `up`:
+  # Test di concorrenza delle regole della traccia: niente vendite oltre la capienza (Reservation) e
+  # un solo ingresso per biglietto (Ticket). Non parte con `up`:
   #   docker compose run --rm test-concorrenza
   # Usa database temporanei e code RabbitMQ separate: i dati del sito non vengono toccati.
   test-concorrenza:
     image: ${SAES_IMAGE:-saes-ops:latest}
     profiles: ['test']
     init: true
-    # Condivide la rete di postgres: i test si collegano al database su 127.0.0.1.
-    network_mode: service:postgres
     volumes:
       - config:/config:ro
     depends_on: *ready
     entrypoint: ['sh', '-c']
     command:
       - >-
-        export POSTGRES_ADMIN_PASSWORD="$$(node -p "require('/config/secrets.json').POSTGRES_ADMIN_PASSWORD")" &&
         export MONGO_ROOT_PASSWORD="$$(node -p "require('/config/secrets.json').MONGO_ROOT_PASSWORD")" &&
         node --env-file=/config/.env --test --test-concurrency=1 --test-timeout=120000
-        tests/booking/concurrency.integration.mjs tests/tickets/check-in.integration.mjs
+        tests/reservations/concurrency.integration.mjs tests/tickets/check-in.integration.mjs
+
+  # Test dell'acquisto (passo 4c): prenotazioni e Timer (Reservation), ordini e regia (Order),
+  # pagamento simulato e Stripe (Payment), e il percorso completo con i servizi veri insieme.
+  # Non parte con `up`:
+  #   docker compose run --rm test-acquisto
+  # Ogni file usa database MongoDB temporanei e code RabbitMQ separate, cancellati alla fine.
+  test-acquisto:
+    image: ${SAES_IMAGE:-saes-ops:latest}
+    profiles: ['test']
+    init: true
+    volumes:
+      - config:/config:ro
+    depends_on: *ready
+    entrypoint: ['sh', '-c']
+    command:
+      - >-
+        export MONGO_ROOT_PASSWORD="$$(node -p "require('/config/secrets.json').MONGO_ROOT_PASSWORD")" &&
+        node --env-file=/config/.env --test --test-concurrency=1 --test-timeout=120000
+        tests/reservations/*.integration.mjs tests/orders/*.integration.mjs
+        tests/payments/*.integration.mjs tests/purchase/*.integration.mjs
 
   # Test di MongoDB: replica set, isolamento dei database dei servizi e pacchetto @eventflow/mongo
   # (transazioni in conflitto, outbox, inbox). Non parte con `up`: si lancia a mano con
@@ -459,22 +501,19 @@ services:
         node --env-file=/config/.env --test --test-concurrency=1 --test-timeout=120000
         tests/events/*.integration.mjs
 
-  # Test della messa in vendita con i servizi veri: Event (MongoDB) e Booking (PostgreSQL) insieme,
-  # con guasti, messaggi persi e ripetuti. Non parte con `up`: si lancia a mano il servizio
+  # Test della messa in vendita con i servizi veri: Event e Reservation insieme, con guasti,
+  # messaggi persi e ripetuti. Non parte con `up`: si lancia a mano il servizio
   # test-pubblicazione con `docker compose run`. Database temporanei e code separate.
   test-pubblicazione:
     image: ${SAES_IMAGE:-saes-ops:latest}
     profiles: ['test']
     init: true
-    # Come test-concorrenza: i test si collegano a PostgreSQL su 127.0.0.1.
-    network_mode: service:postgres
     volumes:
       - config:/config:ro
     depends_on: *ready
     entrypoint: ['sh', '-c']
     command:
       - >-
-        export POSTGRES_ADMIN_PASSWORD="$$(node -p "require('/config/secrets.json').POSTGRES_ADMIN_PASSWORD")" &&
         export MONGO_ROOT_PASSWORD="$$(node -p "require('/config/secrets.json').MONGO_ROOT_PASSWORD")" &&
         node --env-file=/config/.env --test --test-concurrency=1 --test-timeout=120000
         tests/publication.integration.mjs tests/publication-failures.integration.mjs
@@ -501,7 +540,6 @@ services:
         node --env-file=/config/.env tests/helpers/identity-sandbox.mjs
         services/identity/tests/identity.integration.mjs
         services/identity/tests/accounts.integration.mjs
-        tests/payments/identity.integration.mjs
         apps/bff/tests/auth.integration.mjs
 
   # Test del tempo reale con più copie del BFF (una coda RabbitMQ per copia, massimo di
@@ -536,7 +574,7 @@ services:
       identity: { condition: service_healthy }
       bff: { condition: service_healthy }
       events: { condition: service_healthy }
-      booking: { condition: service_healthy }
+      reservations: { condition: service_healthy }
     entrypoint: ['node', '--env-file=/config/.env']
     command: ['scripts/demo-events.mjs']
 

@@ -1,20 +1,20 @@
+import type { OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import type { ProcessAttempt } from './attempts/process';
-import type { ProcessRefund } from './refunds/process';
 import type { ProcessWebhooks } from './webhooks/process';
 
-const MAX_REFUNDS_PER_PASS = 10;
 const MAX_ATTEMPTS_PER_PASS = 20;
-const RECONCILIATION_INTERVAL_MS = 1_000;
+const INTERVAL_MS = 1_000;
 
-export class Reconciler {
+/** Ogni secondo elabora le notifiche ricevute e i tentativi da ricontrollare. */
+export class Reconciler implements OnModuleInit, OnModuleDestroy {
   private stopped = true;
   private timer: NodeJS.Timeout | undefined;
   private running: Promise<void> = Promise.resolve();
   constructor(
     private readonly attempts: ProcessAttempt,
-    private readonly refunds: ProcessRefund,
     private readonly webhooks: ProcessWebhooks,
   ) {}
+
   onModuleInit() {
     this.start();
   }
@@ -32,16 +32,12 @@ export class Reconciler {
   private async tick() {
     try {
       await this.webhooks.run();
-      for (let i = 0; i < MAX_REFUNDS_PER_PASS && !this.stopped; i++) {
-        if (!(await this.refunds.run())) break;
-      }
-      for (let i = 0; i < MAX_ATTEMPTS_PER_PASS && !this.stopped; i++) {
+      for (let i = 0; i < MAX_ATTEMPTS_PER_PASS && !this.stopped; i++)
         if (!(await this.attempts.run())) break;
-      }
     } catch {
       console.warn(JSON.stringify({ kind: 'payment_reconciliation_unavailable' }));
     } finally {
-      this.schedule(RECONCILIATION_INTERVAL_MS);
+      this.schedule(INTERVAL_MS);
     }
   }
   async stop() {

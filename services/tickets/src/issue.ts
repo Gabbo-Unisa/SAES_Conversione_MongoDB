@@ -1,8 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { Binary, type Db, type MongoClient } from 'mongodb';
 import {
-  orderConfirmedSchema,
+  message,
+  ORDER_EVENTS,
+  orderPaidSchema,
   realtimeInvalidation,
+  TICKET_EVENTS,
+  ticketsIssuedSchema,
   type EventEnvelope,
 } from '@eventflow/event-contracts';
 import { PermanentMessageError } from '@eventflow/messaging';
@@ -12,8 +16,9 @@ import { collections, type TicketDocument } from './collections';
 import type { QrCredentials } from './qr-credentials';
 
 /**
- * Emette i biglietti di un ordine pagato (OrderConfirmed.v1): uno per posto, con il suo QR. Tutto
- * in una transazione: biglietti, email da inviare e avviso in tempo reale al cliente.
+ * Emette i biglietti di un ordine pagato (messaggio ordine.pagato): uno per posto, con il suo QR.
+ * Tutto in una transazione: biglietti, email da inviare, annuncio a Order, che così porta l'ordine
+ * a Completato, e avviso in tempo reale al cliente.
  */
 export class IssueTickets {
   constructor(
@@ -23,18 +28,18 @@ export class IssueTickets {
   ) {}
 
   async handle(event: EventEnvelope) {
-    const parsed = orderConfirmedSchema.safeParse(event.data);
+    const parsed = orderPaidSchema.safeParse(event.data);
     if (
-      event.producer !== 'booking' ||
-      event.eventType !== 'OrderConfirmed.v1' ||
+      event.producer !== 'orders' ||
+      event.eventType !== ORDER_EVENTS.paid ||
       !parsed.success ||
       parsed.data.orderId !== event.aggregateId
     )
-      throw new PermanentMessageError('Conferma dell’ordine non valida');
+      throw new PermanentMessageError('Ordine pagato non valido');
 
-    const { orderId, buyerSubject, saleId, organizationId, items } = parsed.data;
+    const { orderId, buyerSubject, eventId, organizerId, items } = parsed.data;
     if (new Set(items.map(({ seatId }) => seatId)).size !== items.length)
-      throw new PermanentMessageError('Posti ripetuti nella conferma dell’ordine');
+      throw new PermanentMessageError('Posti ripetuti nell’ordine');
 
     const { tickets, deliveries } = collections(this.db);
     await runTransaction(this.client, async (session) => {
@@ -49,13 +54,13 @@ export class IssueTickets {
           return {
             _id: id,
             orderId,
-            eventId: saleId,
-            organizerId: organizationId,
+            eventId,
+            organizerId,
             buyerSubject,
             seatId,
             row,
             number,
-            sectorName: sectorName ?? '',
+            sectorName,
             categoryName,
             qrHash: qr.qrHash,
             qrKeyId: qr.qrKeyId,
@@ -81,8 +86,22 @@ export class IssueTickets {
       await enqueue(
         this.db,
         session,
-        realtimeInvalidation('tickets', { scope: 'order', id: orderId }),
+        message(
+          'tickets',
+          TICKET_EVENTS.issued,
+          orderId,
+          1,
+          ticketsIssuedSchema.parse({
+            orderId,
+            eventId,
+            organizerId,
+            ticketCount: items.length,
+            issuedAt: issuedAt.toISOString(),
+          }),
+          event,
+        ),
       );
+      await enqueue(this.db, session, realtimeInvalidation('tickets', orderId));
     });
   }
 }

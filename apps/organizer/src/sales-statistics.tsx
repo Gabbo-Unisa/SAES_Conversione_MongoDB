@@ -19,15 +19,11 @@ function SalesChart({ series, currency }: Pick<Report, 'series' | 'currency'>) {
   const maximum = Math.max(...series.map((day) => day.revenueMinor));
   return (
     <figure className="sales-chart">
-      <figcaption>Vendite confermate per giorno, UTC</figcaption>
+      <figcaption>Vendite per giorno, UTC</figcaption>
       {maximum === 0 ? (
-        <p>Nessuna vendita confermata in questo periodo.</p>
+        <p>Nessuna vendita in questo periodo.</p>
       ) : (
-        <svg
-          viewBox="0 0 600 150"
-          role="img"
-          aria-label="Importo delle vendite confermate per giorno"
-        >
+        <svg viewBox="0 0 600 150" role="img" aria-label="Importo delle vendite per giorno">
           {series.map((day, index) => {
             const height = (130 * day.revenueMinor) / maximum;
             return (
@@ -40,8 +36,7 @@ function SalesChart({ series, currency }: Pick<Report, 'series' | 'currency'>) {
                 fill="currentColor"
               >
                 <title>
-                  {day.date} · {formatMoney(day.revenueMinor, currency)} · ordini:{' '}
-                  {day.confirmedOrders}
+                  {day.date} · {formatMoney(day.revenueMinor, currency)} · ordini: {day.orders}
                 </title>
               </rect>
             );
@@ -52,7 +47,7 @@ function SalesChart({ series, currency }: Pick<Report, 'series' | 'currency'>) {
         <summary>Dati del grafico</summary>
         <div className="sales-table-scroll">
           <table>
-            <caption>Vendite confermate per giorno</caption>
+            <caption>Vendite per giorno</caption>
             <thead>
               <tr>
                 <th scope="col">Data UTC</th>
@@ -64,7 +59,7 @@ function SalesChart({ series, currency }: Pick<Report, 'series' | 'currency'>) {
               {series.map((day) => (
                 <tr key={day.date}>
                   <th scope="row">{day.date}</th>
-                  <td>{day.confirmedOrders}</td>
+                  <td>{day.orders}</td>
                   <td>{formatMoney(day.revenueMinor, currency)}</td>
                 </tr>
               ))}
@@ -101,14 +96,13 @@ export function SalesStatistics({ id }: { id: string }) {
   const data = report.data;
   const cards = data
     ? [
-        ['Ordini confermati', data.totals.confirmedOrders],
-        ['Posti venduti validi', data.totals.soldSeats],
-        ['Posti in prenotazioni attive', data.totals.heldSeats],
-        ['Posti disponibili', data.totals.availableSeats],
-        ['Vendite confermate', formatMoney(data.totals.revenueMinor, data.currency)],
-        ['Pagamenti ricevuti', formatMoney(data.totals.paidMinor, data.currency)],
-        ['Rimborsi completati', formatMoney(data.totals.refundedMinor, data.currency)],
-        ['Pagamenti al netto dei rimborsi', formatMoney(data.totals.netMinor, data.currency)],
+        ['Ordini completati', data.totals.orders],
+        ['Biglietti venduti nel periodo', data.totals.tickets],
+        ['Vendite lorde', formatMoney(data.totals.revenueMinor, data.currency)],
+        ['Commissioni della piattaforma', formatMoney(data.totals.commissionMinor, data.currency)],
+        ['Ricavo netto', formatMoney(data.totals.netMinor, data.currency)],
+        ['Posti venduti finora', data.totals.soldSeats],
+        ['Posti non ancora venduti', data.totals.availableSeats],
       ]
     : [];
   return (
@@ -182,15 +176,14 @@ export function SalesStatistics({ id }: { id: string }) {
               Periodo {data.from} — {data.to}, UTC.
             </p>
             <p className="muted">
-              Gli importi contano dalla data di conferma, di pagamento e di fine rimborso. La
-              situazione dei posti copre tutto il periodo e si aggiorna man mano che arrivano gli
-              eventi.
+              Contano solo gli ordini completati, nel giorno del pagamento. I posti venduti e quelli
+              rimasti sono la situazione di adesso e non dipendono dal periodo.
             </p>
             <p className="muted">
-              Eventi elaborati fino a{' '}
+              Ultimo ordine registrato:{' '}
               {data.lastUpdatedAt
                 ? utcReportTimestamp.format(new Date(data.lastUpdatedAt)) + ' UTC'
-                : '— in attesa dei dati'}
+                : 'ancora nessuno'}
               . Report generato il {utcReportTimestamp.format(new Date(data.asOf))} UTC.
             </p>
             <dl className="sales-metrics">
@@ -219,12 +212,11 @@ export function SalesStatistics({ id }: { id: string }) {
                     <tr>
                       <th scope="col">Evento</th>
                       <th scope="col">Posti venduti</th>
-                      <th scope="col">In prenotazione</th>
-                      <th scope="col">Disponibili</th>
+                      <th scope="col">Non venduti</th>
                       <th scope="col">Ordini nel periodo</th>
-                      <th scope="col">Vendite</th>
-                      <th scope="col">Pagamenti</th>
-                      <th scope="col">Rimborsi</th>
+                      <th scope="col">Vendite lorde</th>
+                      <th scope="col">Commissioni</th>
+                      <th scope="col">Ricavo netto</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -232,12 +224,11 @@ export function SalesStatistics({ id }: { id: string }) {
                       <tr key={event.id}>
                         <th scope="row">{event.title}</th>
                         <td>{event.soldSeats}</td>
-                        <td>{event.heldSeats}</td>
                         <td>{event.availableSeats}</td>
-                        <td>{event.confirmedOrders}</td>
+                        <td>{event.orders}</td>
                         <td>{formatMoney(event.revenueMinor, data.currency)}</td>
-                        <td>{formatMoney(event.paidMinor, data.currency)}</td>
-                        <td>{formatMoney(event.refundedMinor, data.currency)}</td>
+                        <td>{formatMoney(event.commissionMinor, data.currency)}</td>
+                        <td>{formatMoney(event.netMinor, data.currency)}</td>
                       </tr>
                     ))}
                   </tbody>

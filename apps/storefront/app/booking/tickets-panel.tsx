@@ -2,19 +2,15 @@
 
 import { useId, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import {
-  LIVE_QUERY_RECHECK_INTERVAL_MS,
-  unwrap,
-  type createApiClient,
-  type Schemas,
-} from '@eventflow/api-client';
+import { LIVE_QUERY_RECHECK_INTERVAL_MS, unwrap, type Schemas } from '@eventflow/api-client';
 import { seatLabel } from '@eventflow/event-contracts';
 import { Alert, Button } from '@eventflow/ui';
-import { formatEventDateTime, venueAddress } from '../format';
+import { formatEventDateTime } from '../format';
+import { StaleNotice, type BuyerApi } from './client';
+import { EventFacts, useEvent } from './event-facts';
 
 const TICKET_ISSUANCE_POLL_INTERVAL_MS = 3_000;
-
-type BuyerApi = ReturnType<typeof createApiClient>;
+const TICKET_USE_POLL_INTERVAL_MS = 5_000;
 
 function ManualCode({
   api,
@@ -165,36 +161,21 @@ export function TicketsPanel({
       if (!response.data) throw new Error('Impossibile caricare i biglietti.');
       return response.data.tickets;
     },
-    refetchInterval: (query) =>
-      query.state.data === null && !query.state.error
-        ? live
-          ? LIVE_QUERY_RECHECK_INTERVAL_MS
-          : TICKET_ISSUANCE_POLL_INTERVAL_MS
-        : false,
+    refetchInterval: (query) => {
+      const { data, error } = query.state;
+      if (error) return TICKET_USE_POLL_INTERVAL_MS;
+      if (!data) return live ? LIVE_QUERY_RECHECK_INTERVAL_MS : TICKET_ISSUANCE_POLL_INTERVAL_MS;
+      // Senza tempo reale si controlla se un biglietto è stato usato all'ingresso.
+      return live || data.every(({ usedAt }) => usedAt) ? false : TICKET_USE_POLL_INTERVAL_MS;
+    },
   });
-  const event = useQuery({
-    queryKey: ['ticket-event', order.saleId],
-    queryFn: async ({ signal }) =>
-      unwrap(
-        await api.client.GET('/api/v1/events/{id}', {
-          params: { path: { id: order.saleId } },
-          signal,
-        }),
-      ),
-  });
+  const event = useEvent(api, order.eventId);
   return (
     <section className="tickets-panel" aria-labelledby={headingId}>
       <h2 id={headingId}>Biglietti</h2>
-      {event.data && (
-        <p>
-          <time dateTime={event.data.startsAt}>
-            {formatEventDateTime(event.data.startsAt, event.data.timeZone)}
-          </time>
-          {' · '}
-          {venueAddress(event.data)}, {event.data.city}
-        </p>
-      )}
-      {tickets.isError ? (
+      <EventFacts event={event.data} />
+      <StaleNotice query={tickets} />
+      {tickets.isLoadingError ? (
         <Alert>
           Impossibile caricare i biglietti.{' '}
           <Button onClick={() => void tickets.refetch()}>Riprova</Button>

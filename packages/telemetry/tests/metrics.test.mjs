@@ -7,7 +7,7 @@ import { InMemorySpanExporter } from '@opentelemetry/sdk-trace';
 import { Telemetry, telemetryConfig } from '../dist/index.js';
 
 const config = () =>
-  telemetryConfig('booking', {
+  telemetryConfig('orders', {
     EVENTFLOW_TELEMETRY_ENABLED: 'true',
     EVENTFLOW_TRACE_SAMPLE_RATIO: '0',
     EVENTFLOW_ENVIRONMENT: 'test',

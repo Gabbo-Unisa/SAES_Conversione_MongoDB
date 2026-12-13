@@ -42,7 +42,7 @@ test('registrazione: si entra subito, email in minuscolo, nome e cognome nel tok
   assert.equal(session.user.email, email.toLowerCase());
   assert.equal(session.user.role, 'customer');
   assert.equal(session.user.emailVerified, false);
-  const user = await new TokenVerifier(issuer(), 'eventflow-booking').user(bearer(token));
+  const user = await new TokenVerifier(issuer(), 'eventflow-orders').user(bearer(token));
   assert.equal(user.subject, session.user.id);
   assert.equal(user.email, email.toLowerCase());
   assert.equal(user.givenName, 'Anna');
@@ -99,7 +99,7 @@ test('profilo senza cognome (come un account Google): si completa, ma il ruolo n
   assert.equal(session.user.givenName, 'Gabriele');
   assert.equal(session.user.familyName, 'Neri');
   assert.equal(session.user.name, 'Gabriele Neri');
-  const user = await new TokenVerifier(issuer(), 'eventflow-booking').user(bearer(token));
+  const user = await new TokenVerifier(issuer(), 'eventflow-orders').user(bearer(token));
   assert.equal(user.familyName, 'Neri');
   // Da questa strada non passano il ruolo, l'email verificata o l'email.
   await identityRequest('/update-user', {
@@ -149,19 +149,21 @@ test('accesso da un altro sito rifiutato (controllo dell’Origin)', async () =>
 });
 
 test('servizi: token con il solo permesso e il solo destinatario previsti', async () => {
-  const issued = await serviceToken('eventflow-payments', process.env.PAYMENTS_CLIENT_SECRET);
+  const issued = await serviceToken('eventflow-orders', process.env.ORDERS_CLIENT_SECRET);
   assert.equal(issued.status, 200, JSON.stringify(issued.body));
   assert.equal(issued.body.expires_in, 300);
   const auth = bearer(issued.body.access_token);
-  const booking = new TokenVerifier(issuer(), 'eventflow-booking');
-  assert.ok((await booking.service(auth, 'eventflow-payments', 'booking-payments')).subject);
+  const reservations = new TokenVerifier(issuer(), 'eventflow-reservations');
+  const payments = new TokenVerifier(issuer(), 'eventflow-payments');
+  assert.ok((await reservations.service(auth, 'eventflow-orders', 'reservations-payment')).subject);
+  assert.ok((await payments.service(auth, 'eventflow-orders', 'payments-start')).subject);
   // Un token di servizio non vale come utente, né per un altro destinatario o permesso.
-  await assert.rejects(booking.user(auth));
+  await assert.rejects(reservations.user(auth));
   await assert.rejects(
     new TokenVerifier(issuer(), 'eventflow-events').service(
       auth,
-      'eventflow-payments',
-      'booking-payments',
+      'eventflow-orders',
+      'reservations-payment',
     ),
   );
   // Il catalogo non risponde più a domande sui permessi: il suo "client" non esiste più (4b).
@@ -169,8 +171,8 @@ test('servizi: token con il solo permesso e il solo destinatario previsti', asyn
 });
 
 test('servizi: segreto sbagliato o servizio sconosciuto rifiutati', async () => {
-  assert.equal((await serviceToken('eventflow-payments', 'x'.repeat(64))).status, 401);
-  assert.equal((await serviceToken('sconosciuto', process.env.PAYMENTS_CLIENT_SECRET)).status, 401);
+  assert.equal((await serviceToken('eventflow-orders', 'x'.repeat(64))).status, 401);
+  assert.equal((await serviceToken('sconosciuto', process.env.ORDERS_CLIENT_SECRET)).status, 401);
   assert.equal((await serviceToken('constructor', 'x')).status, 401);
 });
 
@@ -178,10 +180,10 @@ test('un token d’utente non vale come token di servizio', async () => {
   const user = demoUser('outsider');
   const { token } = await userToken((await signIn(user.email, user.password)).cookie);
   await assert.rejects(
-    new TokenVerifier(issuer(), 'eventflow-booking').service(
+    new TokenVerifier(issuer(), 'eventflow-reservations').service(
       bearer(token),
-      'eventflow-payments',
-      'booking-payments',
+      'eventflow-orders',
+      'reservations-payment',
     ),
   );
 });
@@ -191,8 +193,8 @@ test('dal gateway i token dei servizi non si possono chiedere', async () => {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({
-      clientId: 'eventflow-payments',
-      clientSecret: process.env.PAYMENTS_CLIENT_SECRET,
+      clientId: 'eventflow-orders',
+      clientSecret: process.env.ORDERS_CLIENT_SECRET,
     }),
   });
   assert.equal(response.status, 404);

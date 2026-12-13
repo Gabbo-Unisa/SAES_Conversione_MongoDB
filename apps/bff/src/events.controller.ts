@@ -8,10 +8,15 @@ import { upstreamUrl } from './upstream-url';
 
 const EVENTS_API_RATE = { scope: 'api', limit: 120 };
 const EVENTS_PROXY_TIMEOUT_MS = 5_000;
+const UNAVAILABLE = {
+  EVENTS: 'Gli eventi non sono disponibili al momento. Riprova più tardi.',
+  ORDERS: 'Gli ordini non sono disponibili al momento. Riprova più tardi.',
+  TICKETS: 'Lo staff degli eventi non è disponibile al momento. Riprova più tardi.',
+};
 
 /**
  * Area di gestori e amministratore: eventi, categorie di evento e ricerca (Event), staff degli
- * eventi (Ticket), ordini dell'organizzatore (Booking). Passano solo le rotte di events.routes.ts.
+ * eventi (Ticket), ordini dell'organizzatore (Order). Passano solo le rotte di events.routes.ts.
  */
 @Controller('api/v1')
 export class EventsController {
@@ -31,16 +36,14 @@ export class EventsController {
     const eventStaff = isEventStaffRoute(request.method, request.path);
     if (!organizerOrder && !eventStaff && !isEventRoute(request.method, request.path))
       throw new ApiError(404, 'NOT_FOUND', 'Percorso non trovato.');
-    const service = organizerOrder
-      ? this.auth.config.BOOKING_URL
-      : eventStaff
-        ? this.auth.config.TICKETS_URL
-        : this.auth.config.EVENTS_URL;
+    const service = organizerOrder ? 'ORDERS' : eventStaff ? 'TICKETS' : 'EVENTS';
+    const unavailable = () => new ApiError(503, `${service}_UNAVAILABLE`, UNAVAILABLE[service]);
     const session = await requireProxySession(this.auth, request, EVENTS_API_RATE);
     let upstream: globalThis.Response;
     const idempotencyKey = request.header('idempotency-key');
     try {
-      upstream = await fetch(upstreamUrl(service, request.path, request.originalUrl), {
+      const base = this.auth.config[`${service}_URL`];
+      upstream = await fetch(upstreamUrl(base, request.path, request.originalUrl), {
         method: request.method,
         headers: {
           authorization: `Bearer ${session.accessToken}`,
@@ -56,18 +59,9 @@ export class EventsController {
         redirect: 'error',
       });
     } catch {
-      throw new ApiError(
-        503,
-        'EVENTS_UNAVAILABLE',
-        'Gli eventi non sono disponibili al momento. Riprova più tardi.',
-      );
+      throw unavailable();
     }
-    if (upstream.status >= 500)
-      throw new ApiError(
-        503,
-        'EVENTS_UNAVAILABLE',
-        'Gli eventi non sono disponibili al momento. Riprova più tardi.',
-      );
+    if (upstream.status >= 500) throw unavailable();
     response.setHeader('cache-control', 'no-store');
     response.status(upstream.status).json(await upstream.json());
   }

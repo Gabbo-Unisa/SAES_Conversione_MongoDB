@@ -102,7 +102,7 @@ test('token falsi, scaduti, di altri servizi o di una macchina sono rifiutati', 
     undefined,
     'inventato',
     forged,
-    await events.token('x', { aud: 'eventflow-booking' }),
+    await events.token('x', { aud: 'eventflow-reservations' }),
     await events.token('x', { iss: 'https://altrove.test' }),
     await events.token('x', { azp: 'eventflow-payments' }),
   ]) {

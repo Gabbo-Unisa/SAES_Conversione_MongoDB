@@ -30,7 +30,7 @@ const routes: [string[], RegExp][] = [
 export function isEventRoute(method: string, path: string) {
   return routes.some(([methods, pattern]) => methods.includes(method) && pattern.test(path));
 }
-// Gli ordini dell'organizzatore (UC-REP-01) sono di Booking. I rimborsi non ci sono più (passo 4a).
+// Gli ordini dell'organizzatore (UC-REP-01) sono di Order.
 export function isOrganizerOrderRoute(method: string, path: string) {
   return method === 'GET' && new RegExp(`^${org}/events/${uuid}/orders$`).test(path);
 }

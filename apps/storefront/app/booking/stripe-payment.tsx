@@ -60,19 +60,29 @@ function Form({ id, amountMinor, refresh }: Pick<Props, 'id' | 'amountMinor' | '
     active.current = true;
     setBusy(true);
     setNotice('');
+    // Il pagamento presso Stripe è sempre lo stesso: riprovare non fa pagare due volte.
+    const unlock = (message: string) => {
+      setNotice(message);
+      active.current = false;
+      setBusy(false);
+    };
+    const uncertain =
+      'Nessuna risposta certa. Verifico l’esito sul server: se il pulsante resta attivo puoi riprovare, non si paga due volte.';
     try {
       const result = await stripe.confirmPayment({
         elements,
         confirmParams: { return_url: `${location.origin}/orders/${id}` },
         redirect: 'if_required',
       });
-      if (result.error?.type === 'card_error' || result.error?.type === 'validation_error') {
-        setNotice(result.error.message ?? 'Controlla i dati della carta.');
-        active.current = false;
-        setBusy(false);
-      } else setNotice('Verifico l’esito sul server. Non pagare di nuovo.');
+      if (result.error?.type === 'validation_error')
+        unlock(result.error.message ?? 'Controlla i dati della carta.');
+      else if (result.error?.type === 'card_error')
+        // Una carta rifiutata chiude questo tentativo: si riprova dalla prenotazione (UC-ACQ-03, 6b).
+        setNotice(result.error.message ?? 'Pagamento rifiutato.');
+      else if (result.error) unlock(uncertain);
+      else setNotice('Verifico l’esito sul server. Non pagare di nuovo.');
     } catch {
-      setNotice('Nessuna risposta. Verifico l’esito sul server; non pagare di nuovo.');
+      unlock(uncertain);
     } finally {
       refresh();
     }

@@ -1,127 +1,97 @@
+/**
+ * Stripe in modalità test: il servizio Payment vero contro un finto server che risponde come
+ * Stripe. Le prove con Stripe vero si fanno a mano (docs/STRIPE.md).
+ */
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { before, after, test } from 'node:test';
-import { createApplication } from '../../packages/service-runtime/dist/index.js';
-import { stripeContract } from '../helpers/stripe-contract.mjs';
-import { paymentsDatabase } from '../helpers/payments-database.mjs';
-import { cleanBroker } from '../helpers/broker.mjs';
-import { StripePaymentProvider } from '../../services/payments/dist/providers/stripe.js';
+import { after, before, beforeEach, test } from 'node:test';
+import { readPaymentsConfig } from '../../services/payments/dist/config.js';
 import {
   ProviderMismatch,
   ProviderUnavailable,
 } from '../../services/payments/dist/providers/provider.js';
-import { AppModule } from '../../services/payments/dist/app.module.js';
-import { Reconciler } from '../../services/payments/dist/reconciler.js';
+import { StripePaymentProvider } from '../../services/payments/dist/providers/stripe.js';
 import { ProcessWebhooks } from '../../services/payments/dist/webhooks/process.js';
-import { readPaymentsConfig } from '../../services/payments/dist/config.js';
-import { CreateAttempt } from '../../services/payments/dist/attempts/create.js';
-import { ReadPayment } from '../../services/payments/dist/attempts/read.js';
+import { paymentsService } from '../helpers/payments-service.mjs';
+import { stripeContract } from '../helpers/stripe-contract.mjs';
 
-let fixture, provider, persistence, app, origin;
-// The recording contains only non-identifying fields observed in the real sandbox.
+// Registrazione di una risposta vera di Stripe, senza dati personali.
 const recorded = JSON.parse(
   readFileSync(new URL('./fixtures/stripe-sandbox-contract.json', import.meta.url), 'utf8'),
 );
-const namespace = `eventflow-test-${randomUUID()}`;
+let stripe, provider, service;
 before(async () => {
-  fixture = await stripeContract();
-  provider = new StripePaymentProvider(fixture.secret, fixture.signingSecret, fixture.client);
-  persistence = await paymentsDatabase();
-  const module = AppModule.configure({
-    PAYMENTS_DATABASE_URL: persistence.url,
-    AMQP_URL: process.env.AMQP_URL,
-    MESSAGE_NAMESPACE: namespace,
-    IDENTITY_ISSUER: process.env.IDENTITY_ISSUER,
-    BOOKING_URL: 'http://127.0.0.1:1',
-    PAYMENTS_CLIENT_SECRET: 'synthetic-machine-identity-secret',
+  stripe = await stripeContract();
+  provider = new StripePaymentProvider(stripe.secret, stripe.signingSecret, stripe.client);
+  service = await paymentsService({
+    provider,
     PAYMENT_PROVIDER: 'stripe',
-    STRIPE_SECRET_KEY: fixture.secret,
+    STRIPE_SECRET_KEY: stripe.secret,
     STRIPE_PUBLISHABLE_KEY: 'pk_test_synthetic',
-    STRIPE_WEBHOOK_SECRET: fixture.signingSecret,
+    STRIPE_WEBHOOK_SECRET: stripe.signingSecret,
   });
-  module.providers.find((p) => p.provide === 'PAYMENT_PROVIDER').useFactory = () => provider;
-  app = await createApplication(module, { rawBody: true });
-  app.useLogger(false);
-  await app.listen(0, '127.0.0.1');
-  origin = await app.getUrl();
-  await app.get(Reconciler).stop();
 });
+beforeEach(() => stripe.reset());
 after(async () => {
-  await app?.close();
-  await persistence?.close();
-  await fixture?.close();
-  await cleanBroker(namespace);
+  await service?.close();
+  await stripe?.close();
 });
 
-test('buyer payment status exposes only the sandbox publishable key and checks ownership', async (t) => {
-  const attempt = await persistence.db.paymentAttempt.create({
-    data: {
-      id: randomUUID(),
-      orderId: randomUUID(),
-      buyerSubject: 'stripe-buyer',
-      amountMinor: 1500,
-      currency: 'EUR',
-      expiresAt: new Date(Date.now() + 300000),
-      provider: 'stripe',
-    },
-  });
-  t.after(() => persistence.db.paymentAttempt.delete({ where: { id: attempt.id } }));
-  const reader = app.get(ReadPayment);
-  const status = await reader.run(attempt.orderId, 'stripe-buyer');
-  assert.equal(status.publishableKey, 'pk_test_synthetic');
-  assert.equal(status.clientSecret, null);
-  assert.equal(status.canPay, false);
-  assert.equal(JSON.stringify(status).includes(fixture.secret), false);
-  await assert.rejects(
-    reader.run(attempt.orderId, 'other-buyer'),
-    (error) => error.getStatus() === 404,
-  );
+const input = () => ({
+  orderId: randomUUID(),
+  attemptId: randomUUID(),
+  amountMinor: 1500,
+  currency: 'EUR',
 });
 
-test('Stripe request contract pins API version, card and PayPal methods, authoritative price and stable keys', async () => {
-  const first = await provider.create(fixture.input),
-    second = await provider.create(fixture.input);
-  assert.deepEqual(first, second);
-  const requests = fixture.state.requests.slice(-2);
-  assert.equal(requests[0].key, `eventflow:payment:${fixture.input.attemptId}`);
+test('la richiesta a Stripe: versione, metodi, importo del server e chiave sempre uguale', async () => {
+  const order = input();
+  const first = await provider.create(order);
+  assert.deepEqual(await provider.create(order), first);
+  assert.equal(first.status, 'requires_action');
+  const requests = stripe.state.requests.slice(-2);
+  assert.equal(requests[0].key, `eventflow:payment:${order.attemptId}`);
   assert.equal(requests[1].key, requests[0].key);
   assert.equal(requests[0].version, recorded.apiVersion);
-  assert.equal(requests[0].fields.amount, String(fixture.input.amountMinor));
+  assert.equal(requests[0].fields.amount, '1500');
   assert.equal(requests[0].fields.currency, 'eur');
   assert.deepEqual(
     Object.entries(requests[0].fields)
-      .filter(([k]) => k.startsWith('allowed_payment_method_types'))
-      .map(([, v]) => v),
+      .filter(([name]) => name.startsWith('allowed_payment_method_types'))
+      .map(([, value]) => value),
     ['card', 'paypal'],
   );
   assert.equal(requests[0].fields.capture_method, 'automatic');
-  assert.equal(requests[0].fields['metadata[orderId]'], fixture.input.orderId);
+  assert.equal(requests[0].fields['metadata[orderId]'], order.orderId);
 });
 
-test('a Stripe payment may offer card and PayPal, never other methods', async () => {
-  const payment = fixture.state.payment;
-  const methods = payment.payment_method_types;
-  payment.payment_method_types = ['card', 'paypal'];
-  assert.equal((await provider.retrieve(payment.id)).id, payment.id);
-  payment.payment_method_types = ['paypal'];
-  assert.equal((await provider.retrieve(payment.id)).id, payment.id);
-  payment.payment_method_types = ['card', 'klarna'];
-  await assert.rejects(provider.retrieve(payment.id), ProviderMismatch);
-  payment.payment_method_types = [];
-  await assert.rejects(provider.retrieve(payment.id), ProviderMismatch);
-  payment.payment_method_types = methods;
+test('si accettano solo carta e PayPal, importo completo e modalità test', async () => {
+  const { id } = await provider.create(input());
+  const refused = async (changes, error = ProviderMismatch) => {
+    const payment = stripe.payment(id);
+    const original = { ...payment };
+    Object.assign(payment, changes);
+    await assert.rejects(provider.retrieve(id), error);
+    Object.assign(payment, original);
+  };
+  stripe.payment(id).payment_method_types = ['paypal'];
+  assert.equal((await provider.retrieve(id)).id, id);
+  await refused({ payment_method_types: ['card', 'klarna'] });
+  await refused({ payment_method_types: [] });
+  await refused({ status: 'succeeded', amount_received: 1 });
+  await refused({ livemode: true });
+  await refused({ currency: 'usd' });
+  await refused({ metadata: {} });
+  stripe.state.failRequest = true;
+  await assert.rejects(provider.retrieve(id), ProviderUnavailable);
 });
 
-test('cancel race re-reads provider truth; invalid success, live mode and transport failure never become success', async () => {
-  fixture.state.failCancel = true;
-  fixture.state.payment.status = 'processing';
-  assert.equal((await provider.cancel(fixture.state.payment.id)).status, 'processing');
-  fixture.state.payment.status = 'succeeded';
-  await assert.rejects(provider.retrieve(fixture.state.payment.id), ProviderMismatch);
-  fixture.state.payment.amount_received = fixture.input.amountMinor;
-  assert.equal((await provider.cancel(fixture.state.payment.id)).status, 'succeeded');
-  const payment = fixture.state.payment;
+test('un pagamento riuscito ha la stessa forma di quello registrato da Stripe vero', async () => {
+  const { id } = await provider.create(input());
+  stripe.succeed(id);
+  const payment = stripe.payment(id);
+  assert.equal((await provider.retrieve(id)).status, 'succeeded');
   assert.deepEqual(
     {
       object: payment.object,
@@ -135,145 +105,163 @@ test('cancel race re-reads provider truth; invalid success, live mode and transp
     },
     recorded.payment,
   );
-  fixture.state.payment.livemode = true;
-  await assert.rejects(provider.retrieve(fixture.state.payment.id), ProviderMismatch);
-  fixture.state.payment.livemode = false;
-  fixture.state.failRequest = true;
-  await assert.rejects(provider.retrieve(fixture.state.payment.id), ProviderUnavailable);
-  fixture.state.failRequest = false;
 });
 
-test('refunds use a stable operation key and discovery refuses unrelated refunds', async () => {
-  const input = {
-    operationId: randomUUID(),
-    paymentId: fixture.state.payment.id,
-    amountMinor: fixture.input.amountMinor,
-  };
-  assert.equal(await provider.findRefund(input), null);
-  const result = await provider.refund(input);
-  assert.equal(result.status, 'succeeded');
-  const refund = fixture.state.refunds[0];
+test('il cliente riceve solo la chiave pubblica e il codice del suo pagamento', async () => {
+  const order = await service.payable();
+  const { body } = await service.status(order);
+  assert.equal(body.canPay, true);
+  assert.equal(body.publishableKey, 'pk_test_synthetic');
+  assert.match(body.clientSecret, /^synthetic-/);
+  assert.equal(JSON.stringify(body).includes(stripe.secret), false);
+  assert.equal(JSON.stringify(body).includes(stripe.signingSecret), false);
+  const stranger = { ...order, token: await service.buyer('un-altro-cliente') };
+  assert.equal((await service.status(stranger)).status, 404);
+  // Scegliere l'esito si può solo con il pagamento simulato.
+  assert.equal((await service.confirm(order, 'success')).status, 404);
+});
+
+test('carta rifiutata: il pagamento si chiude su Stripe e l’esito è Rifiutato (6b)', async () => {
+  const order = await service.payable();
+  const { providerPaymentId: id } = await service.stored(order);
+  // Finché il cliente non ha provato, «requires_payment_method» vuol dire solo «da pagare».
+  await service.process(order);
+  assert.equal((await service.stored(order)).state, 'DA_PAGARE');
+  stripe.payment(id).last_payment_error = { type: 'card_error', code: 'card_declined' };
+  await service.process(order);
+  assert.equal(stripe.payment(id).status, 'canceled');
+  assert.equal((await service.stored(order)).state, 'RIFIUTATO');
+  const outcomes = await service.messages(order.orderId);
   assert.deepEqual(
-    {
-      object: refund.object,
-      status: refund.status,
-      currency: refund.currency,
-      metadataKeys: Object.keys(refund.metadata).sort(),
-    },
-    recorded.refund,
-  );
-  assert.equal(fixture.state.requests.at(-1).key, `eventflow:refund:${input.operationId}`);
-  assert.deepEqual(await provider.findRefund(input), result);
-  await assert.rejects(
-    provider.findRefund({ ...input, operationId: randomUUID() }),
-    ProviderMismatch,
+    outcomes.map(({ data }) => data.outcome),
+    ['RIFIUTATO'],
   );
 });
 
-const event = (overrides = {}) => ({
+test('se Stripe non riesce a chiudere il pagamento, nessun esito finché non è certo', async () => {
+  const order = await service.payable();
+  const { providerPaymentId: id } = await service.stored(order);
+  stripe.payment(id).last_payment_error = { type: 'card_error', code: 'card_declined' };
+  stripe.state.failCancel = true;
+  for (let i = 0; i < 2; i++) {
+    await service.process(order);
+    // Su Stripe si può ancora pagare: dire «rifiutato» adesso libererebbe la prenotazione.
+    assert.equal((await service.stored(order)).state, 'DA_PAGARE');
+    assert.deepEqual(await service.messages(order.orderId), []);
+  }
+  stripe.state.failCancel = false;
+  await service.process(order);
+  assert.equal(stripe.payment(id).status, 'canceled');
+  assert.equal((await service.stored(order)).state, 'RIFIUTATO');
+  assert.equal((await service.messages(order.orderId)).length, 1);
+});
+
+test('una seconda carta accettata mentre si chiudeva il rifiuto: vale il pagamento', async () => {
+  const order = await service.payable();
+  const { providerPaymentId: id } = await service.stored(order);
+  stripe.payment(id).last_payment_error = { type: 'card_error', code: 'card_declined' };
+  // Stripe rifiuta la chiusura perché nel frattempo il pagamento è riuscito.
+  stripe.state.onCancel = () => stripe.succeed(id);
+  await service.process(order);
+  assert.equal((await service.stored(order)).state, 'ACCETTATO');
+  const [outcome] = await service.messages(order.orderId);
+  assert.equal(outcome.data.outcome, 'ACCETTATO');
+});
+
+const event = (id, overrides = {}) => ({
   id: `evt_${randomUUID().replaceAll('-', '')}`,
   object: 'event',
   livemode: false,
   type: 'payment_intent.succeeded',
-  data: { object: fixture.state.payment },
+  data: { object: { ...stripe.payment(id) } },
   ...overrides,
 });
-async function send(raw, signature = fixture.sign(raw)) {
-  return fetch(origin + '/api/v1/webhooks/stripe', {
+const send = (raw, signature = stripe.sign(raw)) =>
+  fetch(`${service.origin}/api/v1/webhooks/stripe`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'stripe-signature': signature },
     body: raw,
   });
-}
 
-test('webhook verifies exact raw bytes, timestamp and sandbox before durable acknowledgement', async () => {
-  const payload = JSON.stringify(event(), null, 2);
-  assert.equal((await send(payload, 'forged')).status, 400);
-  assert.equal((await send(payload + ' ', fixture.sign(payload))).status, 400);
-  assert.equal(
-    (await send(payload, fixture.sign(payload, Math.floor(Date.now() / 1000) - 600))).status,
-    400,
-  );
-  assert.equal((await send(JSON.stringify(event({ livemode: true })))).status, 400);
-  assert.equal((await send(JSON.stringify(event({ account: 'acct_untrusted' })))).status, 400);
-  assert.equal((await send(JSON.stringify(event({ type: 'customer.created' })))).status, 400);
-  assert.equal(await persistence.db.providerWebhook.count(), 0);
-  const duplicates = await Promise.all(Array.from({ length: 12 }, () => send(payload)));
-  assert.ok(duplicates.every((response) => response.status === 200));
-  assert.equal((await send(payload)).status, 200);
-  const rows = await persistence.db.providerWebhook.findMany();
-  assert.equal(rows.length, 1);
-  assert.equal(rows[0].processedAt, null);
-  assert.ok(!JSON.stringify(rows).includes('synthetic-client-secret'));
-  assert.equal(await persistence.db.outbox.count(), 0);
+test('notifiche: contano la firma sul testo esatto, l’ora e la modalità test', async () => {
+  const { id } = await provider.create(input());
+  const payload = JSON.stringify(event(id), null, 2);
+  const status = async (...args) => (await send(...args)).status;
+  assert.equal(await status(payload, 'forged'), 400);
+  assert.equal(await status(payload + ' ', stripe.sign(payload)), 400);
+  const old = Math.floor(Date.now() / 1000) - 600;
+  assert.equal(await status(payload, stripe.sign(payload, old)), 400);
+  assert.equal(await status(JSON.stringify(event(id, { livemode: true }))), 400);
+  assert.equal(await status(JSON.stringify(event(id, { account: 'acct_untrusted' }))), 400);
+  // Firmata ma su un altro argomento: si risponde di sì, così Stripe non la rimanda, e si ignora.
+  assert.equal(await status(JSON.stringify(event(id, { type: 'customer.created' }))), 200);
+  assert.equal(await service.data.webhooks.countDocuments(), 0);
+
+  const repeated = await Promise.all(Array.from({ length: 12 }, () => status(payload)));
+  assert.ok(repeated.every((value) => value === 200));
+  const saved = await service.data.webhooks.find().toArray();
+  assert.equal(saved.length, 1);
+  assert.equal(JSON.stringify(saved).includes('synthetic-'), false);
   const changed = JSON.parse(payload);
   changed.data.object.id = 'pi_different';
-  assert.equal((await send(JSON.stringify(changed))).status, 400);
-});
+  assert.equal(await status(JSON.stringify(changed)), 400);
 
-test('an unknown signed payment becomes a review receipt without creating an attempt or a success event', async () => {
-  await app.get(ProcessWebhooks).run();
-  const receipt = await persistence.db.providerWebhook.findFirst();
+  // Un pagamento che non conosciamo si mette da parte, senza inventare un ordine pagato.
+  await service.app.get(ProcessWebhooks).run();
+  const receipt = await service.data.webhooks.findOne();
   assert.equal(receipt.reviewCode, 'UNKNOWN_OR_MISMATCHED_PAYMENT');
   assert.ok(receipt.processedAt);
-  assert.equal(await persistence.db.paymentAttempt.count(), 0);
-  assert.equal(await persistence.db.outbox.count(), 0);
 });
 
-test('live keys and incomplete Stripe configuration are rejected at startup', () => {
+test('una notifica sveglia il tentativo, ma lo stato si legge da Stripe', async () => {
+  const order = await service.payable();
+  const { providerPaymentId: id } = await service.stored(order);
+  const webhooks = service.app.get(ProcessWebhooks);
+  // La notifica dice «riuscito», Stripe dice ancora «da pagare»: non vale la notifica.
+  assert.equal((await send(JSON.stringify(event(id)))).status, 200);
+  await webhooks.run();
+  assert.equal(await service.processor.run(order.attemptId), true);
+  assert.equal((await service.stored(order)).state, 'DA_PAGARE');
+
+  stripe.succeed(id);
+  assert.equal((await send(JSON.stringify(event(id)))).status, 200);
+  await webhooks.run();
+  assert.equal(await service.processor.run(order.attemptId), true);
+  assert.equal((await service.stored(order)).state, 'ACCETTATO');
+  assert.equal((await service.messages(order.orderId)).length, 1);
+});
+
+test('Stripe irraggiungibile: la notifica si riprova, poi si mette da parte', async () => {
+  const { id } = await provider.create(input());
+  const body = event(id);
+  assert.equal((await send(JSON.stringify(body))).status, 200);
+  stripe.state.failRequest = true;
+  const webhooks = service.app.get(ProcessWebhooks);
+  const again = { $set: { nextRunAt: new Date(0) } };
+  for (let failures = 1; failures <= 8; failures++) {
+    await service.data.webhooks.updateOne({ _id: body.id }, again);
+    await webhooks.run();
+    const saved = await service.data.webhooks.findOne({ _id: body.id });
+    assert.equal(saved.failures, failures);
+    assert.equal(saved.reviewCode, failures < 8 ? null : 'RETRY_LIMIT');
+  }
+});
+
+test('importi sotto il minimo di Stripe, chiavi vere e configurazione incompleta: rifiutati', async () => {
+  const small = await service.start(service.input({ amountMinor: 49 }));
+  assert.equal(small.status, 422);
+  assert.equal(small.body.code, 'PAYMENT_AMOUNT_UNSUPPORTED');
+
   const base = {
     ...process.env,
+    PAYMENTS_MONGODB_URL: 'mongodb://esempio/prova',
+    IDENTITY_ISSUER: 'http://127.0.0.1:1',
     PAYMENT_PROVIDER: 'stripe',
-    STRIPE_SECRET_KEY: fixture.secret,
-    STRIPE_WEBHOOK_SECRET: fixture.signingSecret,
+    STRIPE_SECRET_KEY: stripe.secret,
+    STRIPE_WEBHOOK_SECRET: stripe.signingSecret,
     STRIPE_PUBLISHABLE_KEY: 'pk_test_synthetic',
   };
   assert.equal(readPaymentsConfig(base).PAYMENT_PROVIDER, 'stripe');
   assert.throws(() => readPaymentsConfig({ ...base, STRIPE_SECRET_KEY: 'sk_live_forbidden' }));
   assert.throws(() => readPaymentsConfig({ ...base, STRIPE_WEBHOOK_SECRET: '' }));
-});
-
-test('webhook API lookup recovers a lost provider ID after key expiry without trusting webhook success', async () => {
-  await persistence.db.paymentAttempt.create({
-    data: {
-      id: fixture.input.attemptId,
-      orderId: fixture.input.orderId,
-      buyerSubject: 'synthetic-buyer',
-      amountMinor: fixture.input.amountMinor,
-      currency: 'EUR',
-      provider: 'stripe',
-      authorized: true,
-      expiresAt: new Date(Date.now() - 1000),
-      createdAt: new Date(Date.now() - 24 * 3600_000),
-      state: 'NEEDS_RECONCILIATION',
-    },
-  });
-  assert.equal((await send(JSON.stringify(event()))).status, 200);
-  await app.get(ProcessWebhooks).run();
-  const attempt = await persistence.db.paymentAttempt.findUnique({
-    where: { id: fixture.input.attemptId },
-  });
-  assert.equal(attempt.providerPaymentId, fixture.state.payment.id);
-  assert.equal(attempt.successPublished, false);
-  assert.equal(attempt.state, 'NEEDS_RECONCILIATION');
-  assert.equal(await persistence.db.outbox.count(), 0);
-});
-
-test('unsupported small Stripe amounts are rejected before creating a durable attempt', async () => {
-  const orderId = randomUUID();
-  const snapshot = {
-    orderId,
-    buyerSubject: 'buyer',
-    amountMinor: 1,
-    currency: 'EUR',
-    state: 'HELD',
-    expiresAt: new Date(Date.now() + 600000).toISOString(),
-    serverNow: new Date().toISOString(),
-  };
-  const create = new CreateAttempt(persistence.db, { buyerOrder: async () => snapshot }, provider);
-  await assert.rejects(
-    create.run('buyer', orderId, randomUUID(), 'synthetic'),
-    (error) => error.getStatus() === 422,
-  );
-  assert.equal(await persistence.db.paymentAttempt.count({ where: { orderId } }), 0);
 });

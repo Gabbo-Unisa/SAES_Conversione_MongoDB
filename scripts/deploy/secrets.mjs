@@ -25,7 +25,8 @@ const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(site.hostname);
 const hex = (bytes) => randomBytes(bytes).toString('hex');
 const generators = {
   POSTGRES_ADMIN_PASSWORD: () => hex(24),
-  // Il vecchio catalogo su PostgreSQL: letto una volta da services/events (passo 4b).
+  // I vecchi database su PostgreSQL: i servizi nuovi li leggono una volta sola, per trasferire i
+  // dati già presenti (passi 4a, 4b e 4c). Spariranno con il passo 5.
   CATALOG_DB_PASSWORD: () => hex(24),
   BOOKING_DB_PASSWORD: () => hex(24),
   PAYMENTS_DB_PASSWORD: () => hex(24),
@@ -35,17 +36,19 @@ const generators = {
   S3_SECRET_KEY: () => hex(24),
   // Better Auth (Identity): cifra le chiavi private dei token e firma i cookie di sessione.
   BETTER_AUTH_SECRET: () => hex(32),
-  PAYMENTS_CLIENT_SECRET: () => hex(32),
-  PAYMENTS_OPERATOR_SECRET: () => hex(32),
+  ORDERS_CLIENT_SECRET: () => hex(32),
   TICKET_DELIVERY_CLIENT_SECRET: () => hex(32),
   TICKET_QR_KEYS: () => `v1:${hex(32)}`,
-  BOOKING_CONTACT_KEY: () => hex(32),
+  // Cifra nome, cognome ed email di chi compra. Se c'era Booking si riusa la sua chiave: serve per
+  // leggere i contatti degli ordini già fatti.
+  ORDERS_CONTACT_KEY: () => secrets.BOOKING_CONTACT_KEY ?? hex(32),
   // MongoDB: amministratore, un utente per ogni servizio e la chiave comune delle copie
   // (caratteri base64, al massimo 1024: 756 byte diventano 1008 caratteri).
   MONGO_ROOT_PASSWORD: () => hex(24),
   IDENTITY_MONGO_PASSWORD: () => hex(24),
   EVENTS_MONGO_PASSWORD: () => hex(24),
-  BOOKING_MONGO_PASSWORD: () => hex(24),
+  RESERVATIONS_MONGO_PASSWORD: () => hex(24),
+  ORDERS_MONGO_PASSWORD: () => hex(24),
   PAYMENTS_MONGO_PASSWORD: () => hex(24),
   TICKETS_MONGO_PASSWORD: () => hex(24),
   BFF_MONGO_PASSWORD: () => hex(24),
@@ -128,9 +131,10 @@ const services = {
   HOST: '0.0.0.0',
   BFF_URL: 'http://bff:4000',
   EVENTS_URL: 'http://events:4001',
-  BOOKING_URL: 'http://booking:4002',
+  RESERVATIONS_URL: 'http://reservations:4002',
   PAYMENTS_URL: 'http://payments:4003',
   TICKETS_URL: 'http://tickets:4004',
+  ORDERS_URL: 'http://orders:4006',
   CATALOG_DATABASE_URL: database('catalog'),
   BOOKING_DATABASE_URL: database('booking'),
   PAYMENTS_DATABASE_URL: database('payments'),
@@ -139,7 +143,8 @@ const services = {
   MONGO_REPLICA_SET: mongoReplicaSet,
   IDENTITY_MONGODB_URL: mongo('identity'),
   EVENTS_MONGODB_URL: mongo('events'),
-  BOOKING_MONGODB_URL: mongo('booking'),
+  RESERVATIONS_MONGODB_URL: mongo('reservations'),
+  ORDERS_MONGODB_URL: mongo('orders'),
   PAYMENTS_MONGODB_URL: mongo('payments'),
   TICKETS_MONGODB_URL: mongo('tickets'),
   BFF_MONGODB_URL: mongo('bff'),
@@ -150,11 +155,10 @@ const services = {
   MAILPIT_SMTP_HOST: 'mailpit',
   MAILPIT_SMTP_PORT: '1025',
   BETTER_AUTH_SECRET: secrets.BETTER_AUTH_SECRET,
-  PAYMENTS_CLIENT_SECRET: secrets.PAYMENTS_CLIENT_SECRET,
-  PAYMENTS_OPERATOR_SECRET: secrets.PAYMENTS_OPERATOR_SECRET,
+  ORDERS_CLIENT_SECRET: secrets.ORDERS_CLIENT_SECRET,
   TICKET_DELIVERY_CLIENT_SECRET: secrets.TICKET_DELIVERY_CLIENT_SECRET,
   TICKET_QR_KEYS: secrets.TICKET_QR_KEYS,
-  BOOKING_CONTACT_KEY: secrets.BOOKING_CONTACT_KEY,
+  ORDERS_CONTACT_KEY: secrets.ORDERS_CONTACT_KEY,
   // Facoltative, dal file .env accanto a compose.yaml: vedi docs/DEPLOY.md.
   ...optional('GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET'),
   ...stripe,

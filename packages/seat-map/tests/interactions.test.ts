@@ -54,7 +54,7 @@ function setup(edit = false) {
         categoryId: 'main',
         categoryName: 'Platea',
         priceMinor: 1500,
-        state: 'AVAILABLE',
+        state: 'LIBERO',
       })),
       selectedIds: [],
       onSelect,
@@ -160,7 +160,7 @@ describe('pointer interactions', () => {
   });
   it('allows disabled chairs to be selected only in editor mode', () => {
     const { host, state, onSelect, first } = setup();
-    state.props.seats[0]!.state = 'DISABLED';
+    state.props.seats[0]!.state = 'DISATTIVATO';
     host.pointer('pointerdown', first.x, first.y);
     host.pointer('pointerup', first.x, first.y);
     expect(onSelect).not.toHaveBeenCalled();

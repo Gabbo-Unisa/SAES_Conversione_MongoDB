@@ -1,4 +1,4 @@
-/** UC-EVT-04: controlli, riepilogo, pubblicazione e risposte di Booking (qui simulate). */
+/** UC-EVT-04: controlli, riepilogo, pubblicazione e risposte di Reservation (qui simulate). */
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
@@ -20,11 +20,11 @@ const check = (draft) => events.ok(`${draft.path}/publication`, owner.auth);
 const publish = (draft, revision = draft.revision) =>
   events.request(`${draft.path}/publication`, owner.auth, 'POST', { revision });
 const stored = async (id) => (await events.data.events.findOne({ _id: id })).publication;
-/** Booking rifiuta la messa in vendita. */
+/** Reservation rifiuta la messa in vendita. */
 async function refuse(id, causationId) {
   const { version, requestId, snapshotHash } = await stored(id);
   await events.messages.handle({
-    ...message('booking', 'SaleProvisionFailed.v1', id, version, {
+    ...message('reservations', 'SaleProvisionFailed.v1', id, version, {
       snapshotHash,
       code: 'SNAPSHOT_CONFLICT',
     }),
@@ -92,7 +92,7 @@ test('vale solo la revisione letta nel riepilogo: se la bozza cambia si ripete (
   assert.equal(await requests(draft.id), 0);
 });
 
-test('la pubblicazione è confermata da Booking; richieste e conferme ripetute non contano', async () => {
+test('la pubblicazione è confermata da Reservation; richieste e conferme ripetute non contano', async () => {
   const draft = await events.readyDraft(owner);
   const results = await Promise.all([publish(draft), publish(draft), publish(draft)]);
   assert.ok(results.every(({ status, body }) => status === 201 && body.state === 'PROVISIONING'));
@@ -100,7 +100,7 @@ test('la pubblicazione è confermata da Booking; richieste e conferme ripetute n
   const { data } = await events.provisionRequest(draft.id);
   assert.equal(data.seats.length, 5);
   assert.equal('admissionStartsAt' in data, false);
-  // Finché Booking non conferma, il pubblico non vede niente.
+  // Finché Reservation non conferma, il pubblico non vede niente.
   assert.equal((await events.request(`/api/v1/events/${draft.id}`)).status, 404);
   assert.equal((await events.ok(draft.path, owner.auth)).state, 'BOZZA');
   const frozen = await events.request(`${draft.path}/configuration`, owner.auth, 'PUT', {
@@ -122,7 +122,7 @@ test('una conferma per altri posti o da un altro servizio è respinta', async ()
   const confirmation = (producer, snapshotHash) =>
     message(producer, 'SaleProvisioned.v1', draft.id, 1, { snapshotHash });
   const { snapshotHash } = await stored(draft.id);
-  await assert.rejects(events.messages.handle(confirmation('booking', 'a'.repeat(64))));
+  await assert.rejects(events.messages.handle(confirmation('reservations', 'a'.repeat(64))));
   await assert.rejects(events.messages.handle(confirmation('payments', snapshotHash)));
   assert.equal((await stored(draft.id)).state, 'PROVISIONING');
 });
@@ -175,7 +175,7 @@ test('sospensione e ripresa della vendita: vale solo l’ultimo comando', async 
     events.request(`${live.path}/availability`, owner.auth, 'PUT', { paused, expectedVersion });
   const acknowledge = (commandVersion, paused) =>
     events.messages.handle(
-      message('booking', 'SaleAvailabilityChanged.v1', live.id, 1, { commandVersion, paused }),
+      message('reservations', 'SaleAvailabilityChanged.v1', live.id, 1, { commandVersion, paused }),
     );
   const first = await change(true, 0);
   assert.equal(first.status, 200);

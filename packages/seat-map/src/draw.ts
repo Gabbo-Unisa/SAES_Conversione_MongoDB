@@ -57,10 +57,10 @@ const SECTOR_COLOR = 0x2563eb;
 const HOVER_COLOR = 0x1d4ed8;
 
 function seatColor(info: MapSeat | undefined, colors: Map<string, number>) {
-  if (info?.state === 'AVAILABLE')
+  if (info?.state === 'LIBERO')
     return colors.get(info.categoryId) ?? categoryColor(info.categoryId);
-  if (info?.state === 'HELD') return HELD_COLOR;
-  if (info?.state === 'SOLD') return SOLD_COLOR;
+  if (info?.state === 'RISERVATO') return HELD_COLOR;
+  if (info?.state === 'VENDUTO') return SOLD_COLOR;
   return OFF_COLOR;
 }
 
@@ -229,7 +229,7 @@ function buildWorld(props: VenueMapViewProps, dot: Texture): World {
     const group = new Container();
     group.position.set(seat.x, seat.y);
     group.rotation = (seat.rotation * Math.PI) / 180;
-    const available = info?.state === 'AVAILABLE';
+    const available = info?.state === 'LIBERO';
     const graphic = new Graphics()
       .circle(0, 0, seatRadius)
       .fill(seatColor(info, colors))
@@ -238,7 +238,7 @@ function buildWorld(props: VenueMapViewProps, dot: Texture): World {
         width: selected.has(seat.seatId) ? 4 : 1,
       });
     graphic.moveTo(-6, -10).lineTo(6, -10).stroke({ color: 0xffffff, width: 2 });
-    if (info?.state === 'SOLD' || info?.state === 'DISABLED')
+    if (info?.state === 'VENDUTO' || info?.state === 'DISATTIVATO')
       graphic
         .moveTo(-5, -4)
         .lineTo(5, 4)

@@ -1,6 +1,6 @@
 /**
  * Il servizio Ticket intero: i messaggi arrivano da RabbitMQ (evento.*, addetto.*,
- * OrderConfirmed.v1) e le richieste passano dalle API, con i token e i ruoli veri. All'avvio la
+ * ordine.pagato) e le richieste passano dalle API, con i token e i ruoli veri. All'avvio la
  * vecchia coda dei rimborsi dei biglietti sparisce.
  * Usa un database MongoDB temporaneo, code RabbitMQ separate e un finto Identity.
  * Si lancia con: docker compose run --rm test-tickets
@@ -14,7 +14,12 @@ import { cleanBroker } from '../helpers/broker.mjs';
 import { eventually } from '../helpers/eventually.mjs';
 import { jsonRequest, testIdentity } from '../helpers/identity.mjs';
 import { ticketsService } from '../helpers/tickets-service.mjs';
-import { randomAccountId, randomStaffCode, schedule } from '../helpers/tickets-world.mjs';
+import {
+  paidOrder,
+  randomAccountId,
+  randomStaffCode,
+  schedule,
+} from '../helpers/tickets-world.mjs';
 
 test(
   'UC-STF-02 e UC-ACS-01/02/03 attraverso le API del servizio',
@@ -68,7 +73,7 @@ test(
         await channel.waitForConfirms();
       };
 
-      // Da Event, da Identity e da Booking, come nel sito.
+      // Da Event, da Identity e da Order, come nel sito.
       const organizerId = randomUUID();
       const eventId = randomUUID();
       const userId = randomAccountId();
@@ -94,23 +99,7 @@ test(
           active: true,
         }),
       );
-      await publish(
-        message('booking', 'OrderConfirmed.v1', orderId, 2, {
-          orderId,
-          attemptId: randomUUID(),
-          providerPaymentId: `fake_${randomUUID()}`,
-          saleId: eventId,
-          organizationId: organizerId,
-          buyerSubject: 'cliente',
-          title: 'Concerto al porto',
-          totalMinor: 3000,
-          currency: 'EUR',
-          confirmedAt: new Date().toISOString(),
-          items: [
-            { seatId: 'A-r1-s1', row: 1, number: 1, categoryName: 'Intero', priceMinor: 3000 },
-          ],
-        }),
-      );
+      await publish(paidOrder(orderId, { eventId, organizerId, buyerSubject: 'cliente' }));
       const { db } = service;
       await eventually(
         async () =>

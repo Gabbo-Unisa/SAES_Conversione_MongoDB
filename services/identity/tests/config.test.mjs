@@ -11,8 +11,7 @@ const env = {
   IDENTITY_ISSUER: 'http://localhost:8080/api/v1/identity',
   AMQP_URL: 'amqp://eventflow:x@rabbitmq:5672',
   BETTER_AUTH_SECRET: secret('a'),
-  PAYMENTS_CLIENT_SECRET: secret('c'),
-  PAYMENTS_OPERATOR_SECRET: secret('d'),
+  ORDERS_CLIENT_SECRET: secret('c'),
   TICKET_DELIVERY_CLIENT_SECRET: secret('e'),
 };
 
@@ -33,18 +32,18 @@ test('i ruoli separati da virgola diventano un elenco', () => {
   assert.deepEqual(parseRoles(null), []);
 });
 
-test('ogni servizio ha un solo permesso e il suo segreto', () => {
+test('ogni servizio ha solo i permessi che gli servono e il suo segreto', () => {
   const clients = serviceClients(readIdentityConfig(env));
-  assert.deepEqual(clients['eventflow-payments'], {
-    secret: secret('c'),
-    roles: ['booking-payments'],
-    audience: ['eventflow-booking'],
+  assert.deepEqual(clients, {
+    'eventflow-orders': {
+      secret: secret('c'),
+      roles: ['reservations-payment', 'payments-start'],
+      audience: ['eventflow-reservations', 'eventflow-payments'],
+    },
+    'eventflow-ticket-delivery': {
+      secret: secret('e'),
+      roles: ['orders-delivery'],
+      audience: ['eventflow-orders'],
+    },
   });
-  assert.deepEqual(Object.keys(clients).sort(), [
-    'eventflow-operator',
-    'eventflow-payments',
-    'eventflow-ticket-delivery',
-  ]);
-  for (const client of Object.values(clients)) assert.equal(client.roles.length, 1);
-  assert.equal(new Set(Object.values(clients).map((client) => client.secret)).size, 3);
 });

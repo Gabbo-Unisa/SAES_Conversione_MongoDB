@@ -1,0 +1,978 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "SAES-OPS Reservation",
+    "version": "1.0.0"
+  },
+  "security": [
+    {
+      "bearer": []
+    }
+  ],
+  "paths": {
+    "/api/v1/sales/{id}": {
+      "get": {
+        "operationId": "getPublicSale",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicSale"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/v1/reservations": {
+      "post": {
+        "operationId": "createReservation",
+        "description": "Prenota posti scelti sulla mappa, oppure una quantità per categoria (UC-ACQ-01, UC-ACQ-02).",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReserveInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reservation"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "listMyReservations",
+        "description": "Le prenotazioni in corso del cliente.",
+        "parameters": [
+          {
+            "name": "eventId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReservationList"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/reservations/{id}": {
+      "get": {
+        "operationId": "getReservation",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reservation"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/reservations/{id}/cancel": {
+      "post": {
+        "operationId": "cancelReservation",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reservation"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/internal/reservations/{id}/payment": {
+      "post": {
+        "operationId": "startReservationPayment",
+        "description": "Solo per Order (eventflow-orders, ruolo reservations-payment). L’API Gateway non la inoltra.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "orderId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "buyerSubject": {
+                    "type": "string"
+                  }
+                },
+                "required": ["orderId", "buyerSubject"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReservationPayment"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/internal/reservations/{id}/payment-outcome": {
+      "post": {
+        "operationId": "settleReservationPayment",
+        "description": "Solo per Order (eventflow-orders, ruolo reservations-payment). L’API Gateway non la inoltra.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "outcome": {
+                        "const": "ACCETTATO"
+                      },
+                      "orderId": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "verifiedAt": {
+                        "type": "string",
+                        "format": "date-time"
+                      }
+                    },
+                    "required": ["outcome", "orderId", "verifiedAt"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "outcome": {
+                        "const": "RIFIUTATO"
+                      },
+                      "orderId": {
+                        "type": "string",
+                        "format": "uuid"
+                      }
+                    },
+                    "required": ["outcome", "orderId"],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReservationOutcome"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    },
+    "schemas": {
+      "PublicSale": {
+        "type": "object",
+        "required": [
+          "id",
+          "currency",
+          "state",
+          "paused",
+          "commandVersion",
+          "seats",
+          "serverNow",
+          "salesStartsAt",
+          "salesEndsAt",
+          "maxTickets",
+          "reservationMinutes",
+          "seatMap"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "currency": {
+            "type": "string",
+            "enum": ["EUR"]
+          },
+          "state": {
+            "type": "string",
+            "enum": ["SCHEDULED", "OPEN", "PAUSED", "CLOSED"]
+          },
+          "paused": {
+            "type": "boolean"
+          },
+          "commandVersion": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "seats": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "seatId",
+                "sectorName",
+                "row",
+                "number",
+                "categoryId",
+                "categoryName",
+                "priceMinor",
+                "state"
+              ],
+              "properties": {
+                "seatId": {
+                  "type": "string"
+                },
+                "sectorName": {
+                  "type": "string",
+                  "maxLength": 40,
+                  "description": "Nome del settore; vuoto nelle sale senza settori."
+                },
+                "categoryId": {
+                  "type": "string"
+                },
+                "categoryName": {
+                  "type": "string"
+                },
+                "row": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "number": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "priceMinor": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "state": {
+                  "type": "string",
+                  "enum": ["LIBERO", "RISERVATO", "VENDUTO"]
+                }
+              }
+            }
+          },
+          "serverNow": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "salesStartsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "salesEndsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "seatMap": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VenueMap"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "maxTickets": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Biglietti per prenotazione, contando tutte le categorie."
+          },
+          "reservationMinutes": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Durata di una prenotazione."
+          }
+        }
+      },
+      "ReservedSeat": {
+        "type": "object",
+        "properties": {
+          "seatId": {
+            "type": "string"
+          },
+          "sectorName": {
+            "type": "string",
+            "maxLength": 40,
+            "description": "Nome del settore; vuoto nelle sale senza settori."
+          },
+          "row": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "number": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "categoryId": {
+            "type": "string"
+          },
+          "categoryName": {
+            "type": "string"
+          },
+          "priceMinor": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "seatId",
+          "sectorName",
+          "row",
+          "number",
+          "categoryId",
+          "categoryName",
+          "priceMinor"
+        ]
+      },
+      "Reservation": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "eventId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": ["ATTIVA", "IN_PAGAMENTO", "CONVERTITA", "SCADUTA", "ANNULLATA"]
+          },
+          "currency": {
+            "type": "string",
+            "enum": ["EUR"]
+          },
+          "totalMinor": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReservedSeat"
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Scadenza originaria: non cambia dopo un pagamento rifiutato."
+          },
+          "payment": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "orderId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "deadline": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                },
+                "required": ["orderId", "deadline"]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "L’ordine in pagamento, o quello concluso."
+          },
+          "serverNow": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "eventId",
+          "title",
+          "state",
+          "currency",
+          "totalMinor",
+          "items",
+          "createdAt",
+          "expiresAt",
+          "payment",
+          "serverNow"
+        ]
+      },
+      "ReservationList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Reservation"
+            }
+          },
+          "serverNow": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": ["items", "serverNow"]
+      },
+      "ReserveInput": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "eventId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "seatIds": {
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string"
+                },
+                "description": "Al massimo quanti ne indica maxTickets nella vendita."
+              }
+            },
+            "required": ["eventId", "seatIds"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "eventId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "tickets": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "categoryId": {
+                      "type": "string"
+                    },
+                    "quantity": {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  },
+                  "required": ["categoryId", "quantity"],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": ["eventId", "tickets"],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "ReservationPayment": {
+        "type": "object",
+        "properties": {
+          "reservationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "eventId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "organizerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "buyerSubject": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "state": {
+            "enum": ["IN_PAGAMENTO", "CONVERTITA"]
+          },
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "deadline": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "currency": {
+            "enum": ["EUR"]
+          },
+          "totalMinor": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReservedSeat"
+            }
+          }
+        },
+        "required": [
+          "reservationId",
+          "eventId",
+          "organizerId",
+          "buyerSubject",
+          "title",
+          "state",
+          "orderId",
+          "deadline",
+          "currency",
+          "totalMinor",
+          "items"
+        ]
+      },
+      "ReservationOutcome": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": ["ATTIVA", "IN_PAGAMENTO", "CONVERTITA", "SCADUTA", "ANNULLATA"]
+          },
+          "converted": {
+            "type": "boolean"
+          }
+        },
+        "required": ["state", "converted"]
+      },
+      "VenueMap": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "number",
+            "const": 1
+          },
+          "width": {
+            "type": "number",
+            "minimum": 200,
+            "maximum": 20000
+          },
+          "height": {
+            "type": "number",
+            "minimum": 200,
+            "maximum": 20000
+          },
+          "sectors": {
+            "maxItems": 40,
+            "type": "array",
+            "description": "Settori della sala: una forma nella mappa generale (curva attorno al palco o rettangolare), con file e posti per fila. Assente nelle piantine create prima dei settori.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[A-Z][A-Z0-9]{0,3}$"
+                },
+                "label": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 40
+                },
+                "rows": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 50
+                },
+                "columns": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 50,
+                  "description": "Posti della fila più lunga."
+                },
+                "rowSeats": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 50,
+                  "description": "Posti di ogni fila, dalla prima. Assente quando ogni fila ha `columns` posti.",
+                  "items": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 50
+                  }
+                },
+                "shape": {
+                  "type": "object",
+                  "description": "Settore curvo: file ad arco con lo stesso centro, di solito il centro del palco. Angoli in gradi: 0 a destra del centro, 90 sotto, 180 a sinistra.",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "const": "arc"
+                    },
+                    "cx": {
+                      "type": "number",
+                      "minimum": -20000,
+                      "maximum": 40000
+                    },
+                    "cy": {
+                      "type": "number",
+                      "minimum": -20000,
+                      "maximum": 40000
+                    },
+                    "radius": {
+                      "type": "number",
+                      "minimum": 60,
+                      "maximum": 20000
+                    },
+                    "start": {
+                      "type": "number",
+                      "minimum": -360,
+                      "maximum": 360
+                    },
+                    "end": {
+                      "type": "number",
+                      "minimum": -360,
+                      "maximum": 360
+                    },
+                    "rowSpacing": {
+                      "type": "number",
+                      "minimum": 28,
+                      "maximum": 200
+                    },
+                    "seatSpacing": {
+                      "type": "number",
+                      "minimum": 28,
+                      "maximum": 200
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "cx",
+                    "cy",
+                    "radius",
+                    "start",
+                    "end",
+                    "rowSpacing",
+                    "seatSpacing"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": ["id", "label", "rows", "columns"],
+              "additionalProperties": false
+            }
+          },
+          "seats": {
+            "minItems": 1,
+            "maxItems": 20000,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "seatId": {
+                  "type": "string",
+                  "pattern": "^(?:[A-Z][A-Z0-9]{0,3}-)?r([1-9]|[1-4]\\d|50)-s([1-9]|[1-4]\\d|50)$"
+                },
+                "x": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 20000
+                },
+                "y": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 20000
+                },
+                "rotation": {
+                  "type": "number",
+                  "minimum": -180,
+                  "maximum": 180
+                }
+              },
+              "required": ["seatId", "x", "y", "rotation"],
+              "additionalProperties": false
+            }
+          },
+          "features": {
+            "maxItems": 40,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[a-zA-Z0-9_-]{1,40}$"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": ["stage", "sector", "aisle"]
+                },
+                "label": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 60
+                },
+                "x": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 20000
+                },
+                "y": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 20000
+                },
+                "width": {
+                  "type": "number",
+                  "minimum": 20,
+                  "maximum": 20000
+                },
+                "height": {
+                  "type": "number",
+                  "minimum": 20,
+                  "maximum": 20000
+                },
+                "shape": {
+                  "type": "string",
+                  "enum": ["rect", "curved"],
+                  "description": "curved: lato dritto in alto e lato curvo verso il pubblico, come un palco di teatro."
+                }
+              },
+              "required": ["id", "kind", "label", "x", "y", "width", "height"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["version", "width", "height", "seats", "features"],
+        "additionalProperties": false
+      },
+      "ApiError": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "requestId": {
+            "type": "string"
+          },
+          "retryable": {
+            "type": "boolean"
+          },
+          "fieldErrors": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "required": ["code", "message", "requestId", "retryable"],
+        "additionalProperties": false
+      }
+    }
+  }
+}

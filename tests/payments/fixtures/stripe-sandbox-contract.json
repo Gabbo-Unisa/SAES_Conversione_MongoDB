@@ -9,11 +9,5 @@
     "paymentMethodTypes": ["card"],
     "amountMatchesReceived": true,
     "metadataKeys": ["application", "attemptId", "orderId"]
-  },
-  "refund": {
-    "object": "refund",
-    "status": "succeeded",
-    "currency": "eur",
-    "metadataKeys": ["application", "operationId"]
   }
 }

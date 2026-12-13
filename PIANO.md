@@ -1,6 +1,6 @@
 # Piano della migrazione a MongoDB
 
-Aggiornato al 12/12/2026. Ramo `migrazione-mongodb`, nessun push.
+Aggiornato al 13/12/2026. Ramo `migrazione-mongodb`, nessun push.
 
 Obiettivo: tutto il sistema su MongoDB, con l'accesso gestito da Better Auth. Ogni servizio si
 riscrive una volta sola: passaggio a MongoDB e allineamento alla traccia insieme.
@@ -14,8 +14,9 @@ riscrive una volta sola: passaggio a MongoDB e allineamento alla traccia insieme
 | 2b | Organizzatori, gestori e staff | Fatto, senza tag | `d266cfd`, `c519569`, `66d809d` |
 | 3 | Gateway senza Redis | Fatto, senza tag | `ac1bed4`, `ba991d0` (correzione) |
 | 4a | Ticket su MongoDB | Fatto, **da validare** | `723b1e7` |
-| 4b | Event | Codice e test fatti, **da provare nel browser e da validare** | vedi `git log` |
-| 4c | Reservation, Order e Payment | **Prossimo** | |
+| 4b | Event | Codice e test fatti, **aree di gestore e amministratore da provare nel browser, poi da validare** | `a63717c` |
+| 4c, parti 1 e 2 | Reservation, Order e Payment su MongoDB | Fatto, **da validare** | vedi `git log` |
+| 4c, parte 3 | Commissione con storico, ricerca ordini, modifiche dopo la pubblicazione | **Prossimo** | |
 | 5 | Via PostgreSQL e Prisma | Da fare | |
 | 6 | Notification e Analytics | Da fare | |
 | 7 | Requisiti Could che mancano | Da fare | |
@@ -31,12 +32,12 @@ Fuori dai passi: zoom della mappa ed eventi di esempio (`282021f`).
 | BFF (gateway) | MongoDB |
 | Ticket | MongoDB |
 | Event (era il catalogo) | MongoDB |
-| Booking (futuri Reservation e Order) | PostgreSQL |
-| Payments (futuro Payment) | PostgreSQL |
+| Reservation | MongoDB |
+| Order | MongoDB |
+| Payment | MongoDB |
 
-Il container di PostgreSQL serve quindi ancora a due servizi. Contiene anche i vecchi database di
-Ticket e del catalogo, che nessuno usa più (quello del catalogo è stato letto una volta sola, per il
-trasferimento).
+Nessun servizio usa più PostgreSQL. Il container resta acceso fino al passo 5 perché contiene i dati
+vecchi, che il setup legge una volta sola per trasferirli.
 
 ## Passi da fare
 
@@ -55,29 +56,36 @@ trasferimento).
 
 ### 4c. Reservation, Order e Payment
 
-- [ ] Booking si divide in Reservation e Order. I due servizi e Payment passano a MongoDB.
-- [ ] Stati della traccia per prenotazione e ordine, con attesa massima di 2 minuti per l'esito del
+Parti 1 e 2, prenotazioni, ordini e pagamenti:
+
+- [x] Booking si divide in Reservation e Order. I due servizi e Payment passano a MongoDB, con i dati
+      già presenti trasferiti.
+- [x] Stati della traccia per prenotazione e ordine, con attesa massima di 2 minuti per l'esito del
       pagamento.
-- [ ] Durata della prenotazione e massimo di 4 biglietti in configurazione.
-- [ ] Commissione della piattaforma, con storico (UC-ADM-03).
+- [x] Durata della prenotazione, massimo di 4 biglietti, attesa del pagamento e aliquota in
+      configurazione.
+- [x] Scelta per quantità, oltre a quella dei singoli posti (UC-ACQ-01).
+- [x] Pagamenti su MongoDB: simulato e Stripe in modalità test.
+- [x] Importo massimo di un ordine controllato dal database (il test rosso rimasto dal 4b).
+- [x] Via i rimborsi automatici e le loro code.
+- [x] Revisione separata del codice prima del commit.
+- [x] Prova nel browser: acquisto completo, pagamento rifiutato, pagamento scaduto.
+
+Parte 3, funzioni nuove:
+
+- [ ] Commissione della piattaforma, con storico (UC-ADM-03). Oggi l'aliquota è un parametro.
 - [ ] Ordini dell'organizzatore: ricerca per codice, nome o email e filtro sui Completati
       (UC-REP-01).
-- [ ] Pagamenti su MongoDB, con Stripe in modalità test.
 - [ ] Modifiche dopo la pubblicazione: titolo, date e luogo (UC-EVT-02), prezzi e categorie di
       biglietto (UC-EVT-03). Oggi dopo la pubblicazione si cambiano descrizione, categoria di evento
-      e locandina, perché Booking tiene una copia fissa di date, posti e prezzi.
-- [ ] Importo massimo di un ordine: il database di Booking accetta fino a 6 posti al prezzo massimo,
-      la regola è 4. Il validatore nuovo deve usare `MAX_ORDER_TOTAL_MINOR` (oggi per questo fallisce
-      un test di `tests/booking/schema.integration.mjs`).
-- [ ] Via i rimborsi automatici e le loro code (con `retired` nel Broker, come per
-      `ticket-refunds`).
+      e locandina, perché Reservation tiene una copia fissa di date, posti e prezzi.
+- [ ] Conferma del cliente se data, luogo o importo sono cambiati (UC-ACQ-01 5d, UC-ACQ-03 4b).
 
 ### 5. Via PostgreSQL e Prisma
 
-- [ ] Via il container di PostgreSQL e il suo volume, compresi i vecchi database di Ticket e del
-      catalogo.
-- [ ] Via l'importazione del vecchio catalogo (`services/events/src/import-catalog.ts`).
-- [ ] Via Prisma, le migrazioni e le variabili `*_DATABASE_URL`.
+- [ ] Via il container di PostgreSQL e il suo volume, con tutti i vecchi database.
+- [ ] Via i trasferimenti una tantum (`import-catalog.ts` di Event, `import-booking.ts` di Reservation e
+      Order, `import-payments.ts` di Payment) e le variabili `*_DATABASE_URL`. Prisma è già tolto.
 
 ### 6. Notification e Analytics
 
@@ -101,16 +109,20 @@ credenziali vere.
 - [ ] Manifest di Kubernetes.
 - [ ] Jenkinsfile con lint, test, build delle immagini e deploy.
 - [ ] Distribuzione sulle VM.
+- [ ] Ogni servizio vede solo i propri segreti. Oggi tutti i container montano la stessa cartella di
+      configurazione, che contiene anche la password di amministrazione di MongoDB. Con Kubernetes si fa
+      con un Secret per servizio.
 
 ## Da sistemare lungo la strada
 
 - [ ] Test end-to-end con il browser (`tests/e2e`): cercano ancora i testi russi e la pagina di
-      Keycloak. Vanno riscritti, compreso il varco nuovo.
+      Keycloak, e usano aiuti tolti con Booking. Vanno riscritti, compreso il varco nuovo.
 - [ ] Sviluppo senza Docker (`pnpm dev`): manca MongoDB.
 - [ ] Nome del luogo: Event ora lo ha, ma l'area dello staff (Ticket) mostra ancora solo indirizzo e
       città.
-- [ ] Utente MongoDB `catalog`: creato nel passo 1 e mai usato. Si può togliere; vede solo un
-      database vuoto.
+- [ ] Utenti MongoDB `catalog` e `booking`: creati nel passo 1 e mai usati. Si possono togliere; vedono
+      solo database vuoti. Lo stesso vale per le raccolte `sales_*` di Event.
+- [ ] Prova con due account sullo stesso posto, da rifare sul sito nuovo.
 - [ ] Prova di Stripe con le chiavi di test vere.
 
 ## Come si chiude un passo

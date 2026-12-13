@@ -178,11 +178,11 @@ export async function eventsService({ namespace, ...overrides } = {}) {
         .toArray();
       return row?.envelope;
     }
-    /** La conferma di Booking: i posti sono in vendita, l'evento diventa Pubblicato. */
+    /** La conferma di Reservation: i posti sono in vendita, l'evento diventa Pubblicato. */
     async function confirm(eventId) {
       const { publication } = await data.events.findOne({ _id: eventId });
       await messages.handle(
-        message('booking', 'SaleProvisioned.v1', eventId, publication.version, {
+        message('reservations', 'SaleProvisioned.v1', eventId, publication.version, {
           snapshotHash: publication.snapshotHash,
         }),
       );

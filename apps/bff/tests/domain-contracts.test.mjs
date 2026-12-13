@@ -9,7 +9,6 @@ import {
   MAX_SEARCH_PAGE,
   MAX_SEARCH_PAGE_SIZE,
   MAX_SEARCH_SUGGESTIONS,
-  MAX_SEATS_PER_ORDER,
   MAX_SEATS_PER_ROW,
   MAX_VENUE_FEATURE_DIMENSION,
   MAX_VENUE_MAP_COORDINATE,
@@ -19,6 +18,10 @@ import {
   MAX_VENUE_SEATS,
   MIN_VENUE_FEATURE_DIMENSION,
   MIN_VENUE_MAP_DIMENSION,
+  ORDER_CANCEL_REASONS,
+  ORDER_STATES,
+  RESERVATION_STATES,
+  SEAT_STATES,
   venueSeatIdSchema,
 } from '@eventflow/event-contracts';
 
@@ -35,7 +38,14 @@ test('BFF OpenAPI advertises the runtime limits for halls, drafts, and orders', 
   assert.deepEqual(schemas.Order.properties.currency.enum, [EVENT_CURRENCY]);
   assert.equal(schemas.EventInput.properties.title.maxLength, MAX_EVENT_TITLE_LENGTH);
   assert.equal(schemas.EventInput.properties.description.maxLength, MAX_EVENT_DESCRIPTION_LENGTH);
-  assert.equal(schemas.ReserveOrder.properties.seatIds.maxItems, MAX_SEATS_PER_ORDER);
+
+  // Gli stati della traccia, uguali nei servizi e nel contratto pubblico.
+  assert.deepEqual(schemas.Reservation.properties.state.enum, [...RESERVATION_STATES]);
+  assert.deepEqual(schemas.Order.properties.state.enum, [...ORDER_STATES]);
+  assert.deepEqual(schemas.Order.properties.cancelReason.enum, [...ORDER_CANCEL_REASONS, null]);
+  assert.deepEqual(schemas.PublicSale.properties.seats.items.properties.state.enum, [
+    ...SEAT_STATES,
+  ]);
 
   const map = schemas.VenueMap.properties;
   for (const size of [map.width, map.height]) {

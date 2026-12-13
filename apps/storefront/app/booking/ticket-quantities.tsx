@@ -1,0 +1,71 @@
+'use client';
+import { useMemo } from 'react';
+import type { Schemas } from '@eventflow/api-client';
+import { categoryPalette } from '@eventflow/seat-map';
+import { formatPrice } from '../format';
+
+type Quantities = ReadonlyMap<string, number>;
+
+/**
+ * UC-ACQ-01: quanti biglietti per ogni categoria, senza scegliere i posti. Li assegna il servizio
+ * Reservation quando crea la prenotazione, vicini se è possibile.
+ */
+export function TicketQuantities({
+  sale,
+  quantities,
+  disabled,
+  onChange,
+}: {
+  sale: Schemas['PublicSale'];
+  quantities: Quantities;
+  disabled: boolean;
+  onChange: (quantities: Quantities) => void;
+}) {
+  const categories = useMemo(() => {
+    const free = new Map<string, number>();
+    for (const seat of sale.seats)
+      if (seat.state === 'LIBERO') free.set(seat.categoryId, (free.get(seat.categoryId) ?? 0) + 1);
+    return categoryPalette(sale.seats).map((item) => ({ ...item, free: free.get(item.id) ?? 0 }));
+  }, [sale.seats]);
+  const total = [...quantities.values()].reduce((sum, quantity) => sum + quantity, 0);
+  const set = (id: string, quantity: number) => onChange(new Map(quantities).set(id, quantity));
+  return (
+    <>
+      <p className="muted">I posti li assegna il sistema: li vedi subito nella prenotazione.</p>
+      <ul className="price-list ticket-quantities">
+        {categories.map(({ id, name, priceMinor, free }) => {
+          const quantity = quantities.get(id) ?? 0;
+          return (
+            <li key={id}>
+              <span>
+                {name}
+                <small>
+                  {formatPrice(priceMinor)} · {free ? `posti liberi: ${free}` : 'esauriti'}
+                </small>
+              </span>
+              <span className="quantity" role="group" aria-label={`Biglietti ${name}`}>
+                <button
+                  type="button"
+                  aria-label={`Togli un biglietto ${name}`}
+                  disabled={disabled || quantity === 0}
+                  onClick={() => set(id, quantity - 1)}
+                >
+                  −
+                </button>
+                <output>{quantity}</output>
+                <button
+                  type="button"
+                  aria-label={`Aggiungi un biglietto ${name}`}
+                  disabled={disabled || quantity >= free || total >= sale.maxTickets}
+                  onClick={() => set(id, quantity + 1)}
+                >
+                  +
+                </button>
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </>
+  );
+}

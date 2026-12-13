@@ -1,5 +1,5 @@
 import { PermanentMessageError } from '@eventflow/messaging';
-import type { EventEnvelope } from '@eventflow/event-contracts';
+import { ORDER_EVENTS, type EventEnvelope } from '@eventflow/event-contracts';
 import type { IssueTickets } from './issue';
 import type { Projections } from './projections';
 
@@ -11,7 +11,7 @@ export class TicketMessages {
   ) {}
 
   handle(event: EventEnvelope) {
-    if (event.eventType === 'OrderConfirmed.v1') return this.issue.handle(event);
+    if (event.eventType === ORDER_EVENTS.paid) return this.issue.handle(event);
     if (this.projections.handles(event)) return this.projections.handle(event);
     throw new PermanentMessageError('Messaggio non previsto per Ticket');
   }

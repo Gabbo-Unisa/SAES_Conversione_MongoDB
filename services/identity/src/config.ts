@@ -20,8 +20,7 @@ export function readIdentityConfig(env: NodeJS.ProcessEnv) {
       BETTER_AUTH_SECRET: secret,
       GOOGLE_CLIENT_ID: z.string().min(1).optional(),
       GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
-      PAYMENTS_CLIENT_SECRET: secret,
-      PAYMENTS_OPERATOR_SECRET: secret,
+      ORDERS_CLIENT_SECRET: secret,
       TICKET_DELIVERY_CLIENT_SECRET: secret,
     })
     .parse(env);

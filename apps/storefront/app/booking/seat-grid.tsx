@@ -94,7 +94,7 @@ export function SeatGrid({
                       type="button"
                       className="seat"
                       aria-pressed={pressed}
-                      aria-label={`${seatLabel(seat)}, ${seat.categoryName}, ${price}${seat.state !== 'AVAILABLE' ? ', occupato' : ''}`}
+                      aria-label={`${seatLabel(seat)}, ${seat.categoryName}, ${price}${seat.state !== 'LIBERO' ? ', occupato' : ''}`}
                       title={`${seatLabel(seat)} · ${seat.categoryName} · ${price}`}
                       style={
                         color === undefined
@@ -102,7 +102,7 @@ export function SeatGrid({
                           : ({ '--seat-category': cssColor(color) } as CSSProperties)
                       }
                       disabled={
-                        disabled || seat.state !== 'AVAILABLE' || unavailable.includes(seat.seatId)
+                        disabled || seat.state !== 'LIBERO' || unavailable.includes(seat.seatId)
                       }
                       onClick={() => onSelect(seat.seatId)}
                     >

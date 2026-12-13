@@ -182,64 +182,22 @@ export const eventsSchema: SchemaDefinition = {
       { name: 'retries_attempt', key: { eventId: 1, attempt: 1 }, options: { unique: true } },
     ],
   },
-  sales_orders: {
+  completed_orders: {
     validator: {
       $jsonSchema: exact({
         _id: uuid,
         eventId: uuid,
         organizerId: uuid,
-        version: integer(1),
-        payloadHash: hash,
-        state: { enum: ['HELD', 'CONFIRMED', 'EXPIRED', 'CANCELLED', 'REFUNDED'] },
-        seatCount: integer(1),
+        ticketCount: integer(1),
+        currency: { enum: ['EUR'] },
         totalMinor: integer(1),
-        currency: text(3, 3),
-        createdAt: date,
-        expiresAt: date,
-        confirmedAt: optionalDate,
-        updatedAt: date,
+        commissionMinor: integer(0),
+        netMinor: integer(0),
+        paidAt: date,
+        recordedAt: date,
       }),
     },
-    indexes: [{ name: 'sales_orders_event', key: { organizerId: 1, eventId: 1 } }],
-  },
-  sales_payments: {
-    validator: {
-      $jsonSchema: exact({
-        _id: uuid,
-        orderId: uuid,
-        providerPaymentId: text(255),
-        amountMinor: integer(1),
-        currency: text(3, 3),
-        verifiedAt: date,
-        payloadHash: hash,
-        updatedAt: date,
-      }),
-    },
-    indexes: [
-      { name: 'sales_payments_order', key: { orderId: 1 } },
-      {
-        name: 'sales_payments_provider',
-        key: { providerPaymentId: 1 },
-        options: { unique: true },
-      },
-    ],
-  },
-  sales_refunds: {
-    validator: {
-      $jsonSchema: exact({
-        _id: uuid,
-        attemptId: uuid,
-        orderId: uuid,
-        providerPaymentId: text(255),
-        completedAt: date,
-        payloadHash: hash,
-        updatedAt: date,
-      }),
-    },
-    indexes: [
-      { name: 'sales_refunds_attempt', key: { attemptId: 1 }, options: { unique: true } },
-      { name: 'sales_refunds_order', key: { orderId: 1 } },
-    ],
+    indexes: [{ name: 'completed_orders_event', key: { organizerId: 1, eventId: 1, paidAt: 1 } }],
   },
   backfills: {
     validator: { $jsonSchema: exact({ _id: text(60), doneAt: date, count: integer(0) }) },

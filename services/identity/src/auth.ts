@@ -29,7 +29,8 @@ export const USER_CLIENT = 'eventflow-bff';
 export const SERVICE_AUDIENCES = [
   'eventflow-identity',
   'eventflow-events',
-  'eventflow-booking',
+  'eventflow-reservations',
+  'eventflow-orders',
   'eventflow-payments',
   'eventflow-tickets',
 ];

@@ -1,112 +1,93 @@
-import { Module, type DynamicModule } from '@nestjs/common';
-import { HealthModule, Readiness, TokenVerifier } from '@eventflow/service-runtime';
-import { Database } from './database';
-import { FakePaymentProvider } from './providers/fake';
-import type { PaymentProvider } from './providers/provider';
-import type { PaymentsConfig } from './config';
-import { BookingClient } from './booking-client';
-import { CreateAttempt } from './attempts/create';
+import { Inject, Module, type DynamicModule } from '@nestjs/common';
+import { MONGO_CLIENT, MONGO_DATABASE, MongoModule, pingMongo } from '@eventflow/mongo';
+import { HealthModule, probeIdentity, Readiness, TokenVerifier } from '@eventflow/service-runtime';
+import type { Db, MongoClient } from 'mongodb';
 import { ProcessAttempt } from './attempts/process';
 import { ReadPayment } from './attempts/read';
-import { PaymentController } from './controller';
-import { PaymentInbox } from './inbox';
-import { ProcessRefund } from './refunds/process';
+import { StartPayment } from './attempts/start';
+import type { PaymentsConfig } from './config';
+import { PaymentController, StartPaymentController } from './controller';
+import { PaymentMessages } from './messages';
+import { FakePaymentProvider } from './providers/fake';
+import type { PaymentProvider } from './providers/provider';
 import { StripePaymentProvider } from './providers/stripe';
-import { ReceiveWebhook } from './webhooks/receive';
-import { ProcessWebhooks } from './webhooks/process';
 import { WebhookController } from './webhooks/controller';
-import { PaymentOperator } from './operator';
-import { ReconcilePayment } from './ops/reconcile';
-
+import { ProcessWebhooks } from './webhooks/process';
+import { ReceiveWebhook } from './webhooks/receive';
 import { paymentsBrokerReadiness, paymentsWorkerProviders } from './worker-providers';
 
-@Module({ imports: [HealthModule.forService('payments')] })
+/**
+ * Servizio Payment (passo 4c, su MongoDB): pagamento simulato e Stripe in modalità test. Verifica
+ * l'esito presso il provider e lo comunica a Order.
+ */
+@Module({})
 export class AppModule {
   static configure(config: PaymentsConfig): DynamicModule {
-    const runWorkers = config.EVENTFLOW_WORKLOAD !== 'http';
+    class PaymentsReadiness {
+      constructor(@Inject(Readiness) readiness: Readiness, @Inject(MONGO_DATABASE) db: Db) {
+        readiness.register('mongodb', () => pingMongo(db));
+        readiness.register('identity', () => probeIdentity(config.IDENTITY_ISSUER));
+      }
+    }
     return {
       module: AppModule,
+      imports: [
+        HealthModule.forService('payments'),
+        MongoModule.forService({ url: config.PAYMENTS_MONGODB_URL, appName: 'payments' }),
+      ],
       controllers:
         config.EVENTFLOW_WORKLOAD === 'worker'
           ? []
-          : [PaymentController, WebhookController, PaymentOperator],
+          : [PaymentController, StartPaymentController, WebhookController],
       providers: [
-        {
-          provide: ReconcilePayment,
-          inject: [Database],
-          useFactory: (db: Database) => new ReconcilePayment(db),
-        },
-        ...(runWorkers ? paymentsWorkerProviders(config) : []),
-        {
-          provide: ReceiveWebhook,
-          inject: [Database, 'PAYMENT_PROVIDER'],
-          useFactory: (db: Database, provider: PaymentProvider) => new ReceiveWebhook(db, provider),
-        },
-        {
-          provide: ProcessWebhooks,
-          inject: [Database, 'PAYMENT_PROVIDER'],
-          useFactory: (db: Database, provider: PaymentProvider) =>
-            new ProcessWebhooks(db, provider),
-        },
-        {
-          provide: ProcessRefund,
-          inject: [Database, 'PAYMENT_PROVIDER'],
-          useFactory: (db: Database, provider: PaymentProvider) => new ProcessRefund(db, provider),
-        },
-        {
-          provide: Database,
-          useFactory: () => new Database(config.PAYMENTS_DATABASE_URL, config.DATABASE_POOL_SIZE),
-        },
+        PaymentsReadiness,
         {
           provide: TokenVerifier,
           useFactory: () => new TokenVerifier(config.IDENTITY_ISSUER, 'eventflow-payments'),
         },
-        { provide: BookingClient, useFactory: () => new BookingClient(config) },
         {
           provide: 'PAYMENT_PROVIDER',
-          inject: [Database],
-          useFactory: (db: Database) =>
+          inject: [MONGO_DATABASE],
+          useFactory: (db: Db): PaymentProvider =>
             config.PAYMENT_PROVIDER === 'stripe'
               ? new StripePaymentProvider(config.STRIPE_SECRET_KEY!, config.STRIPE_WEBHOOK_SECRET!)
               : new FakePaymentProvider(db),
         },
         {
-          provide: CreateAttempt,
-          inject: [Database, BookingClient, 'PAYMENT_PROVIDER'],
-          useFactory: (db: Database, booking: BookingClient, provider: PaymentProvider) =>
-            new CreateAttempt(db, booking, provider),
+          provide: StartPayment,
+          inject: [MONGO_DATABASE, MONGO_CLIENT, 'PAYMENT_PROVIDER'],
+          useFactory: (db: Db, client: MongoClient, provider: PaymentProvider) =>
+            new StartPayment(db, client, provider),
         },
         {
           provide: ProcessAttempt,
-          inject: [Database, BookingClient, 'PAYMENT_PROVIDER'],
-          useFactory: (db: Database, booking: BookingClient, provider: PaymentProvider) =>
-            new ProcessAttempt(db, booking, provider),
+          inject: [MONGO_DATABASE, MONGO_CLIENT, 'PAYMENT_PROVIDER'],
+          useFactory: (db: Db, client: MongoClient, provider: PaymentProvider) =>
+            new ProcessAttempt(db, client, provider),
         },
         {
           provide: ReadPayment,
-          inject: [Database, BookingClient, 'PAYMENT_PROVIDER', ProcessAttempt],
-          useFactory: (
-            db: Database,
-            booking: BookingClient,
-            provider: PaymentProvider,
-            processor: ProcessAttempt,
-          ) => new ReadPayment(db, booking, provider, processor, config.STRIPE_PUBLISHABLE_KEY),
+          inject: [MONGO_DATABASE, 'PAYMENT_PROVIDER', ProcessAttempt],
+          useFactory: (db: Db, provider: PaymentProvider, attempts: ProcessAttempt) =>
+            new ReadPayment(db, provider, attempts, config.STRIPE_PUBLISHABLE_KEY),
         },
         {
-          provide: PaymentInbox,
-          inject: [Database],
-          useFactory: (db: Database) => new PaymentInbox(db),
+          provide: PaymentMessages,
+          inject: [MONGO_DATABASE, MONGO_CLIENT],
+          useFactory: (db: Db, client: MongoClient) => new PaymentMessages(db, client),
         },
         {
-          provide: 'PAYMENTS_READINESS',
-          inject: [Database, Readiness],
-          useFactory: (db: Database, readiness: Readiness) => {
-            readiness.register('postgres', () =>
-              db.paymentAttempt.count({ where: { id: '00000000-0000-0000-0000-000000000000' } }),
-            );
-            return readiness;
-          },
+          provide: ReceiveWebhook,
+          inject: [MONGO_DATABASE, 'PAYMENT_PROVIDER'],
+          useFactory: (db: Db, provider: PaymentProvider) => new ReceiveWebhook(db, provider),
         },
+        {
+          provide: ProcessWebhooks,
+          inject: [MONGO_DATABASE, 'PAYMENT_PROVIDER', ProcessAttempt],
+          useFactory: (db: Db, provider: PaymentProvider, attempts: ProcessAttempt) =>
+            new ProcessWebhooks(db, provider, attempts),
+        },
+        ...(config.EVENTFLOW_WORKLOAD !== 'http' ? paymentsWorkerProviders(config) : []),
         ...(config.EVENTFLOW_WORKLOAD === 'worker' ? [paymentsBrokerReadiness] : []),
       ],
     };

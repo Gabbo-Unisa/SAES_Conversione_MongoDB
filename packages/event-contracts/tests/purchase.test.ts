@@ -1,13 +1,17 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from 'vitest';
 import {
+  commissionOf,
+  DEFAULT_TICKETS_PER_RESERVATION,
   MAX_ORDER_TOTAL_MINOR,
   MAX_SEAT_PRICE_MINOR,
-  MAX_SEATS_PER_ORDER,
-  orderConfirmedSchema,
-  paymentOrderSchema,
-  paymentSucceededSchema,
+  orderCompletedSchema,
+  orderPaidSchema,
+  paymentOutcomeSchema,
   provisionSchema,
+  reservationOutcomeInput,
+  startPaymentInput,
+  TICKETS_PER_RESERVATION_LIMIT,
 } from '../src/index';
 
 const now = '2035-06-01T16:00:00Z';
@@ -21,57 +25,122 @@ const sale = {
   salesStartsAt: now,
   salesEndsAt: now,
 };
-const item = {
+const seat = {
   seatId: 'r50-s50',
   row: 50,
   number: 50,
+  categoryId: 'floor',
   categoryName: 'Floor',
   priceMinor: MAX_SEAT_PRICE_MINOR,
 };
-const seat = { ...item, categoryId: 'floor' };
-const payment = {
-  orderId: randomUUID(),
-  buyerSubject: 'buyer',
-  amountMinor: MAX_ORDER_TOTAL_MINOR,
-  currency: 'EUR',
-};
-
-test('the maximum order amount covers every seat at the maximum seat price', () => {
-  expect(MAX_ORDER_TOTAL_MINOR).toBe(MAX_SEATS_PER_ORDER * MAX_SEAT_PRICE_MINOR);
-  const order = { ...payment, expiresAt: now, serverNow: now, state: 'HELD' };
-  expect(paymentOrderSchema.parse(order)).toEqual(order);
-  expect(
-    paymentOrderSchema.safeParse({ ...order, amountMinor: MAX_ORDER_TOTAL_MINOR + 1 }).success,
-  ).toBe(false);
-  const items = Array.from({ length: MAX_SEATS_PER_ORDER }, (_, index) => ({
-    ...item,
+const items = (count: number) =>
+  Array.from({ length: count }, (_, index) => ({
+    ...seat,
+    sectorName: '',
     seatId: `r1-s${index + 1}`,
     row: 1,
     number: index + 1,
   }));
-  const confirmed = {
-    orderId: payment.orderId,
-    attemptId: randomUUID(),
-    providerPaymentId: 'fake-payment',
-    saleId: randomUUID(),
-    organizationId: sale.organizationId,
-    buyerSubject: payment.buyerSubject,
+const paid = (totalMinor: number, basisPoints = 500) => {
+  const { commissionMinor, netMinor } = commissionOf(totalMinor, basisPoints);
+  return {
+    orderId: randomUUID(),
+    reservationId: randomUUID(),
+    eventId: randomUUID(),
+    organizerId: sale.organizationId,
+    buyerSubject: 'cliente',
     title: sale.title,
-    totalMinor: payment.amountMinor,
+    items: items(DEFAULT_TICKETS_PER_RESERVATION),
     currency: 'EUR',
-    confirmedAt: now,
-    items,
+    totalMinor,
+    commissionBasisPoints: basisPoints,
+    commissionMinor,
+    netMinor,
+    paidAt: now,
+    payment: { attemptId: randomUUID(), providerPaymentId: 'fake-payment' },
   };
-  expect(orderConfirmedSchema.parse(confirmed)).toEqual(confirmed);
-  expect(orderConfirmedSchema.safeParse({ ...confirmed, items: [...items, item] }).success).toBe(
-    false,
-  );
+};
+
+test('l’importo massimo copre tutti i posti di una prenotazione al prezzo massimo', () => {
+  expect(MAX_ORDER_TOTAL_MINOR).toBe(DEFAULT_TICKETS_PER_RESERVATION * MAX_SEAT_PRICE_MINOR);
+  const payment = {
+    orderId: randomUUID(),
+    buyerSubject: 'cliente',
+    amountMinor: MAX_ORDER_TOTAL_MINOR,
+    currency: 'EUR',
+    deadline: now,
+  };
+  expect(startPaymentInput.parse(payment)).toEqual(payment);
+  expect(
+    startPaymentInput.safeParse({ ...payment, amountMinor: MAX_ORDER_TOTAL_MINOR + 1 }).success,
+  ).toBe(false);
+  expect(
+    orderPaidSchema.safeParse({
+      ...paid(MAX_ORDER_TOTAL_MINOR),
+      items: items(TICKETS_PER_RESERVATION_LIMIT + 1),
+    }).success,
+  ).toBe(false);
 });
 
-test('sale snapshots validate stored seat prices and keep support for unmapped legacy IDs', () => {
+test('commissione e ricavo netto danno sempre l’importo lordo, al centesimo', () => {
+  expect(commissionOf(5001, 500)).toEqual({
+    basisPoints: 500,
+    commissionMinor: 250,
+    netMinor: 4751,
+  });
+  expect(commissionOf(1, 9900)).toEqual({ basisPoints: 9900, commissionMinor: 1, netMinor: 0 });
+  expect(commissionOf(5000, 0)).toEqual({ basisPoints: 0, commissionMinor: 0, netMinor: 5000 });
+  for (const basisPoints of [0, 1, 333, 500, 1250, 9900])
+    for (const total of [1, 99, 2500, 12_345, MAX_ORDER_TOTAL_MINOR]) {
+      const order = paid(total, basisPoints);
+      expect(order.commissionMinor + order.netMinor).toBe(total);
+      expect(orderPaidSchema.parse(order)).toEqual(order);
+    }
+  const wrong = { ...paid(5000), commissionMinor: 0 };
+  expect(orderPaidSchema.safeParse(wrong).success).toBe(false);
+});
+
+test('un ordine completato porta i totali, senza dati del cliente', () => {
+  const { items: tickets, title, buyerSubject, payment, reservationId, ...rest } = paid(10_000);
+  const completed = { ...rest, ticketCount: tickets.length, completedAt: now };
+  expect(orderCompletedSchema.parse(completed)).toEqual(completed);
+  expect(orderCompletedSchema.safeParse({ ...completed, buyerSubject }).success).toBe(false);
+  expect([title, payment.providerPaymentId, reservationId].every(Boolean)).toBe(true);
+});
+
+test('lo stesso posto non può comparire due volte in un ordine', () => {
+  const [first] = items(1);
+  expect(orderPaidSchema.safeParse({ ...paid(5000), items: [first, first] }).success).toBe(false);
+});
+
+test('l’esito positivo dice quando è stato verificato, quello negativo no', () => {
+  const orderId = randomUUID();
+  const accepted = { outcome: 'ACCETTATO', orderId, verifiedAt: now };
+  expect(reservationOutcomeInput.parse(accepted)).toEqual(accepted);
+  expect(reservationOutcomeInput.safeParse({ outcome: 'ACCETTATO', orderId }).success).toBe(false);
+  expect(reservationOutcomeInput.parse({ outcome: 'RIFIUTATO', orderId }).outcome).toBe(
+    'RIFIUTATO',
+  );
+  const outcome = {
+    orderId,
+    attemptId: randomUUID(),
+    outcome: 'RIFIUTATO',
+    provider: 'fake',
+    providerPaymentId: 'fake-payment',
+    buyerSubject: 'cliente',
+    amountMinor: 5000,
+    currency: 'EUR',
+    verifiedAt: now,
+  };
+  expect(paymentOutcomeSchema.parse(outcome)).toEqual(outcome);
+  expect(paymentOutcomeSchema.safeParse({ ...outcome, card: '4242' }).success).toBe(false);
+});
+
+test('sale snapshots validate seat codes and prices', () => {
   expect(provisionSchema.parse({ ...sale, seats: [seat] }).seats).toEqual([seat]);
-  const legacySeat = { ...seat, seatId: 'r050-s050' };
-  expect(provisionSchema.parse({ ...sale, seats: [legacySeat] }).seats).toEqual([legacySeat]);
+  expect(
+    provisionSchema.safeParse({ ...sale, seats: [{ ...seat, seatId: 'r050-s050' }] }).success,
+  ).toBe(false);
   expect(
     provisionSchema.safeParse({
       ...sale,
@@ -81,16 +150,4 @@ test('sale snapshots validate stored seat prices and keep support for unmapped l
   expect(provisionSchema.safeParse({ ...sale, currency: 'USD', seats: [seat] }).success).toBe(
     false,
   );
-});
-
-test('provider-reported currency is accepted for downstream mismatch handling', () => {
-  const event = {
-    ...payment,
-    attemptId: randomUUID(),
-    providerPaymentId: 'fake-payment',
-    currency: 'USD',
-    verifiedAt: now,
-    provider: 'fake',
-  };
-  expect(paymentSucceededSchema.parse(event)).toEqual(event);
 });

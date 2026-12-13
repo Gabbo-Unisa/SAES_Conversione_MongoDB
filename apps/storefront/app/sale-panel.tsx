@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tan
 import { liveQueryPollInterval, createApiClient, unwrap } from '@eventflow/api-client';
 import { Alert, Button } from '@eventflow/ui';
 import { SeatPicker } from './booking/seat-picker';
+import { StaleNotice } from './booking/client';
 import { useLiveUpdates } from './booking/use-live-updates';
 import { formatEventDateTime, formatPrice } from './format';
 
@@ -22,11 +23,11 @@ function SaleDetails({ id, timeZone }: { id: string; timeZone: string }) {
   const refresh = useCallback(async () => {
     await Promise.all([
       cache.cancelQueries({ queryKey: ['sale', id] }),
-      cache.cancelQueries({ queryKey: ['orders'] }),
+      cache.cancelQueries({ queryKey: ['reservations'] }),
     ]);
     await Promise.all([
       cache.invalidateQueries({ queryKey: ['sale', id] }),
-      cache.invalidateQueries({ queryKey: ['orders'] }),
+      cache.invalidateQueries({ queryKey: ['reservations'] }),
     ]);
   }, [cache, id]);
   const live = useLiveUpdates(`/api/v1/sales/${id}/updates`, refresh);
@@ -70,7 +71,7 @@ function SaleDetails({ id, timeZone }: { id: string; timeZone: string }) {
         Verifico lo stato della vendita…
       </p>
     );
-  if (sale.isError)
+  if (sale.isLoadingError)
     return (
       <Alert>
         <p>Impossibile ottenere lo stato aggiornato della vendita.</p>
@@ -92,7 +93,7 @@ function SaleDetails({ id, timeZone }: { id: string; timeZone: string }) {
       free: 0,
     };
     category.seats++;
-    if (seat.state === 'AVAILABLE') category.free++;
+    if (seat.state === 'LIBERO') category.free++;
     categories.set(seat.categoryId, category);
   }
   return (
@@ -122,6 +123,7 @@ function SaleDetails({ id, timeZone }: { id: string; timeZone: string }) {
       <p className="muted" data-live={live ? 'true' : 'false'}>
         I posti liberi si aggiornano da soli.
       </p>
+      <StaleNotice query={sale} />
     </div>
   );
 }

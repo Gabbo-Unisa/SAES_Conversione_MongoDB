@@ -8,8 +8,6 @@ import {
   type PaymentInput,
   type PaymentProvider,
   type ProviderPayment,
-  type ProviderRefund,
-  type RefundInput,
   type WebhookPointer,
 } from './provider';
 
@@ -21,8 +19,32 @@ const stripeCurrency = EVENT_CURRENCY.toLowerCase();
 export const stripePaymentMethods = ['card', 'paypal'] as const;
 const allowedMethods = new Set<string>(stripePaymentMethods);
 
+/** Le notifiche che dicono «lo stato di un pagamento è cambiato: rileggilo». */
+const paymentEvents = new Set<string>([
+  'payment_intent.succeeded',
+  'payment_intent.payment_failed',
+  'payment_intent.processing',
+  'payment_intent.canceled',
+]);
+
+/**
+ * Stripe non ha uno stato «rifiutato»: dopo un rifiuto il pagamento torna ad aspettare un altro
+ * metodo e ricorda l'ultimo errore. Per la traccia invece un rifiuto chiude il tentativo
+ * (UC-ACQ-03, eccezione 6b): si riprova con un ordine nuovo, sulla stessa prenotazione.
+ */
+function statusOf(value: Stripe.PaymentIntent): ProviderPayment['status'] {
+  if (value.status === 'succeeded') return 'succeeded';
+  if (value.status === 'canceled') return 'cancelled';
+  if (value.status === 'processing') return 'processing';
+  return value.status === 'requires_payment_method' && value.last_payment_error
+    ? 'declined'
+    : 'requires_action';
+}
+
 export class StripePaymentProvider implements PaymentProvider {
   readonly name = 'stripe';
+  /** Stripe non accetta pagamenti sotto 0,50 €. */
+  readonly minimumMinor = 50;
   private readonly stripe: Stripe;
   constructor(
     secretKey: string,
@@ -30,7 +52,7 @@ export class StripePaymentProvider implements PaymentProvider {
     client?: Stripe,
   ) {
     if (!secretKey.startsWith('sk_test_'))
-      throw new Error('Only Stripe sandbox keys are supported');
+      throw new Error('Sono ammesse solo le chiavi di prova di Stripe');
     this.stripe =
       client ??
       new Stripe(secretKey, {
@@ -64,14 +86,7 @@ export class StripePaymentProvider implements PaymentProvider {
       (value.status === 'succeeded' && value.amount_received !== value.amount)
     )
       throw new ProviderMismatch();
-    const status =
-      value.status === 'succeeded'
-        ? 'succeeded'
-        : value.status === 'canceled'
-          ? 'cancelled'
-          : value.status === 'processing'
-            ? 'processing'
-            : 'requires_action';
+    const status = statusOf(value);
     return {
       id: value.id,
       orderId: metadata.data.orderId,
@@ -117,106 +132,38 @@ export class StripePaymentProvider implements PaymentProvider {
   }
   async cancel(id: string) {
     try {
-      return this.payment(
-        await this.stripe.paymentIntents.cancel(
-          id,
-          {},
-          { idempotencyKey: `eventflow:cancel:${id}` },
-        ),
-      );
+      // Senza chiave di idempotenza: con la stessa chiave Stripe ripeterebbe per 24 ore anche un suo
+      // errore, senza riprovare. Chiudere due volte lo stesso pagamento è già innocuo.
+      return this.payment(await this.stripe.paymentIntents.cancel(id));
     } catch (error) {
       if (error instanceof ProviderMismatch) throw error;
-      // Cancellation can race processing/success. A failure is not proof of cancellation.
-      return this.retrieve(id);
+      // Un errore non dice com'è finita: il pagamento può essere già chiuso, oppure riuscito.
+      const current = await this.retrieve(id);
+      // Si può ancora pagare: la chiusura va riprovata, non c'è ancora un esito da annunciare.
+      if (current.status === 'declined' || current.status === 'requires_action')
+        throw new ProviderUnavailable();
+      return current;
     }
   }
-  private refundResult(value: Stripe.Refund, input: RefundInput): ProviderRefund {
-    const paymentId =
-      typeof value.payment_intent === 'string' ? value.payment_intent : value.payment_intent?.id;
-    if (
-      value.metadata?.operationId !== input.operationId ||
-      value.metadata?.application !== 'eventflow' ||
-      paymentId !== input.paymentId ||
-      value.amount !== input.amountMinor ||
-      value.currency !== stripeCurrency
-    )
-      throw new ProviderMismatch();
-    return {
-      ...input,
-      id: value.id,
-      status:
-        value.status === 'succeeded'
-          ? 'succeeded'
-          : value.status === 'failed' || value.status === 'canceled'
-            ? 'failed'
-            : 'pending',
-    };
-  }
-  refund(input: RefundInput) {
-    return this.call(async () =>
-      this.refundResult(
-        await this.stripe.refunds.create(
-          {
-            payment_intent: input.paymentId,
-            amount: input.amountMinor,
-            metadata: { application: 'eventflow', operationId: input.operationId },
-          },
-          { idempotencyKey: `eventflow:refund:${input.operationId}` },
-        ),
-        input,
-      ),
-    );
-  }
-  findRefund(input: RefundInput) {
-    return this.call(async () => {
-      const results = await this.stripe.refunds.list({
-        payment_intent: input.paymentId,
-        limit: 100,
-      });
-      if (results.has_more || results.data.length > 1) throw new ProviderMismatch();
-      const result = results.data[0];
-      return result ? this.refundResult(result, input) : null;
-    });
-  }
-  verifyWebhook(raw: Buffer, signature: string | undefined): WebhookPointer {
+  /**
+   * Controlla la firma della notifica e ne tiene solo gli identificativi: lo stato del pagamento si
+   * rilegge sempre da Stripe. Le notifiche firmate che non riguardano un pagamento si ignorano.
+   */
+  verifyWebhook(raw: Buffer, signature: string | undefined): WebhookPointer | null {
     try {
       if (!signature || raw.length > 1024 * 1024) throw new InvalidWebhook();
       const event = this.stripe.webhooks.constructEvent(raw, signature, this.webhookSecret, 300);
       if (event.livemode !== false || event.account || !/^evt_[A-Za-z0-9]+$/.test(event.id))
         throw new InvalidWebhook();
-      const allowed = [
-        'payment_intent.succeeded',
-        'payment_intent.payment_failed',
-        'payment_intent.processing',
-        'payment_intent.canceled',
-        'refund.created',
-        'refund.updated',
-        'refund.failed',
-      ];
-      if (!allowed.includes(event.type)) throw new InvalidWebhook();
+      if (!paymentEvents.has(event.type)) return null;
       const object = z
         .object({
-          id: z.string().min(1).max(255),
-          object: z.string(),
-          livemode: z.boolean().optional(),
-          payment_intent: z.string().optional(),
+          id: z.string().regex(/^pi_[A-Za-z0-9]{1,250}$/),
+          object: z.literal('payment_intent'),
+          livemode: z.literal(false),
         })
         .parse(event.data.object);
-      if (
-        object.livemode === true ||
-        (event.type.startsWith('payment_intent.') &&
-          (object.livemode !== false || !/^pi_[A-Za-z0-9]+$/.test(object.id))) ||
-        (event.type.startsWith('refund.') &&
-          !/^pi_[A-Za-z0-9]+$/.test(object.payment_intent ?? '')) ||
-        (event.type.startsWith('payment_intent.') && object.object !== 'payment_intent') ||
-        (event.type.startsWith('refund.') && (object.object !== 'refund' || !object.payment_intent))
-      )
-        throw new InvalidWebhook();
-      return {
-        eventId: event.id,
-        objectId: event.type.startsWith('refund.') ? object.payment_intent! : object.id,
-        type: event.type,
-      };
+      return { eventId: event.id, objectId: object.id, type: event.type };
     } catch {
       throw new InvalidWebhook();
     }

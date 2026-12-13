@@ -463,18 +463,18 @@ footer {
   background: #def2e3;
   color: #143d23;
 }
-.refund-orders {
+.organizer-orders {
   display: grid;
   gap: 16px;
   margin: 20px 0;
 }
-.refund-order {
+.organizer-order {
   padding: 16px;
   border: 1px solid #d9ddd8;
   border-radius: 12px;
   overflow-wrap: anywhere;
 }
-.refund-order h3 {
+.organizer-order h3 {
   font-size: 1rem;
 }
 @media (max-width: 680px) {

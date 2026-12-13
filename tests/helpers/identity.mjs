@@ -1,6 +1,15 @@
 import { createServer } from 'node:http';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 
+/** I servizi che accettano i token degli utenti, come li scrive Identity. */
+const SERVICES = [
+  'eventflow-events',
+  'eventflow-reservations',
+  'eventflow-orders',
+  'eventflow-payments',
+  'eventflow-tickets',
+];
+
 export async function testIdentity() {
   const pair = await generateKeyPair('RS256');
   const key = { ...(await exportJWK(pair.publicKey)), kid: 'test-key', alg: 'RS256', use: 'sig' };
@@ -14,8 +23,8 @@ export async function testIdentity() {
       const fields = JSON.parse(Buffer.concat(chunks).toString() || '{}');
       const client = fields.clientId;
       const roles = {
-        'eventflow-payments': 'booking-payments',
-        'eventflow-ticket-delivery': 'booking-ticket-delivery',
+        'eventflow-orders': ['reservations-payment', 'payments-start'],
+        'eventflow-ticket-delivery': ['orders-delivery'],
       };
       if (!Object.hasOwn(roles, client) || fields.clientSecret !== serviceSecret) {
         res.writeHead(401);
@@ -25,9 +34,9 @@ export async function testIdentity() {
       const token = await new SignJWT({
         sub: client,
         iss: issuer,
-        aud: 'eventflow-booking',
+        aud: SERVICES,
         azp: client,
-        roles: [roles[client]],
+        roles: roles[client],
       })
         .setProtectedHeader({ alg: 'RS256', kid: 'test-key' })
         .setIssuedAt()
@@ -47,7 +56,7 @@ export async function testIdentity() {
       return new SignJWT({
         sub,
         iss: issuer,
-        aud: 'eventflow-booking',
+        aud: SERVICES,
         azp: 'eventflow-bff',
         email: 'buyer@eventflow.test',
         email_verified: true,

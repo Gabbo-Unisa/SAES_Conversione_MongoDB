@@ -10,18 +10,11 @@ export async function cleanBroker(namespace) {
     for (const consumer of [
       'events',
       'identity',
-      'booking',
+      'reservations',
+      'orders',
       'payments',
       'tickets',
       'statistics',
-      // Coda comune del tempo reale di prima del passo 3: resta nell'elenco per i vecchi test.
-      'realtime',
-      'booking-refunds',
-      'ticket-refunds',
-      'payment-refunds',
-      // Code del catalogo di prima del passo 4b: restano nell'elenco per i vecchi test.
-      'catalog',
-      'catalog-refunds',
     ]) {
       const queue = `${namespace}.${consumer}`;
       for (const name of [

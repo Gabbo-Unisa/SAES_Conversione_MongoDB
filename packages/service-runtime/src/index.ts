@@ -15,6 +15,3 @@ export { ClientCredentials } from './client-credentials';
 export { MailWorker, mailDelivery, type MailJob, type MailJobs } from './mail';
 export { Mailpit, mailConfig } from './mail-transport';
 export { workloadConfig } from './workload';
-export { observeDatabase } from './database-metrics';
-export { prismaPostgresDefaults, snapshotPostgresPool } from './database-policy';
-export { operationVersion } from './operation-version';

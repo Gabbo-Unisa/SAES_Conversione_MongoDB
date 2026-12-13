@@ -7,6 +7,7 @@ import {
   MAX_VENUE_ROWS,
   MAX_VENUE_SEATS,
   venueMapSchema,
+  venueSeatIdSchema,
 } from './seat-map.js';
 import { MAX_EVENT_TITLE_LENGTH } from './event-content.js';
 import { eventCurrencySchema, MAX_SEAT_PRICE_MINOR } from './purchase.js';
@@ -25,8 +26,7 @@ export const provisionSchema = z
     seats: z
       .array(
         z.strictObject({
-          // Anche i vecchi codici senza piantina (per esempio "r050-s050") restano accettati.
-          seatId: z.string().regex(/^(?:[A-Z][A-Z0-9]{0,3}-)?r\d+-s\d+$/),
+          seatId: venueSeatIdSchema,
           row: z.number().int().min(1).max(MAX_VENUE_ROWS),
           number: z.number().int().min(1).max(MAX_SEATS_PER_ROW),
           // Solo nelle piantine con i settori: fila e numero ricominciano in ogni settore.
@@ -64,7 +64,7 @@ export const availabilitySchema = z.strictObject({
   paused: z.boolean(),
 });
 export const saleRoutes = {
-  booking: ['SaleProvisionRequested.v1', 'SaleAvailabilityRequested.v1'],
+  reservations: ['SaleProvisionRequested.v1', 'SaleAvailabilityRequested.v1'],
   events: ['SaleProvisioned.v1', 'SaleProvisionFailed.v1', 'SaleAvailabilityChanged.v1'],
 };
 export function message(

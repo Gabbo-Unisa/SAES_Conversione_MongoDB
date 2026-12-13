@@ -12,7 +12,7 @@ export type MapSeat = {
   categoryId: string;
   categoryName: string;
   priceMinor: number;
-  state: 'AVAILABLE' | 'HELD' | 'SOLD' | 'DISABLED';
+  state: 'LIBERO' | 'RISERVATO' | 'VENDUTO' | 'DISATTIVATO';
 };
 export type VenueMapViewProps = {
   map: VenueMap;

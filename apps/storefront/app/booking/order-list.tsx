@@ -1,38 +1,96 @@
 'use client';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { unwrap } from '@eventflow/api-client';
+import { unwrap, type Schemas } from '@eventflow/api-client';
 import { Alert, Button } from '@eventflow/ui';
-import { BookingProvider, orderLabels, SignIn, useBuyer } from './client';
+import {
+  BookingProvider,
+  BuyerOnly,
+  orderLabels,
+  reservationLabels,
+  StaleNotice,
+  useBuyer,
+  type BuyerApi,
+} from './client';
 import { formatPrice } from '../format';
 
-const HELD_ORDERS_POLL_INTERVAL_MS = 5_000;
+const OPEN_PURCHASES_POLL_INTERVAL_MS = 5_000;
 
-function List() {
-  const { api, session } = useBuyer();
+function Summary({
+  href,
+  label,
+  item,
+}: {
+  href: string;
+  label: string;
+  item: Pick<Schemas['Order'], 'title' | 'totalMinor' | 'items'> & { state: string };
+}) {
+  return (
+    <a className="order-summary" href={href}>
+      <span className="order-summary-main">
+        <strong>{item.title}</strong>
+        <span className="order-state" data-state={item.state}>
+          {label}
+        </span>
+      </span>
+      <span className="order-summary-total">
+        <strong>{formatPrice(item.totalMinor)}</strong>
+        <small>Posti: {item.items.length}</small>
+      </span>
+      <span aria-hidden="true" className="order-summary-arrow">
+        ↗
+      </span>
+    </a>
+  );
+}
+
+/** Le prenotazioni ancora da pagare; una volta avviato il pagamento, si segue l'ordine. */
+function Reservations({ api, buyer }: { api: BuyerApi; buyer: string }) {
+  const reservations = useQuery({
+    queryKey: ['reservations', buyer],
+    queryFn: async ({ signal }) => unwrap(await api.client.GET('/api/v1/reservations', { signal })),
+    refetchInterval: (query) =>
+      query.state.error || query.state.data?.items.length ? OPEN_PURCHASES_POLL_INTERVAL_MS : false,
+  });
+  if (reservations.isLoadingError)
+    return (
+      <Alert>
+        Impossibile caricare le prenotazioni da pagare.{' '}
+        <Button onClick={() => void reservations.refetch()}>Riprova</Button>
+      </Alert>
+    );
+  const active = reservations.data?.items.filter(({ state }) => state === 'ATTIVA') ?? [];
+  if (!active.length) return null;
+  return (
+    <section aria-label="Prenotazioni da pagare">
+      <h2>Prenotazioni da pagare</h2>
+      <div className="order-list">
+        {active.map((item) => (
+          <Summary
+            key={item.id}
+            href={`/reservations/${item.id}`}
+            label={reservationLabels[item.state]}
+            item={item}
+          />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function Orders({ api, buyer }: { api: BuyerApi; buyer: string }) {
   const [page, setPage] = useState(1);
   const orders = useQuery({
-    queryKey: ['orders', page, session.data?.user?.sub],
-    enabled: Boolean(session.data?.user),
+    queryKey: ['orders', page, buyer],
     queryFn: async ({ signal }) =>
       unwrap(await api.client.GET('/api/v1/orders', { params: { query: { page } }, signal })),
     refetchInterval: (query) =>
-      query.state.data?.items.some((item) => item.state === 'HELD')
-        ? HELD_ORDERS_POLL_INTERVAL_MS
+      query.state.data?.items.some(({ state }) => state === 'IN_ATTESA' || state === 'PAGATO')
+        ? OPEN_PURCHASES_POLL_INTERVAL_MS
         : false,
   });
-  if (session.isPending) return <p role="status">Verifico l’account…</p>;
-  if (session.isError)
-    return (
-      <Alert>
-        Impossibile verificare l’account.{' '}
-        <Button onClick={() => void session.refetch()}>Riprova</Button>
-      </Alert>
-    );
-  if (!session.data.user)
-    return <SignIn returnTo="/orders" label="Accedi per vedere i tuoi ordini" />;
   if (orders.isPending) return <p role="status">Carico gli ordini…</p>;
-  if (orders.isError)
+  if (orders.isLoadingError)
     return (
       <Alert>
         Impossibile caricare gli ordini.{' '}
@@ -41,6 +99,7 @@ function List() {
     );
   return (
     <>
+      <StaleNotice query={orders} />
       {!orders.data.items.length && (
         <p className="empty">
           Non hai ancora ordini. <a href="/">Trova un evento</a>
@@ -48,21 +107,12 @@ function List() {
       )}
       <div className="order-list">
         {orders.data.items.map((order) => (
-          <a className="order-summary" href={`/orders/${order.id}`} key={order.id}>
-            <span className="order-summary-main">
-              <strong>{order.title}</strong>
-              <span className="order-state" data-state={order.state}>
-                {orderLabels[order.state]}
-              </span>
-            </span>
-            <span className="order-summary-total">
-              <strong>{formatPrice(order.totalMinor)}</strong>
-              <small>Posti: {order.items.length}</small>
-            </span>
-            <span aria-hidden="true" className="order-summary-arrow">
-              ↗
-            </span>
-          </a>
+          <Summary
+            key={order.id}
+            href={`/orders/${order.id}`}
+            label={orderLabels[order.state]}
+            item={order}
+          />
         ))}
       </div>
       {(page > 1 || orders.data.total > orders.data.pageSize) && (
@@ -83,10 +133,25 @@ function List() {
     </>
   );
 }
+
+function Page() {
+  const { api, session } = useBuyer();
+  return (
+    <BuyerOnly session={session} returnTo="/orders" label="Accedi per vedere i tuoi ordini">
+      {(buyer) => (
+        <>
+          <Reservations api={api} buyer={buyer} />
+          <Orders api={api} buyer={buyer} />
+        </>
+      )}
+    </BuyerOnly>
+  );
+}
+
 export function OrderList() {
   return (
     <BookingProvider>
-      <List />
+      <Page />
     </BookingProvider>
   );
 }

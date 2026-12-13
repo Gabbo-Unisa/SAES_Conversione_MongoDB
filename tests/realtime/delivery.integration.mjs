@@ -45,8 +45,8 @@ test('ogni copia del BFF ha la sua coda: un avviso arriva a tutte le copie, solo
       assert.match(stream.response.headers.get('content-type'), /text\/event-stream/);
       await stream.wait('ready');
     }
-    await fixture.publish(realtimeInvalidation('booking', { scope: 'sale', id: randomUUID() }));
-    await fixture.publish(realtimeInvalidation('booking', { scope: 'sale', id: fixture.saleId }));
+    await fixture.publish(realtimeInvalidation('reservations', randomUUID()));
+    await fixture.publish(realtimeInvalidation('reservations', fixture.saleId));
     for (const stream of streams) {
       await stream.wait('changed');
       assert.equal(stream.frames.filter((frame) => frame.kind === 'changed').length, 1);
@@ -79,7 +79,7 @@ test('un avviso senza copie del BFF collegate non blocca chi lo pubblica', async
   try {
     await broker.open(async () => {});
     // Nessuna copia del BFF: l'avviso non ha code di destinazione, ma la pubblicazione riesce.
-    await broker.publish(realtimeInvalidation('tickets', { scope: 'order', id: randomUUID() }));
+    await broker.publish(realtimeInvalidation('tickets', randomUUID()));
   } finally {
     await broker.close();
     await fixture.close();

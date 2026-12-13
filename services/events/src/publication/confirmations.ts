@@ -12,8 +12,8 @@ import { collections, type EventDocument, type PublicationFields } from '../coll
 import { announceEvent } from '../events/announce';
 
 /**
- * Le risposte di Reservation (oggi il servizio Booking) alla messa in vendita di un evento: posti
- * creati, posti rifiutati, vendita sospesa o ripresa. Ogni messaggio ha effetto una volta sola.
+ * Le risposte di Reservation alla messa in vendita di un evento: posti creati, posti rifiutati,
+ * vendita sospesa o ripresa. Ogni messaggio ha effetto una volta sola.
  */
 export class SaleConfirmations {
   constructor(
@@ -22,7 +22,7 @@ export class SaleConfirmations {
   ) {}
 
   async handle(event: EventEnvelope) {
-    if (event.producer !== 'booking') throw new PermanentMessageError('Mittente non previsto');
+    if (event.producer !== 'reservations') throw new PermanentMessageError('Mittente non previsto');
     switch (event.eventType) {
       case 'SaleProvisioned.v1':
         return this.provisioned(event);

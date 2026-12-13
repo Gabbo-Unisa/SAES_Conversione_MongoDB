@@ -1,67 +1,65 @@
+import type { Db } from 'mongodb';
 import { ApiError } from '@eventflow/service-runtime';
-import type { Database } from '../database';
-import type { BookingClient } from '../booking-client';
+import { collections, type AttemptDocument, type Collections } from '../collections';
 import type { PaymentProvider } from '../providers/provider';
-import { ProcessAttempt, matches } from './process';
+import { matches, type ProcessAttempt } from './process';
 
+const isPayable = (attempt: AttemptDocument) =>
+  !attempt.closeRequested && attempt.deadline > new Date();
+
+/** Lo stato del pagamento per chi ha fatto l'ordine, con quello che serve alla pagina per pagare. */
 export class ReadPayment {
+  private readonly c: Collections;
   constructor(
-    private readonly db: Database,
-    private readonly booking: BookingClient,
+    db: Db,
     private readonly provider: PaymentProvider,
     private readonly processor: ProcessAttempt,
     private readonly publishableKey?: string,
-  ) {}
-  async owned(orderId: string, buyer: string) {
-    const attempt = await this.db.paymentAttempt.findFirst({
-      where: { orderId, buyerSubject: buyer },
-    });
+  ) {
+    this.c = collections(db);
+  }
+
+  async owned(orderId: string, buyerSubject: string) {
+    const attempt = await this.c.attempts.findOne({ orderId, buyerSubject });
     if (!attempt) throw new ApiError(404, 'NOT_FOUND', 'Pagamento non trovato.');
     return attempt;
   }
-  async run(orderId: string, buyer: string) {
-    const attempt = await this.owned(orderId, buyer);
-    const refund = await this.db.refundOperation.findUnique({ where: { attemptId: attempt.id } });
+
+  async run(orderId: string, buyerSubject: string) {
+    const attempt = await this.owned(orderId, buyerSubject);
     const result = {
-      attemptId: attempt.id,
+      attemptId: attempt._id,
       orderId,
       provider: attempt.provider,
       state: attempt.state,
-      bookingState: attempt.bookingState,
       amountMinor: attempt.amountMinor,
       currency: attempt.currency,
-      refundState: refund?.state ?? null,
-      reviewCode: refund?.reviewCode ?? attempt.reviewCode,
+      deadline: attempt.deadline.toISOString(),
       canPay: false,
       clientSecret: null as string | null,
       publishableKey: attempt.provider === 'stripe' ? (this.publishableKey ?? null) : null,
     };
+    const { providerPaymentId } = attempt;
     if (
-      attempt.state === 'REQUIRES_ACTION' &&
-      attempt.authorized &&
-      attempt.providerPaymentId &&
-      !attempt.cancelRequested &&
-      attempt.bookingState === 'PENDING' &&
-      attempt.provider === this.provider.name
-    ) {
-      const payment = await this.provider.retrieve(attempt.providerPaymentId).catch(async () => {
-        await this.processor.wake(attempt.id);
-        throw new ApiError(
-          503,
-          'PROVIDER_UNAVAILABLE',
-          'Verifico lo stato del pagamento. Non pagare di nuovo.',
-        );
-      });
-      if (!matches(attempt, payment)) {
-        await this.processor.wake(attempt.id);
-        return result;
-      }
-      // Check Booking after the provider read; a slow create/read must not expose an expired form.
-      const order = await this.booking.state(orderId);
-      result.canPay = order.state === 'HELD' && payment.status === 'requires_action';
-      if (result.canPay) result.clientSecret = payment.clientSecret ?? null;
-      else await this.processor.wake(attempt.id);
-    }
+      attempt.state !== 'DA_PAGARE' ||
+      !providerPaymentId ||
+      !isPayable(attempt) ||
+      attempt.provider !== this.provider.name
+    )
+      return result;
+    const payment = await this.provider.retrieve(providerPaymentId).catch(async () => {
+      await this.processor.wake(attempt._id);
+      throw new ApiError(
+        503,
+        'PROVIDER_UNAVAILABLE',
+        'Verifico lo stato del pagamento. Non pagare di nuovo.',
+      );
+    });
+    // Il tempo si ricontrolla dopo la risposta del provider, che può essere lenta.
+    result.canPay =
+      matches(attempt, payment) && payment.status === 'requires_action' && isPayable(attempt);
+    if (result.canPay) result.clientSecret = payment.clientSecret ?? null;
+    else await this.processor.wake(attempt._id);
     return result;
   }
 }

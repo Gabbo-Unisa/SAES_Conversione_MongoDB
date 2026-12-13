@@ -23,7 +23,8 @@ import { MongoClient } from 'mongodb';
 const folders = {
   identity: 'services/identity',
   events: 'services/events',
-  booking: 'services/booking',
+  reservations: 'services/reservations',
+  orders: 'services/orders',
   payments: 'services/payments',
   tickets: 'services/tickets',
   bff: 'apps/bff',

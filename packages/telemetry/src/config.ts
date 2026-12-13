@@ -32,7 +32,8 @@ export function telemetryConfig(
   const internalOrigins = [
     'BFF_URL',
     'EVENTS_URL',
-    'BOOKING_URL',
+    'RESERVATIONS_URL',
+    'ORDERS_URL',
     'PAYMENTS_URL',
     'TICKETS_URL',
   ].flatMap((key) => (env[key] ? [new URL(env[key]).origin] : []));

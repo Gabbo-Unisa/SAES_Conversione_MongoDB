@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import type { EventEnvelope } from './index.js';
+import { ORDER_EVENTS } from './orders.js';
+import { PAYMENT_EVENTS } from './payments.js';
 import { message } from './sales.js';
 
 export const realtimeHintSchema = z.discriminatedUnion('scope', [
@@ -9,13 +11,21 @@ export const realtimeHintSchema = z.discriminatedUnion('scope', [
 ]);
 export type RealtimeHint = z.infer<typeof realtimeHintSchema>;
 
-export function realtimeInvalidation(
-  producer: Exclude<EventEnvelope['producer'], 'events'>,
-  hint: RealtimeHint,
-) {
-  const data = realtimeHintSchema.parse(hint);
-  if (producer !== 'booking' && data.scope !== 'order') throw new Error('Invalid realtime scope');
-  return message(producer, 'RealtimeInvalidated.v1', data.id, 1, data);
+/** Chi può avvisare di che cosa: Reservation dei posti di un evento, gli altri di un ordine. */
+const scopes = {
+  reservations: 'sale',
+  orders: 'order',
+  payments: 'order',
+  tickets: 'order',
+} as const;
+export type RealtimeProducer = keyof typeof scopes;
+export const realtimeScopeOf = (producer: EventEnvelope['producer']) =>
+  producer in scopes ? scopes[producer as RealtimeProducer] : null;
+
+/** «Ricarica i dati»: i posti di un evento (Reservation) o un ordine (Order, Payment, Ticket). */
+export function realtimeInvalidation(producer: RealtimeProducer, id: string) {
+  const data = realtimeHintSchema.parse({ scope: scopes[producer], id });
+  return message(producer, 'RealtimeInvalidated.v1', id, 1, data);
 }
 
 /**
@@ -24,15 +34,9 @@ export function realtimeInvalidation(
  */
 export const realtimeEventTypes = [
   'RealtimeInvalidated.v1',
-  'OrderStatisticsChanged.v1',
-  'OrderRefunded.v1',
   'SaleAvailabilityChanged.v1',
-  'PaymentSucceeded.v1',
-  'RefundSucceeded.v1',
-  'RefundFailed.v1',
-  'RefundReviewRequired.v1',
-  'ConfirmedOrderRefundSucceeded.v1',
-  'ConfirmedOrderRefundReviewRequired.v1',
+  PAYMENT_EVENTS.outcome,
+  ...Object.values(ORDER_EVENTS),
 ];
 
 /**

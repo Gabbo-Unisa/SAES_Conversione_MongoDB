@@ -6,19 +6,17 @@ pnpm infra:up          Start local dependencies and wait for health checks
 pnpm infra:down        Stop dependencies; preserve project data volumes
 pnpm infra:status      Show dependency status
 pnpm identity:seed     Create the demo accounts in Identity (Better Auth)
-pnpm db:migrate        Apply service database migrations
 pnpm dev               Start applications behind the shared local origin
 pnpm check             Boundaries, API contract, format, lint, types and unit tests
 pnpm build             Build every workspace
-pnpm test:smoke        Launch and check all seven applications
+pnpm test:smoke        Launch and check the applications
 pnpm test:infra        Test actual local dependencies and database isolation
 pnpm test:events       Test event categories, drafts, publication, covers and public catalog
 pnpm test:publication  Test RabbitMQ publication, recovery, idempotency and sales windows
-pnpm test:booking      Test reservation races, expiry, cancellation and restart recovery
-pnpm test:payments     Test payments, refunds, identity, webhooks and crash recovery locally
+pnpm test:reservations Test reservation races, expiry, cancellation and payment outcome
+pnpm test:orders       Test the purchase flow, order states and commission
+pnpm test:payments     Test payment attempts, Stripe contract, webhooks and crash recovery
 pnpm test:tickets      Test ticket issuance, redelivery and admission locally
-pnpm test:operators    Test human roles, safe recovery, audit and worker crashes
-pnpm payments:reconcile --list  List payments and refunds that require operator review
 pnpm test:identity     Test real Identity login, sessions, CSRF and token validation
 pnpm test:e2e          Run the full browser journey against built applications
 pnpm browser:install   Install the Chromium browser used by identity and E2E tests
@@ -28,5 +26,5 @@ Runtime: Node.js 24.22.1, pnpm 10.34.9
 Storefront: http://127.0.0.1:18000
 Organizer: http://127.0.0.1:18000/organizer/
 Local demo credentials: work/local/demo-users.json (never committed)
-Backend health: http://127.0.0.1:4000/health/ready (services: 4001–4005)
+Backend health: http://127.0.0.1:4000/health/ready (services: 4001–4006)
 `);

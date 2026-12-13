@@ -4,10 +4,10 @@ import type { MapSeat, VenueMapViewProps } from './types.js';
 /** Colori delle categorie: la più cara prende il primo, come nella legenda della mappa. */
 const colors = [0x7c3aed, 0x2563eb, 0x059669, 0xd97706, 0xdb2777, 0x0891b2];
 export const stateLabels: Record<MapSeat['state'], string> = {
-  AVAILABLE: 'Libero',
-  HELD: 'Riservato',
-  SOLD: 'Venduto',
-  DISABLED: 'Non disponibile',
+  LIBERO: 'Libero',
+  RISERVATO: 'Riservato',
+  VENDUTO: 'Venduto',
+  DISATTIVATO: 'Non disponibile',
 };
 /** Colore di riserva, per una categoria che non compare tra i posti. */
 export function categoryColor(id: string): number {
@@ -54,7 +54,7 @@ export function canSelect(seat: MapSeat, props: VenueMapViewProps): boolean {
     !props.disabled &&
     !props.overview &&
     (!props.focus || seatSector(seat.seatId) === props.focus) &&
-    (!!props.edit || (seat.state === 'AVAILABLE' && !props.disabledIds?.includes(seat.seatId)))
+    (!!props.edit || (seat.state === 'LIBERO' && !props.disabledIds?.includes(seat.seatId)))
   );
 }
 export type SectorSummary = { id: string; label: string; available: number; total: number };
@@ -74,9 +74,9 @@ export function sectorSummaries(props: {
   for (const position of props.map.seats) {
     const item = summary.get(seatSector(position.seatId) ?? '');
     const state = states.get(position.seatId);
-    if (!item || !state || state === 'DISABLED') continue;
+    if (!item || !state || state === 'DISATTIVATO') continue;
     item.total++;
-    if (state === 'AVAILABLE') item.available++;
+    if (state === 'LIBERO') item.available++;
   }
   return [...summary.values()];
 }

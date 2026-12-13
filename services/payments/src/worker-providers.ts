@@ -1,51 +1,39 @@
 import type { FactoryProvider, Provider } from '@nestjs/common';
-import { Readiness } from '@eventflow/service-runtime';
-import { Broker, MessageWorker, Outbox } from '@eventflow/messaging';
 import { commerceRoutes } from '@eventflow/event-contracts';
-import { Database } from './database';
-import type { PaymentsConfig } from './config';
+import { Broker, MessageWorker } from '@eventflow/messaging';
+import { MONGO_DATABASE, MongoOutbox } from '@eventflow/mongo';
+import { Readiness } from '@eventflow/service-runtime';
+import type { Db } from 'mongodb';
 import { ProcessAttempt } from './attempts/process';
-import { PaymentInbox } from './inbox';
+import type { PaymentsConfig } from './config';
+import { PaymentMessages } from './messages';
 import { Reconciler } from './reconciler';
-import { ProcessRefund } from './refunds/process';
 import { ProcessWebhooks } from './webhooks/process';
 
 export function paymentsWorkerProviders(config: PaymentsConfig): Provider[] {
   return [
     {
-      provide: 'PAYMENT_REFUNDS_WORKER',
-      inject: [PaymentInbox],
-      useFactory: (inbox: PaymentInbox) =>
-        new MessageWorker(
-          new Broker({
-            url: config.AMQP_URL,
-            namespace: config.MESSAGE_NAMESPACE,
-            consumer: 'payment-refunds',
-            routes: commerceRoutes,
-          }),
-          undefined,
-          (event) => inbox.handle(event),
-        ),
-    },
-    {
       provide: Reconciler,
-      inject: [ProcessAttempt, ProcessRefund, ProcessWebhooks],
-      useFactory: (processor: ProcessAttempt, refunds: ProcessRefund, webhooks: ProcessWebhooks) =>
-        new Reconciler(processor, refunds, webhooks),
+      inject: [ProcessAttempt, ProcessWebhooks],
+      useFactory: (attempts: ProcessAttempt, webhooks: ProcessWebhooks) =>
+        new Reconciler(attempts, webhooks),
     },
     {
+      // Riceve gli ordini annullati; pubblica l'outbox (pagamento.esito e avvisi).
       provide: MessageWorker,
-      inject: [Database, PaymentInbox],
-      useFactory: (db: Database, inbox: PaymentInbox) =>
+      inject: [MONGO_DATABASE, PaymentMessages],
+      useFactory: (db: Db, messages: PaymentMessages) =>
         new MessageWorker(
           new Broker({
             url: config.AMQP_URL,
             namespace: config.MESSAGE_NAMESPACE,
             consumer: 'payments',
             routes: commerceRoutes,
+            // I rimborsi automatici sono esclusi dalla traccia (passo 4c): via la loro coda.
+            retired: ['payment-refunds'],
           }),
-          new Outbox((sql, ...values) => db.$queryRawUnsafe(sql, ...values)),
-          (event) => inbox.handle(event),
+          new MongoOutbox(db),
+          (event) => messages.handle(event),
         ),
     },
   ];
@@ -53,11 +41,10 @@ export function paymentsWorkerProviders(config: PaymentsConfig): Provider[] {
 
 export const paymentsBrokerReadiness: FactoryProvider = {
   provide: 'BROKER_READINESS',
-  inject: [Readiness, MessageWorker, 'PAYMENT_REFUNDS_WORKER'],
-  useFactory: (readiness: Readiness, worker: MessageWorker, refunds: MessageWorker) => {
+  inject: [Readiness, MessageWorker],
+  useFactory: (readiness: Readiness, worker: MessageWorker) => {
     readiness.register('rabbitmq', async () => {
-      if (!worker.broker.ready || !refunds.broker.ready)
-        throw new Error('RabbitMQ consumer unavailable');
+      if (!worker.broker.ready) throw new Error('RabbitMQ non raggiungibile');
     });
     return readiness;
   },

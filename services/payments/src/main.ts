@@ -8,9 +8,16 @@ const config = readServiceConfig(process.env, {
   port: localServicePorts.payments,
 });
 
-startApplication(AppModule.configure(readPaymentsConfig(process.env)), config, {
-  rawBody: true,
-}).catch((error: unknown) => {
-  console.error(error);
+async function start() {
+  // rawBody: la firma delle notifiche di Stripe si controlla sul testo originale della richiesta.
+  await startApplication(AppModule.configure(readPaymentsConfig(process.env)), config, {
+    rawBody: true,
+  });
+}
+
+start().catch(() => {
+  console.error(
+    'Payment non è partito. Controlla MongoDB, Identity, RabbitMQ e le chiavi del provider.',
+  );
   process.exitCode = 1;
 });

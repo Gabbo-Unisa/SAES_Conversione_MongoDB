@@ -40,7 +40,7 @@ it('mass operations keep disabled state, stable IDs and other rows; obsolete IDs
     { id: 'standard', name: 'Platea', price: '15.00' },
     { id: 'vip', name: 'Galleria', price: '29,90' },
   ]);
-  expect(seats[0]).toMatchObject({ seatId: 'r1-s1', state: 'DISABLED', priceMinor: 2990 });
+  expect(seats[0]).toMatchObject({ seatId: 'r1-s1', state: 'DISATTIVATO', priceMinor: 2990 });
   expect(seats[3]).toMatchObject({ seatId: 'r2-s1', categoryId: 'standard', priceMinor: 1500 });
 });
 it('retains a bounded thirty-step history for a thousand-seat plan', () => {

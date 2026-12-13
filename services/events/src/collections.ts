@@ -102,40 +102,18 @@ export type CoverDocument = {
 /** Una ripetizione della pubblicazione già eseguita; l'id è la chiave scelta dal browser. */
 export type PublicationRetryDocument = { _id: string; eventId: string; attempt: number };
 
-/** Fatti di vendita per i cruscotti: passeranno ad Analytics con il passo 6. */
-export type SalesOrderDocument = {
+/** Un ordine completato, per i cruscotti: passerà ad Analytics con il passo 6. */
+export type CompletedOrderDocument = {
   _id: string;
   eventId: string;
   organizerId: string;
-  version: number;
-  payloadHash: string;
-  state: string;
-  seatCount: number;
+  ticketCount: number;
+  currency: 'EUR';
   totalMinor: number;
-  currency: string;
-  createdAt: Date;
-  expiresAt: Date;
-  confirmedAt: Date | null;
-  updatedAt: Date;
-};
-export type SalesPaymentDocument = {
-  _id: string;
-  orderId: string;
-  providerPaymentId: string;
-  amountMinor: number;
-  currency: string;
-  verifiedAt: Date;
-  payloadHash: string;
-  updatedAt: Date;
-};
-export type SalesRefundDocument = {
-  _id: string;
-  attemptId: string;
-  orderId: string;
-  providerPaymentId: string;
-  completedAt: Date;
-  payloadHash: string;
-  updatedAt: Date;
+  commissionMinor: number;
+  netMinor: number;
+  paidAt: Date;
+  recordedAt: Date;
 };
 
 /** Lavori da fare una volta sola all'installazione: un documento per ognuno già fatto. */
@@ -149,9 +127,7 @@ export function collections(db: Db) {
     layouts: db.collection<LayoutDocument>('layouts'),
     covers: db.collection<CoverDocument>('covers'),
     retries: db.collection<PublicationRetryDocument>('publication_retries'),
-    salesOrders: db.collection<SalesOrderDocument>('sales_orders'),
-    salesPayments: db.collection<SalesPaymentDocument>('sales_payments'),
-    salesRefunds: db.collection<SalesRefundDocument>('sales_refunds'),
+    completedOrders: db.collection<CompletedOrderDocument>('completed_orders'),
     backfills: db.collection<BackfillDocument>('backfills'),
   };
 }

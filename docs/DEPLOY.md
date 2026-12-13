@@ -9,23 +9,26 @@ raggiungibile dal browser, dove più persone possono entrare insieme: clienti, o
 
 ## Cosa parte
 
-Un solo comando avvia 20 container. `secrets`, `stripe-secret` e `setup` fanno il loro lavoro e si
+Un solo comando avvia 21 container. `secrets`, `stripe-secret` e `setup` fanno il loro lavoro e si
 fermano; `stripe` resta acceso solo se hai configurato Stripe (vedi la sezione 6). Solo il **gateway** ha una porta aperta verso l'esterno
 (la 8080): tutti gli altri si parlano in una rete privata di Docker.
 
 | Container | Cosa fa |
 |---|---|
 | `secrets` | La prima volta genera password e chiavi casuali; poi si ferma |
-| `postgres` | PostgreSQL, con un database separato per ogni microservizio |
+| `postgres` | I vecchi database, che il setup legge per trasferirli in MongoDB. Nessun servizio lo usa; si toglie nel passo 5 |
 | `rabbitmq` | Messaggi asincroni tra i servizi |
 | `mongo1`, `mongo2`, `mongo3` | MongoDB: tre copie in replica set, un database per ogni servizio |
 | `s3` | Archivio delle locandine degli eventi (SeaweedFS) |
 | `mailpit` | Cattura le email di prova (casella sotto `/mail`) |
 | `stripe-secret` | Chiede a Stripe il segreto dei webhook, se Stripe è configurato; poi si ferma |
-| `setup` | Prepara MongoDB, crea le tabelle di PostgreSQL (migrazioni), le categorie di evento iniziali, il primo amministratore e gli account di prova; poi si ferma |
+| `setup` | Prepara MongoDB, trasferisce i dati dei vecchi database la prima volta, crea le categorie di evento iniziali, il primo amministratore e gli account di prova; poi si ferma |
 | `identity` | Account, accesso, registrazione e accesso con Google (Better Auth), token per i servizi |
 | `events` | Eventi, luoghi, categorie di evento, catalogo pubblico e, per ora, statistiche di vendita |
-| `booking`, `payments`, `tickets` | Prenotazioni e ordini, pagamenti, biglietti e ingressi |
+| `reservations` | Posti in vendita, prenotazioni e scadenze |
+| `orders` | Ordini, commissione e regia dell'acquisto |
+| `payments` | Pagamento simulato, oppure Stripe in modalità test |
+| `tickets` | Biglietti con QR, staff degli eventi, ingressi ed email dei biglietti |
 | `bff` | L'API Gateway dell'architettura: sessioni, token, smistamento, limiti di richieste e aggiornamenti in tempo reale (contatori su MongoDB) |
 | `storefront` | Sito dei clienti (Next.js) |
 | `organizer` | Area di organizzatori e staff (React + Vite) |
@@ -257,9 +260,8 @@ docker compose run --rm --no-deps test-concorrenza
   in `compose.yaml` ma non parte con `up`: si lancia solo così.
 - `--rm` cancella il container alla fine.
 - `--no-deps` non riavvia gli altri servizi: devono essere già in esecuzione.
-- Alla fine deve stampare `pass 14` e `fail 0`. I test usano database temporanei (PostgreSQL per
-  le prenotazioni, MongoDB per i biglietti) e code RabbitMQ separate: i dati del sito non vengono
-  toccati.
+- Alla fine deve stampare `pass 14` e `fail 0`. I test usano database MongoDB temporanei e
+  code RabbitMQ separate: i dati del sito non vengono toccati.
 
 Cosa controllano i 14 test (8 sulle prenotazioni, 6 sugli ingressi):
 
@@ -268,8 +270,11 @@ Cosa controllano i 14 test (8 sulle prenotazioni, 6 sugli ingressi):
 - la stessa richiesta ripetuta (per esempio dopo un errore di rete) restituisce la prenotazione
   originale, senza doppioni;
 - lo stesso cliente, da due dispositivi, non ottiene due prenotazioni per lo stesso evento;
+- 40 clienti chiedono 2 biglietti a testa su 30 posti: mai oltre la capienza;
 - prenotazioni che si sovrappongono, mentre altre scadono o vengono annullate, non si bloccano a
   vicenda e non riservano mai solo una parte dei posti;
+- la stessa prenotazione pagata da due dispositivi resta legata a un solo ordine;
+- conferma del pagamento e scadenza nello stesso istante: un solo esito;
 - 8 addetti registrano insieme lo stesso biglietto: l'ingresso viene registrato una volta sola,
   gli altri 7 ricevono "Biglietto già utilizzato" con i dati del primo ingresso;
 - la stessa richiesta di ingresso ripetuta (anche 5 volte nello stesso istante) restituisce
@@ -284,6 +289,7 @@ Cosa controllano i 14 test (8 sulle prenotazioni, 6 sugli ingressi):
 docker compose run --rm test-mongo
 docker compose run --rm test-events
 docker compose run --rm test-pubblicazione
+docker compose run --rm test-acquisto
 docker compose run --rm test-tickets
 docker compose run --rm test-identity
 docker compose run --rm test-realtime
@@ -293,8 +299,10 @@ docker compose run --rm test-realtime
   transazioni, outbox e inbox.
 - `test-events` controlla Event: categorie, bozze, pubblicazione, stati automatici, catalogo, ricerca
   dell'amministratore, locandine, statistiche e trasferimento del vecchio catalogo.
-- `test-pubblicazione` controlla Event e Booking insieme: guasti, messaggi persi e ripetuti, mappa
+- `test-pubblicazione` controlla Event e Reservation insieme: guasti, messaggi persi e ripetuti, mappa
   dei posti uguale nei due servizi.
+- `test-acquisto` controlla l'acquisto: prenotazioni e scadenze, ordini, pagamento simulato, Stripe
+  (contro un finto Stripe) e il percorso completo fino ai biglietti con i servizi veri insieme.
 - `test-tickets` controlla Ticket: ingressi, staff degli eventi, emissione dei biglietti, coda
   delle email e API con i token. Ogni file usa un database MongoDB temporaneo e code RabbitMQ
   separate, cancellati alla fine.
@@ -322,11 +330,11 @@ docker compose run --rm demo-events
 ## Comandi utili
 
 ```bash
-docker compose logs -f booking
+docker compose logs -f orders
 ```
 
-- Mostra i log del servizio `booking` e resta in ascolto di quelli nuovi (`-f`, follow).
-  Ctrl+C per uscire. Al posto di `booking` va bene il nome di qualsiasi container.
+- Mostra i log del servizio `orders` e resta in ascolto di quelli nuovi (`-f`, follow).
+  Ctrl+C per uscire. Al posto di `orders` va bene il nome di qualsiasi container.
 
 ```bash
 docker compose down

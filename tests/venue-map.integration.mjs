@@ -1,14 +1,12 @@
-/** Mappa dei posti (UC-EVT-05): quella disegnata in Event arriva identica in Booking. */
+/** Mappa dei posti (UC-EVT-05): quella disegnata in Event arriva identica in Reservation. */
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
-import { ProvisionSale } from '../services/booking/dist/provision.js';
-import { bookingFixture } from './helpers/booking.mjs';
-import { cleanBroker } from './helpers/broker.mjs';
+import { SaleMessages } from '../services/reservations/dist/sales/messages.js';
 import { configuration, eventsService } from './helpers/events-service.mjs';
+import { reservationsService } from './helpers/reservations-service.mjs';
 
-const namespace = 'eventflow-test-' + randomUUID();
-let events, booking, owner, draft;
+let events, reservations, owner, draft;
 
 /** La configurazione di prova (2 file da 3 posti, uno disattivato) con la piantina disegnata. */
 function mapped() {
@@ -37,14 +35,13 @@ const configure = (revision, input) =>
 
 before(async () => {
   events = await eventsService();
-  booking = await bookingFixture(namespace);
+  reservations = await reservationsService({ identity: events.identity });
   owner = await events.organizer('Squadra della sala');
   draft = await events.readyDraft(owner);
 });
 after(async () => {
-  await booking?.close();
+  await reservations?.close();
   await events?.close();
-  await cleanBroker(namespace);
 });
 
 test('una piantina sbagliata è rifiutata e la revisione non avanza', async () => {
@@ -76,23 +73,24 @@ test('la pubblicazione blocca la piantina, esclude i posti disattivati e si può
   });
   const envelope = await events.provisionRequest(draft.id);
   const { snapshotHash } = (await events.data.events.findOne({ _id: draft.id })).publication;
-  const provision = booking.app.get(ProvisionSale);
+  const provision = reservations.app.get(SaleMessages);
   await provision.handle(envelope);
-  const first = await (await fetch(`${booking.origin}/api/v1/sales/${draft.id}`)).json();
+  const view = async () => (await reservations.request(`/api/v1/sales/${draft.id}`)).body;
+  const first = await view();
   assert.equal(first.seats.length, 5);
   assert.deepEqual(
     first.seatMap.seats.map((seat) => seat.seatId),
     first.seats.map((seat) => seat.seatId),
   );
   assert.deepEqual(first.seatMap.features, input.layout.map.features);
-  const sale = () => booking.db.sale.findUnique({ where: { id: draft.id } });
-  assert.equal((await sale()).snapshotHash, snapshotHash);
+  const sale = await reservations.data.sales.findOne({ _id: draft.id });
+  assert.equal(sale.snapshotHash, snapshotHash);
   await provision.handle({ ...envelope, eventId: randomUUID() });
-  assert.equal(await booking.db.seatInventory.count({ where: { saleId: draft.id } }), 5);
+  assert.equal(await reservations.data.seats.countDocuments({ eventId: draft.id }), 5);
   const changed = structuredClone(envelope);
   changed.eventId = randomUUID();
   changed.data.seatMap.seats[0].x = 40;
   await provision.handle(changed);
-  assert.deepEqual((await sale()).seatMap, first.seatMap);
+  assert.deepEqual((await view()).seatMap, first.seatMap);
   assert.equal((await configure(saved.body.revision, input)).body.code, 'SALE_FROZEN');
 });

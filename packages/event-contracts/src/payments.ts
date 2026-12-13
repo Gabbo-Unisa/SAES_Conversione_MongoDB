@@ -1,101 +1,63 @@
 import { z } from 'zod';
-import { saleRoutes } from './sales.js';
-import { organizerEventTypes, staffEventTypes } from './identity.js';
-import { orderRoutes } from './orders.js';
-import { statisticsEventTypes } from './statistics.js';
-import { refundRoutes } from './refunds.js';
 import { eventEventTypes } from './events.js';
-import { MAX_EVENT_TITLE_LENGTH } from './event-content.js';
-import { MAX_SECTOR_LABEL_LENGTH } from './seat-map.js';
-import { eventCurrencySchema, MAX_ORDER_TOTAL_MINOR, MAX_SEATS_PER_ORDER } from './purchase.js';
+import { organizerEventTypes, staffEventTypes } from './identity.js';
+import { ORDER_EVENTS } from './orders.js';
+import { eventCurrencySchema, orderTotalSchema } from './purchase.js';
+import { RESERVATION_EVENTS } from './reservations.js';
+import { saleRoutes } from './sales.js';
+import { statisticsEventTypes } from './statistics.js';
+import { TICKET_EVENTS } from './tickets.js';
 
-export const paymentOrderSchema = z.strictObject({
+const subject = z.string().min(1).max(255);
+const provider = z.enum(['fake', 'stripe']);
+
+/** Messaggi pubblicati da Payment. */
+export const PAYMENT_EVENTS = { outcome: 'pagamento.esito' } as const;
+
+/** Chiamata sincrona Order → Payment: apre il tentativo di pagamento di un ordine. */
+export const startPaymentInput = z.strictObject({
   orderId: z.uuid(),
-  buyerSubject: z.string().min(1).max(255),
-  amountMinor: z.number().int().positive().max(MAX_ORDER_TOTAL_MINOR),
+  buyerSubject: subject,
+  amountMinor: orderTotalSchema,
   currency: eventCurrencySchema,
-  expiresAt: z.iso.datetime(),
-  serverNow: z.iso.datetime(),
-  state: z.enum(['HELD', 'CONFIRMED', 'EXPIRED', 'CANCELLED', 'REFUNDED']),
+  /** Tempo massimo di attesa dell'esito: dopo, il tentativo si chiude. */
+  deadline: z.iso.datetime(),
 });
-export const paymentSucceededSchema = z.strictObject({
+export const startPaymentSchema = z.strictObject({ attemptId: z.uuid(), orderId: z.uuid() });
+
+/**
+ * L'esito di un pagamento, verificato presso il provider. Order decide che cosa farne: un esito
+ * positivo arrivato dopo il tempo massimo non riapre l'ordine (UC-ACQ-03, eccezione 6c).
+ */
+export const paymentOutcomeSchema = z.strictObject({
   orderId: z.uuid(),
   attemptId: z.uuid(),
+  outcome: z.enum(['ACCETTATO', 'RIFIUTATO']),
+  provider,
   providerPaymentId: z.string().min(1).max(255),
-  buyerSubject: z.string().min(1).max(255),
-  amountMinor: z.number().int().positive().max(MAX_ORDER_TOTAL_MINOR),
-  currency: z.string().length(3),
+  buyerSubject: subject,
+  amountMinor: orderTotalSchema,
+  currency: eventCurrencySchema,
   verifiedAt: z.iso.datetime(),
-  provider: z.enum(['fake', 'stripe']),
 });
-export const refundRequestedSchema = paymentSucceededSchema.omit({ verifiedAt: true }).extend({
-  operationId: z.uuid(),
-  reason: z.enum(['HOLD_EXPIRED', 'ORDER_CANCELLED', 'SEATS_LOST', 'EXTRA_PAYMENT']),
-});
-export const paymentReviewSchema = z.strictObject({
-  orderId: z.uuid(),
-  attemptId: z.uuid(),
-  providerPaymentId: z.string().min(1).max(255),
-  code: z.string().min(1).max(60),
-});
-export const orderConfirmedSchema = z.strictObject({
-  orderId: z.uuid(),
-  attemptId: z.uuid(),
-  providerPaymentId: z.string().min(1).max(255),
-  saleId: z.uuid(),
-  organizationId: z.uuid(),
-  buyerSubject: z.string().min(1).max(255),
-  title: z.string().min(1).max(MAX_EVENT_TITLE_LENGTH),
-  totalMinor: z.number().int().positive(),
-  currency: eventCurrencySchema,
-  confirmedAt: z.iso.datetime(),
-  items: z
-    .array(
-      z.strictObject({
-        seatId: z.string().max(20),
-        row: z.number().int().positive(),
-        number: z.number().int().positive(),
-        sectorName: z.string().max(MAX_SECTOR_LABEL_LENGTH).optional(),
-        categoryName: z.string().max(60),
-        priceMinor: z.number().int().positive(),
-      }),
-    )
-    .min(1)
-    .max(MAX_SEATS_PER_ORDER),
-});
+export type PaymentOutcome = z.infer<typeof paymentOutcomeSchema>;
+
 /**
  * Code durevoli dei servizi e messaggi che ricevono. Il tempo reale del BFF non c'è: ogni copia
  * del BFF ha una sua coda temporanea (apps/bff/src/realtime/bus.ts).
  */
 export const commerceRoutes = {
-  ...refundRoutes,
   // Event: esito della messa in vendita (Reservation) e organizzatori (Identity).
   events: [...saleRoutes.events, ...organizerEventTypes],
   // Identity pubblica e basta: la sua coda resta vuota.
   identity: [],
-  booking: [
-    ...saleRoutes.booking,
-    'PaymentSucceeded.v1',
-    'RefundSucceeded.v1',
-    'RefundFailed.v1',
-    'RefundReviewRequired.v1',
-  ],
-  payments: [
-    ...orderRoutes.payments,
-    'OrderConfirmed.v1',
-    'PaymentRefundRequested.v1',
-    'PaymentReviewRequired.v1',
-  ],
+  // Reservation: posti da mettere in vendita, vendite da sospendere o riprendere (Event).
+  reservations: saleRoutes.reservations,
+  // Order: esito del pagamento, prenotazioni scadute, biglietti pronti.
+  orders: [PAYMENT_EVENTS.outcome, RESERVATION_EVENTS.expired, TICKET_EVENTS.issued],
+  // Payment: ordini annullati, di cui va chiuso il pagamento.
+  payments: [ORDER_EVENTS.cancelled],
   // Ticket: ordini da trasformare in biglietti, addetti (Identity) ed eventi (servizio Event).
-  tickets: ['OrderConfirmed.v1', ...staffEventTypes, ...eventEventTypes],
+  tickets: [ORDER_EVENTS.paid, ...staffEventTypes, ...eventEventTypes],
   statistics: statisticsEventTypes,
 };
-export const refundOutcomeSchema = z.strictObject({
-  operationId: z.uuid(),
-  orderId: z.uuid(),
-  attemptId: z.uuid(),
-  providerPaymentId: z.string().min(1).max(255),
-  providerRefundId: z.string().min(1).max(255).nullable(),
-  state: z.enum(['SUCCEEDED', 'REQUIRES_REVIEW']),
-  code: z.string().max(60).nullable(),
-});

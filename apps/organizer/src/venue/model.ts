@@ -81,7 +81,7 @@ export function editorSeats(layout: Layout, categories: Category[]): MapSeat[] {
       categoryId,
       categoryName: category?.name ?? 'Senza categoria',
       priceMinor: category?.priceMinor ?? 0,
-      state: change?.disabled ? 'DISABLED' : 'AVAILABLE',
+      state: change?.disabled ? 'DISATTIVATO' : 'LIBERO',
     };
   });
 }

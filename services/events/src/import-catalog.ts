@@ -116,8 +116,9 @@ export function convertEvent(row: EventRow, defaultCategoryId: string) {
 
 /**
  * Passo 4b: copia una volta sola i dati del vecchio catalogo (PostgreSQL) in MongoDB. Gli id
- * restano gli stessi, quindi Booking, Payments e Ticket continuano a riconoscere gli eventi.
- * Il vecchio database viene solo letto; sparirà con il passo 5.
+ * restano gli stessi, quindi gli altri servizi continuano a riconoscere gli eventi. I dati di
+ * vendita dei cruscotti arrivano da Order. Il vecchio database viene solo letto; sparirà con il
+ * passo 5.
  */
 export async function importCatalog(db: Db, url: string) {
   const { backfills, categories, ...target } = collections(db);
@@ -157,31 +158,10 @@ export async function importCatalog(db: Db, url: string) {
         'SELECT id, "eventId", "objectKey", width, height, bytes, "isPublic", "createdAt" FROM "CoverAsset"',
       );
       await save(target.covers, covers.map(({ id, ...cover }) => ({ _id: id, ...cover })) as never);
-      const orders = await rows<{ orderId: string; organizationId: string }>(
-        'SELECT * FROM "SalesOrder"',
-      );
-      await save(
-        target.salesOrders,
-        orders.map(({ orderId, organizationId, ...order }) => ({
-          _id: orderId,
-          organizerId: organizationId,
-          ...order,
-        })) as never,
-      );
-      const payments = await rows<{ attemptId: string }>('SELECT * FROM "SalesPayment"');
-      await save(
-        target.salesPayments,
-        payments.map(({ attemptId, ...payment }) => ({ _id: attemptId, ...payment })) as never,
-      );
-      const refunds = await rows<{ operationId: string }>('SELECT * FROM "SalesRefund"');
-      await save(
-        target.salesRefunds,
-        refunds.map(({ operationId, ...refund }) => ({ _id: operationId, ...refund })) as never,
-      );
       count = events.length;
       console.log(
         `Vecchio catalogo trasferito: ${organizers.length} organizzatori, ${events.length} eventi,`,
-        `${covers.length} locandine, ${orders.length} ordini nelle statistiche.`,
+        `${covers.length} locandine.`,
       );
     }
     await backfills.insertOne({ _id: IMPORT, doneAt: new Date(), count });

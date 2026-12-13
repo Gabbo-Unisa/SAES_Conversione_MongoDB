@@ -1,93 +1,93 @@
-import type { Database } from '../database';
-import { ProviderMismatch, type PaymentProvider } from '../providers/provider';
-import { matches } from '../attempts/process';
-import type { ProviderWebhook } from '../generated/client';
+import type { Db } from 'mongodb';
 import {
   currentTelemetry,
+  linkTrace,
   observedJob,
   operation,
-  linkTrace,
   traceFailure,
   type Telemetry,
 } from '@eventflow/telemetry';
-import { PAYMENT_REVIEW_FAILURE_THRESHOLD, paymentRetryAt } from '../processing-policy';
+import { matches, type ProcessAttempt } from '../attempts/process';
+import { collections, type Collections, type WebhookDocument } from '../collections';
+import { retryAt } from '../processing-policy';
+import { ProviderMismatch, type PaymentProvider } from '../providers/provider';
 
 const MAX_WEBHOOKS_PER_PASS = 20;
+/** Dopo questi errori la notifica si mette da parte: il tentativo si ricontrolla comunque da solo. */
+const MAX_FAILURES = 7;
 
+/**
+ * Una notifica non decide nulla: dice solo quale tentativo ricontrollare subito. Se si perde, lo
+ * stesso controllo avviene comunque, qualche secondo più tardi.
+ */
 export class ProcessWebhooks {
+  private readonly c: Collections;
   private telemetry: Telemetry | undefined;
+  constructor(
+    db: Db,
+    private readonly provider: PaymentProvider,
+    private readonly attempts: ProcessAttempt,
+  ) {
+    this.c = collections(db);
+  }
   onModuleInit() {
     this.telemetry = currentTelemetry();
   }
-  constructor(
-    private readonly db: Database,
-    private readonly provider: PaymentProvider,
-  ) {}
+
   async run() {
-    const pending = await this.db.$queryRaw<ProviderWebhook[]>`
-      SELECT * FROM "ProviderWebhook" WHERE "processedAt" IS NULL AND "nextRunAt" <= clock_timestamp()
-      ORDER BY "createdAt", "eventId" LIMIT ${MAX_WEBHOOKS_PER_PASS}`;
-    for (const receipt of pending) {
+    const pending = await this.c.webhooks
+      .find({ processedAt: null, nextRunAt: { $lte: new Date() } })
+      .sort({ nextRunAt: 1, _id: 1 })
+      .limit(MAX_WEBHOOKS_PER_PASS)
+      .toArray();
+    for (const webhook of pending)
       await observedJob(
         this.telemetry ?? currentTelemetry(),
         'payment.webhook',
-        async () => {
-          try {
-            let attempt = await this.db.paymentAttempt.findUnique({
-              where: { providerPaymentId: receipt.objectId },
-            });
-            if (!attempt) {
-              const payment = await operation('payment.provider.retrieve', () =>
-                this.provider.retrieve(receipt.objectId),
-              );
-              attempt = await this.db.paymentAttempt.findUnique({
-                where: { id: payment.attemptId },
-              });
-              if (attempt && !matches(attempt, payment)) throw new ProviderMismatch();
-              if (attempt?.authorized)
-                await this.db.paymentAttempt.updateMany({
-                  where: { id: attempt.id, providerPaymentId: null },
-                  data: { providerPaymentId: payment.id },
-                });
-            }
-            if (!attempt || attempt.provider !== this.provider.name) throw new ProviderMismatch();
-            linkTrace(attempt.traceparent);
-            await this.db.$transaction(async (tx) => {
-              const claimed = await tx.providerWebhook.updateMany({
-                where: { eventId: receipt.eventId, processedAt: null },
-                data: { processedAt: new Date(), reviewCode: null },
-              });
-              if (!claimed.count) return;
-              await tx.paymentAttempt.update({
-                where: { id: attempt.id },
-                data: { nextRunAt: new Date(0) },
-              });
-              await tx.refundOperation.updateMany({
-                where: { attemptId: attempt.id },
-                data: { nextRunAt: new Date(0) },
-              });
-            });
-          } catch (error) {
-            traceFailure();
-            const mismatch = error instanceof ProviderMismatch;
-            const review = mismatch || receipt.failures >= PAYMENT_REVIEW_FAILURE_THRESHOLD;
-            await this.db.providerWebhook.updateMany({
-              where: { eventId: receipt.eventId, processedAt: null },
-              data: {
-                failures: { increment: 1 },
-                nextRunAt: paymentRetryAt(receipt.failures),
-                ...(review
-                  ? {
-                      processedAt: new Date(),
-                      reviewCode: mismatch ? 'UNKNOWN_OR_MISMATCHED_PAYMENT' : 'RETRY_LIMIT',
-                    }
-                  : {}),
-              },
-            });
-          }
+        () => this.process(webhook),
+        { parent: webhook.traceparent, attempt: webhook.failures },
+      );
+  }
+
+  private async process(webhook: WebhookDocument) {
+    try {
+      const attempt = await this.attemptOf(webhook.objectId);
+      if (!attempt || attempt.provider !== this.provider.name) throw new ProviderMismatch();
+      linkTrace(attempt.traceparent);
+      // Prima si sveglia il tentativo, poi si chiude la notifica: svegliarlo due volte è innocuo.
+      await this.attempts.wake(attempt._id);
+      await this.c.webhooks.updateOne({ _id: webhook._id }, { $set: { processedAt: new Date() } });
+    } catch (error) {
+      traceFailure();
+      const mismatch = error instanceof ProviderMismatch;
+      const review = mismatch || webhook.failures >= MAX_FAILURES;
+      await this.c.webhooks.updateOne(
+        { _id: webhook._id, processedAt: null },
+        {
+          $set: {
+            nextRunAt: retryAt(webhook.failures),
+            ...(review
+              ? {
+                  processedAt: new Date(),
+                  reviewCode: mismatch ? 'UNKNOWN_OR_MISMATCHED_PAYMENT' : 'RETRY_LIMIT',
+                }
+              : {}),
+          },
+          $inc: { failures: 1 },
         },
-        { parent: receipt.traceparent, attempt: receipt.failures },
       );
     }
+  }
+
+  private async attemptOf(providerPaymentId: string) {
+    const known = await this.c.attempts.findOne({ providerPaymentId });
+    if (known) return known;
+    // La notifica può arrivare prima che il tentativo abbia salvato il suo pagamento.
+    const payment = await operation('payment.provider.retrieve', () =>
+      this.provider.retrieve(providerPaymentId),
+    );
+    const attempt = await this.c.attempts.findOne({ _id: payment.attemptId });
+    if (attempt && !matches(attempt, payment)) throw new ProviderMismatch();
+    return attempt;
   }
 }

@@ -36,7 +36,4 @@ test-results/
 *.tsbuildinfo
 **/next-env.d.ts
 
-services/booking/src/generated/
-services/payments/src/generated/
-services/tickets/src/generated/
 .pnpm-store/

@@ -1,38 +1,23 @@
 import { z } from 'zod';
 import { messageNamespaceSchema, workloadConfig } from '@eventflow/service-runtime';
 
+/** Una variabile lasciata vuota nel file .env vale come assente. */
+const optional = (pattern: RegExp) =>
+  z.preprocess((value) => (value === '' ? undefined : value), z.string().regex(pattern).optional());
+
 export function readPaymentsConfig(env: NodeJS.ProcessEnv) {
   return z
     .object({
       ...workloadConfig,
       IDENTITY_ISSUER: z.url(),
-      PAYMENTS_DATABASE_URL: z.url().startsWith('postgresql:'),
-      BOOKING_URL: z.url(),
-      PAYMENTS_CLIENT_SECRET: z.string().min(32),
+      PAYMENTS_MONGODB_URL: z.string().startsWith('mongodb'),
       AMQP_URL: z.url().startsWith('amqp'),
       MESSAGE_NAMESPACE: messageNamespaceSchema,
       PAYMENT_PROVIDER: z.enum(['fake', 'stripe']).default('fake'),
-      STRIPE_SECRET_KEY: z.preprocess(
-        (value) => (value === '' ? undefined : value),
-        z
-          .string()
-          .regex(/^sk_test_[A-Za-z0-9]+$/)
-          .optional(),
-      ),
-      STRIPE_PUBLISHABLE_KEY: z.preprocess(
-        (value) => (value === '' ? undefined : value),
-        z
-          .string()
-          .regex(/^pk_test_[A-Za-z0-9]+$/)
-          .optional(),
-      ),
-      STRIPE_WEBHOOK_SECRET: z.preprocess(
-        (value) => (value === '' ? undefined : value),
-        z
-          .string()
-          .regex(/^whsec_[A-Za-z0-9]+$/)
-          .optional(),
-      ),
+      // Solo chiavi di prova: quelle vere di Stripe (sk_live_…) sono rifiutate.
+      STRIPE_SECRET_KEY: optional(/^sk_test_[A-Za-z0-9]+$/),
+      STRIPE_PUBLISHABLE_KEY: optional(/^pk_test_[A-Za-z0-9]+$/),
+      STRIPE_WEBHOOK_SECRET: optional(/^whsec_[A-Za-z0-9]+$/),
     })
     .refine(
       (value) =>
@@ -40,7 +25,7 @@ export function readPaymentsConfig(env: NodeJS.ProcessEnv) {
         Boolean(
           value.STRIPE_SECRET_KEY && value.STRIPE_PUBLISHABLE_KEY && value.STRIPE_WEBHOOK_SECRET,
         ),
-      'Stripe sandbox keys and webhook secret are required',
+      'Servono le chiavi di prova di Stripe e il segreto del webhook',
     )
     .parse(env);
 }

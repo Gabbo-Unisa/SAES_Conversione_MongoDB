@@ -10,7 +10,3 @@ docs/
 *.mdx
 pnpm-lock.yaml
 **/next-env.d.ts
-
-services/booking/src/generated/
-services/payments/src/generated/
-services/tickets/src/generated/

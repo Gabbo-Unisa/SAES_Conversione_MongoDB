@@ -343,6 +343,50 @@ summary:focus-visible {
   color: #214c38;
   cursor: pointer;
 }
+/* Scelta dei biglietti: sulla mappa oppure per quantità. */
+.choice-mode {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 16px 0;
+}
+.choice-mode button,
+.quantity button {
+  font: inherit;
+  padding: 8px 14px;
+  border-radius: 8px;
+  border: 1px solid #638b72;
+  background: #edf4e7;
+  color: #214c38;
+  cursor: pointer;
+}
+.choice-mode button[aria-pressed='true'] {
+  background: #285a45;
+  border-color: #285a45;
+  color: white;
+}
+.quantity {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.quantity button {
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  font-size: 20px;
+}
+.quantity button:disabled {
+  background: #e5e6e3;
+  border-color: #d1d5ce;
+  color: #747b73;
+  cursor: default;
+}
+.quantity output {
+  min-width: 2ch;
+  text-align: center;
+  font-weight: 600;
+}
 .chosen-seats {
   margin: 8px 0 0;
   padding-left: 18px;
@@ -579,11 +623,6 @@ summary:focus-visible {
   padding: 10px 14px;
   font-size: 13px;
   margin: 0;
-}
-.payment-note {
-  font-size: 13px;
-  color: #4d605b;
-  line-height: 1.6;
 }
 @media (max-width: 960px) {
   .catalog-filters {

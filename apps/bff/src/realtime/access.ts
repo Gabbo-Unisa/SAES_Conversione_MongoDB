@@ -13,10 +13,13 @@ export class UpdatesAccess {
     )
       throw new ApiError(403, 'FORBIDDEN', 'Connessione non disponibile.');
     if (target.scope === 'sale') {
-      await this.probe(`/api/v1/events/${target.id}`, undefined, this.auth.config.EVENTS_URL);
-      await this.probe(`/api/v1/sales/${target.id}`);
+      const { EVENTS_URL, RESERVATIONS_URL } = this.auth.config;
+      await this.probe(EVENTS_URL, `/api/v1/events/${target.id}`);
+      await this.probe(RESERVATIONS_URL, `/api/v1/sales/${target.id}`);
       return {
-        principal: `ip:${request.socket.remoteAddress ?? 'unknown'}`,
+        // L'indirizzo vero del visitatore lo scrive il gateway: quello del collegamento è sempre il
+        // gateway stesso, e il limite varrebbe per tutti i visitatori insieme.
+        principal: `ip:${request.header('x-real-ip') ?? request.socket.remoteAddress ?? 'unknown'}`,
         check: async () => {},
       };
     }
@@ -25,7 +28,8 @@ export class UpdatesAccess {
       target.scope === 'order'
         ? `/api/v1/orders/${target.id}`
         : `/internal/organizations/${target.organizationId}/events/${target.id}/order-updates-access`;
-    await this.probe(path, first.session.accessToken);
+    const { ORDERS_URL } = this.auth.config;
+    await this.probe(ORDERS_URL, path, first.session.accessToken);
     return {
       principal: `user:${first.session.user.sub}`,
       check: async () => {
@@ -34,11 +38,11 @@ export class UpdatesAccess {
         if (current.id !== first.id || current.session.user.sub !== first.session.user.sub)
           throw new ApiError(401, 'UNAUTHENTICATED', 'Accedi al tuo account.');
         if (target.scope === 'organizer-orders')
-          await this.probe(path, current.session.accessToken);
+          await this.probe(ORDERS_URL, path, current.session.accessToken);
       },
     };
   }
-  private async probe(path: string, token?: string, base = this.auth.config.BOOKING_URL) {
+  private async probe(base: string, path: string, token?: string) {
     let response: globalThis.Response;
     try {
       response = await fetch(new URL(path, base), {

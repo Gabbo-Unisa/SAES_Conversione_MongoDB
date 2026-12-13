@@ -1,13 +1,7 @@
 'use client';
 import { useMemo, useState } from 'react';
 import type { Schemas } from '@eventflow/api-client';
-import {
-  MAX_SEATS_PER_ORDER,
-  seatLabel,
-  seatSector,
-  sectorTitle,
-  type VenueMap,
-} from '@eventflow/event-contracts';
+import { seatLabel, seatSector, sectorTitle, type VenueMap } from '@eventflow/event-contracts';
 import { categoryPalette, VenueMapView } from '@eventflow/seat-map';
 import { formatPrice } from '../format';
 import { SeatGrid } from './seat-grid';
@@ -40,11 +34,11 @@ function SectorSeats({
   );
   // Raggiunto il massimo, gli altri posti del settore non si possono più scegliere.
   const unavailable =
-    selectedIds.length >= MAX_SEATS_PER_ORDER
+    selectedIds.length >= sale.maxTickets
       ? sectorSeats.filter((s) => !selectedIds.includes(s.seatId)).map((s) => s.seatId)
       : [];
   const chosen = sale.seats.filter((seat) => selectedIds.includes(seat.seatId));
-  const free = sectorSeats.filter((seat) => seat.state === 'AVAILABLE').length;
+  const free = sectorSeats.filter((seat) => seat.state === 'LIBERO').length;
   return (
     <div className="sector-seats">
       {sector ? (
@@ -112,7 +106,7 @@ export function SaleSeats({ sale, selectedIds, disabled, onSelect }: SeatProps) 
       />
     );
   const unavailable =
-    selectedIds.length >= MAX_SEATS_PER_ORDER
+    selectedIds.length >= sale.maxTickets
       ? sale.seats.filter((s) => !selectedIds.includes(s.seatId)).map((s) => s.seatId)
       : [];
   if (sale.seatMap)

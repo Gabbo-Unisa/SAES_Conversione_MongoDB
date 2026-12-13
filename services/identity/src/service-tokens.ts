@@ -11,28 +11,22 @@ export const SERVICE_TOKEN_SECONDS = 300;
 type ServiceClient = { secret: string; roles: string[]; audience: string[] };
 
 /**
- * I servizi che chiamano altri servizi, con il permesso che ricevono e chi lo accetta.
+ * I servizi che chiamano altri servizi, con i permessi che ricevono e chi li accetta.
  * Prende il posto dei "client" con service account di Keycloak.
  */
 export function serviceClients(config: IdentityConfig): Record<string, ServiceClient> {
   return {
-    // payments comunica a booking l'esito dei pagamenti.
-    'eventflow-payments': {
-      secret: config.PAYMENTS_CLIENT_SECRET,
-      roles: ['booking-payments'],
-      audience: ['eventflow-booking'],
+    // Order fa la regia dell'acquisto: blocca la prenotazione e apre il pagamento.
+    'eventflow-orders': {
+      secret: config.ORDERS_CLIENT_SECRET,
+      roles: ['reservations-payment', 'payments-start'],
+      audience: ['eventflow-reservations', 'eventflow-payments'],
     },
-    // Script dell'operatore che riallinea un pagamento.
-    'eventflow-operator': {
-      secret: config.PAYMENTS_OPERATOR_SECRET,
-      roles: ['payments-reconcile'],
-      audience: ['eventflow-payments'],
-    },
-    // tickets chiede a booking i dati per consegnare i biglietti.
+    // Ticket chiede a Order a quale email spedire i biglietti.
     'eventflow-ticket-delivery': {
       secret: config.TICKET_DELIVERY_CLIENT_SECRET,
-      roles: ['booking-ticket-delivery'],
-      audience: ['eventflow-booking'],
+      roles: ['orders-delivery'],
+      audience: ['eventflow-orders'],
     },
   };
 }

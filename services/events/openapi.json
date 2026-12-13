@@ -1771,15 +1771,15 @@
             "type": "integer",
             "minimum": 0
           },
-          "heldSeats": {
-            "type": "integer",
-            "minimum": 0
-          },
           "availableSeats": {
             "type": "integer",
             "minimum": 0
           },
-          "confirmedOrders": {
+          "orders": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "tickets": {
             "type": "integer",
             "minimum": 0
           },
@@ -1787,27 +1787,23 @@
             "type": "integer",
             "minimum": 0
           },
-          "paidMinor": {
-            "type": "integer",
-            "minimum": 0
-          },
-          "refundedMinor": {
+          "commissionMinor": {
             "type": "integer",
             "minimum": 0
           },
           "netMinor": {
-            "type": "integer"
+            "type": "integer",
+            "minimum": 0
           }
         },
         "required": [
           "capacity",
           "soldSeats",
-          "heldSeats",
           "availableSeats",
-          "confirmedOrders",
+          "orders",
+          "tickets",
           "revenueMinor",
-          "paidMinor",
-          "refundedMinor",
+          "commissionMinor",
           "netMinor"
         ],
         "additionalProperties": false
@@ -1838,15 +1834,15 @@
             "type": "integer",
             "minimum": 0
           },
-          "heldSeats": {
-            "type": "integer",
-            "minimum": 0
-          },
           "availableSeats": {
             "type": "integer",
             "minimum": 0
           },
-          "confirmedOrders": {
+          "orders": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "tickets": {
             "type": "integer",
             "minimum": 0
           },
@@ -1854,16 +1850,13 @@
             "type": "integer",
             "minimum": 0
           },
-          "paidMinor": {
-            "type": "integer",
-            "minimum": 0
-          },
-          "refundedMinor": {
+          "commissionMinor": {
             "type": "integer",
             "minimum": 0
           },
           "netMinor": {
-            "type": "integer"
+            "type": "integer",
+            "minimum": 0
           }
         },
         "required": [
@@ -1873,12 +1866,11 @@
           "updatedAt",
           "capacity",
           "soldSeats",
-          "heldSeats",
           "availableSeats",
-          "confirmedOrders",
+          "orders",
+          "tickets",
           "revenueMinor",
-          "paidMinor",
-          "refundedMinor",
+          "commissionMinor",
           "netMinor"
         ],
         "additionalProperties": false
@@ -1924,7 +1916,7 @@
                   "type": "string",
                   "format": "date"
                 },
-                "confirmedOrders": {
+                "orders": {
                   "type": "integer",
                   "minimum": 0
                 },
@@ -1933,7 +1925,7 @@
                   "minimum": 0
                 }
               },
-              "required": ["date", "confirmedOrders", "revenueMinor"],
+              "required": ["date", "orders", "revenueMinor"],
               "additionalProperties": false
             }
           },

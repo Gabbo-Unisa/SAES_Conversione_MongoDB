@@ -9,7 +9,7 @@ export function readTicketsConfig(env: NodeJS.ProcessEnv) {
     .object({
       ...workloadConfig,
       ...mailConfig,
-      BOOKING_URL: z.url(),
+      ORDERS_URL: z.url(),
       TICKET_DELIVERY_CLIENT_SECRET: z.string().min(32),
       TICKETS_MONGODB_URL: z.string().startsWith('mongodb'),
       IDENTITY_ISSUER: z.url(),

@@ -73,7 +73,7 @@ test('BFF forwards exact webhook bytes and signature without browser credentials
 
 test('public generated contract includes payments and the signed webhook but excludes operator endpoints', () => {
   const schema = JSON.parse(readFileSync(new URL('../openapi.json', import.meta.url), 'utf8'));
-  assert.ok(schema.paths['/api/v1/orders/{id}/payment-attempt']);
+  assert.ok(schema.paths['/api/v1/orders/{id}/payment-status']);
   assert.deepEqual(schema.paths['/api/v1/webhooks/stripe'].post.security, []);
   assert.ok(Object.keys(schema.paths).every((path) => !path.startsWith('/internal/')));
 });

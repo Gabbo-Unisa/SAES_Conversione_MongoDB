@@ -6,19 +6,23 @@ import {
   realtimeEventTypes,
   realtimeInvalidation,
   realtimeHintSchema,
+  realtimeScopeOf,
 } from '../src/index';
 
 describe('realtime invalidation', () => {
   it('carries only an authorized scope and opaque identifiers', () => {
     const id = randomUUID();
-    const event = realtimeInvalidation('tickets', { scope: 'order', id });
+    const event = realtimeInvalidation('tickets', id);
     expect(event.aggregateId).toBe(id);
     expect(event.data).toEqual({ scope: 'order', id });
     expect(
       realtimeHintSchema.safeParse({ ...event.data, buyerSubject: 'private', qr: 'secret' })
         .success,
     ).toBe(false);
-    expect(() => realtimeInvalidation('payments', { scope: 'sale', id })).toThrow('scope');
+    // Ogni servizio avvisa solo dei suoi dati: Reservation dei posti, gli altri degli ordini.
+    expect(realtimeInvalidation('reservations', id).data).toEqual({ scope: 'sale', id });
+    expect(realtimeInvalidation('payments', id).data).toEqual({ scope: 'order', id });
+    expect(realtimeScopeOf('events')).toBeNull();
     expect(realtimeHintSchema.safeParse({ scope: 'organizer-orders', id }).success).toBe(false);
   });
   it('isolates delivery from existing domain consumers', () => {

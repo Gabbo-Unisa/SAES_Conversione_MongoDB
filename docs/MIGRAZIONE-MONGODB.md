@@ -24,11 +24,13 @@ Dalla cartella della copia:
     docker compose run --rm test-realtime
     docker compose run --rm test-events
     docker compose run --rm test-pubblicazione
+    docker compose run --rm test-acquisto
 
 Il primo comando costruisce l'immagine e avvia tutto; `--remove-orphans` toglie i container dei
 servizi che non ci sono più (per esempio Redis). Il secondo lancia i test di MongoDB, il terzo
 quelli di Identity e del login nel BFF, il quarto quelli del tempo reale con più copie del BFF, il
-quinto quelli di Event, il sesto quelli di Event e Booking insieme.
+quinto quelli di Event, il sesto quelli di Event e Reservation insieme, il settimo quelli
+dell'acquisto (Reservation, Order e Payment).
 
 ## Decisioni
 
@@ -520,26 +522,170 @@ Nel browser, su `http://localhost:8081`, è provato il sito pubblico: elenco, fi
 dell'evento con i posti liberi, un evento «In corso» e uno concluso, fuori dall'elenco ma leggibile.
 **Da provare:** le aree del gestore e dell'amministratore.
 
+## Passo 4c, parti 1 e 2: Reservation, Order e Payment
+
+Il 4c è diviso in tre parti: prenotazioni e ordini, pagamenti, funzioni nuove. Le prime due sono
+state fatte insieme: Order e Payment si parlano di continuo, e tenere Payment su PostgreSQL voleva
+dire scrivere due volte lo stesso collegamento. Da qui **nessun servizio usa PostgreSQL**: il
+container resta solo perché il setup ci legge i dati vecchi, e si toglie nel passo 5.
+
+Booking non c'è più. Al suo posto ci sono due servizi, ognuno con il suo database:
+
+| Servizio | Database | Cosa tiene |
+|---|---|---|
+| Reservation (`services/reservations`) | `reservations` | eventi in vendita (`sales`), piantine (`seat_maps`), posti (`seats`), prenotazioni (`reservations`) |
+| Order (`services/orders`) | `orders` | ordini (`orders`), pagamenti arrivati troppo tardi (`late_payments`) |
+| Payment (`services/payments`) | `payments` | tentativi di pagamento (`attempts`), un documento di controllo per ordine (`orders`), notifiche di Stripe (`webhooks`), pagamenti simulati (`fake_payments`) |
+
+Regole e indici sono nei file `mongo-schema.ts` di ogni servizio.
+
+**Stati (quelli della traccia).**
+
+| Oggetto | Stati |
+|---|---|
+| Prenotazione | Attiva, In pagamento, Convertita in acquisto, Scaduta, Annullata |
+| Posto | Libero, Riservato, Venduto |
+| Ordine | In attesa di pagamento, Pagato, Completato, Annullato |
+
+**Il percorso dell'acquisto.** Order fa la regia:
+
+1. Il cliente sceglie i posti, oppure solo quanti biglietti vuole per categoria. Reservation li
+   riserva per 10 minuti.
+2. «Vai al pagamento»: Order chiede a Reservation di bloccare la prenotazione (In pagamento), salva
+   l'ordine (In attesa) e chiede a Payment di aprire il pagamento. Sono chiamate REST.
+3. Payment pubblica l'esito (`pagamento.esito`). Order lo comunica a Reservation e aggiorna l'ordine.
+4. Se è accettato, i posti diventano Venduti e l'ordine Pagato, con importo lordo, aliquota,
+   commissione e ricavo netto (`ordine.pagato`).
+5. Ticket emette i biglietti (`biglietti.emessi`) e l'ordine diventa Completato (`ordine.completato`).
+
+Ogni passo si può ripetere. Se la richiesta si interrompe a metà, la stessa richiesta riprende da
+dove si era fermata; se nessuno la rifà, la prenotazione scade da sola.
+
+**Due scadenze diverse.** La prenotazione dura 10 minuti e quella scadenza non cambia mai. Quando
+parte il pagamento c'è un secondo limite: 2 minuti per avere l'esito. In quel tempo i posti restano
+riservati anche se i 10 minuti finiscono. Il cliente può pagare nei primi 1:45.
+
+| Cosa succede | Ordine | Prenotazione |
+|---|---|---|
+| Pagamento rifiutato, 10 minuti non ancora passati | Annullato | torna Attiva con la stessa scadenza: si riprova con un ordine nuovo |
+| Pagamento rifiutato, 10 minuti passati | Annullato | Scaduta, posti liberi |
+| Nessun esito in 2 minuti | Annullato | Scaduta, posti liberi |
+| Esito positivo dopo l'annullamento | resta Annullato | resta Scaduta; il pagamento si registra in `late_payments` |
+
+**Chi decide tra «venduta» e «scaduta».** Decide il documento della prenotazione: il suo stato cambia
+una volta sola, e i posti cambiano nella stessa transazione. Order si adegua a quella decisione. Per
+questo ordine e posti raccontano sempre la stessa storia, anche se conferma e scadenza arrivano
+nello stesso istante.
+
+**Niente vendite doppie.** Ogni posto è un documento. Riservarlo significa cambiarlo da Libero a
+Riservato, tutti i posti scelti in un'unica transazione: se ne manca uno non se ne riserva nessuno.
+«Una sola prenotazione attiva per cliente ed evento» è un indice unico del database.
+
+**Scelta per quantità (UC-ACQ-01).** È nuova: prima si potevano solo scegliere i posti uno a uno. Il
+sistema cerca posti vicini partendo da un punto casuale, così tanti clienti insieme non si contendono
+gli stessi posti.
+
+**Parametri di sistema.** Si cambiano nel file `.env` accanto a `compose.yaml`:
+
+| Variabile | Valore iniziale | Cosa regola |
+|---|---|---|
+| `RESERVATION_MINUTES` | 10 | durata della prenotazione |
+| `MAX_TICKETS_PER_RESERVATION` | 4 | biglietti per prenotazione, contando tutte le categorie |
+| `PAYMENT_WAIT_SECONDS` | 120 | attesa dell'esito del pagamento: per quanto i posti restano riservati |
+| `COMMISSION_PERCENT` | 5 | aliquota della commissione (lo storico arriva con la parte 3) |
+
+**Payment.** C'è un solo tentativo per ordine. Lo stato vero è quello del provider: le notifiche di
+Stripe servono solo a svegliare il controllo, che poi rilegge il pagamento da Stripe. Se l'ordine si
+annulla, il pagamento si chiude anche presso Stripe. Il pagamento simulato segue le stesse regole.
+
+**Tolto, perché la traccia lo esclude o non lo chiede:** rimborsi automatici con le loro code, console
+operatore di Booking e Payments, script `reconcile-payment`, Prisma e le migrazioni dei due servizi.
+Le vecchie code RabbitMQ (`booking`, `booking-refunds`, `payment-refunds` e simili) si cancellano da
+sole all'avvio.
+
+**Trasferimento dei dati.** Il setup copia una volta sola eventi in vendita, prenotazioni, ordini e
+pagamenti da PostgreSQL (`import-booking.ts` in Reservation e in Order, `import-payments.ts` in
+Payment). Gli id restano gli stessi. Il vecchio database viene solo letto. Gli ordini già pagati
+ricevono la commissione del 5%, che prima non esisteva. Sul sito avviato sono passati 4 eventi con
+1.450 posti, 5 prenotazioni, 4 ordini e 4 pagamenti, gli stessi di PostgreSQL.
+
+**Corretto: errori 503 casuali.** Provando il sito, una pagina ha risposto «Service unavailable»
+senza motivo. Il gateway tiene aperti i collegamenti verso gli altri servizi; un servizio li chiude
+dopo circa 6 secondi fermi, e se il gateway ne riusava uno proprio in quel momento la richiesta cadeva.
+Nella prova mirata succedeva 63 volte su 600. Ora li chiude prima il gateway: 0 su 600. Inoltre il
+gateway scrive nei log ogni collegamento fallito (`gateway_error`). Il difetto c'era già prima di
+questo passo.
+
+**Scelte da sapere all'esame:**
+
+- sospendere le vendite ferma le prenotazioni nuove, non quelle già fatte;
+- l'ora che conta è quella del servizio, mai quella del browser;
+- la commissione si arrotonda al centesimo più vicino;
+- dopo un rifiuto si riprova con un ordine nuovo sulla stessa prenotazione, anche con Stripe;
+- la conferma del cliente quando cambiano data, luogo o prezzo (UC-ACQ-01 5d, UC-ACQ-03 4b) arriva con
+  la parte 3, insieme alla possibilità di cambiarli dopo la pubblicazione.
+
+**Revisione separata, prima del commit.** Quattro revisori hanno letto le modifiche senza poterle
+toccare. Nessuna vendita doppia e nessuna vendita oltre la capienza. I difetti veri sono stati
+corretti, quelli dei servizi con un test ciascuno:
+
+- *Pagato ma senza biglietti.* Un pagamento dell'ultimo secondo poteva arrivare a posti già liberati.
+  Ora si può pagare fino a 15 secondi prima che i posti tornino liberi (`PAYMENT_CLOSING_MARGIN_MS` in
+  Order). In quei 15 secondi Payment chiude il pagamento presso il provider e l'ultimo esito ha il
+  tempo di arrivare. I 2 minuti della traccia non cambiano.
+- *Rifiuto annunciato troppo presto.* Se Stripe non riesce a chiudere un pagamento rifiutato, non si
+  annuncia nessun esito finché la chiusura non è certa.
+- *Ordini fermi «In attesa» per sempre.* Se Order si ferma a metà, ogni 30 secondi un controllo
+  (`stale-orders.ts`) chiude gli ordini rimasti indietro da oltre 2 minuti.
+- *Due richieste insieme sullo stesso ordine*, una riuscita e una fallita: l'ordine resta coerente.
+- *Importo rifiutato da Payment*: il cliente ora legge il motivo.
+- *Falso «esauriti»* quando i posti erano solo di una prenotazione già scaduta, e *settori con lo stesso
+  nome* confusi nella scelta per quantità.
+- *Pagine del cliente.* Un solo aggiornamento fallito in sottofondo faceva sparire quello che c'era a
+  schermo, per esempio il QR aperto al varco. Ora i dati restano, con un avviso. Se la richiesta di
+  pagamento fallisce, il pulsante «Paga» si riattiva. Un pagamento riuscito dopo l'annullamento
+  compare nella pagina già aperta.
+- *Limite di pagine aperte in tempo reale*: valeva per tutti i visitatori insieme, ora per ciascuno.
+
+**Limiti da conoscere:**
+
+- *Messaggi.* Se un servizio è spento, i messaggi per lui aspettano in coda. Se invece è acceso ma per
+  circa 13 minuti non riesce a elaborarne uno, il messaggio passa nella coda degli scarti (`.dlq`) e
+  va guardato a mano.
+- *Trasferimento dei dati.* È pensato per un sito fermo: un pagamento aperto, un rimborso in corso o un
+  evento in pubblicazione durante l'aggiornamento non vengono ripresi, e gli ordini rimborsati non
+  si copiano. Sul sito avviato non c'era nessuno di questi casi. Parte da un sito già aggiornato al
+  passo 4b: su un PC nuovo, o con una versione più vecchia, conviene un'installazione pulita.
+
+**Test.** C'è un servizio nuovo in `compose.yaml`, `test-acquisto` (82 test): prenotazioni, Timer,
+ordini, pagamento simulato, Stripe contro un finto Stripe, e il percorso completo con i servizi veri
+insieme. `test-concorrenza` ora prova Reservation su MongoDB.
+
+Verifica del 13/12/2026: superati `pnpm check`, 82 test dell'acquisto, 14 di concorrenza, 49 di
+Event, 12 di Event con Reservation, 17 di Ticket, 16 di MongoDB, 35 di Identity e del BFF, 6 del
+tempo reale. Nel browser, su `http://localhost:8081`: registrazione, scelta per quantità e per posto,
+pagamento rifiutato e ripreso, pagamento lasciato scadere, acquisto completo con il biglietto,
+elaborazione lunga con esito tardivo. Con un servizio fermato apposta: il QR resta a schermo e il
+pagamento si può ripetere.
+**Da provare:** Stripe con le chiavi di test vere, le aree del gestore e dell'amministratore.
+
 ## Prossimi passi
 
 Ogni servizio si riscrive una volta sola: passaggio a MongoDB e allineamento alla traccia insieme.
 
-- **4c. Reservation, Order e Payment.** La prenotazione si divide in Reservation e Order; stati della
-  traccia con l'attesa di 2 minuti del pagamento; parametri in configurazione; commissione con
-  storico (UC-ADM-03); pagamenti su MongoDB con Stripe in modalità test; via i rimborsi automatici
-  e le loro code (con `retired`, come per `ticket-refunds`).
+- **4c, parte 3.** Commissione con storico (UC-ADM-03); ricerca degli ordini (UC-REP-01);
+  titolo, date, luogo e prezzi modificabili dopo la pubblicazione (UC-EVT-02, UC-EVT-03).
 - **5.** Via PostgreSQL e Prisma.
 - **6.** Notification e Analytics. **7.** Le Could che mancano. **8.** DevOps (Dockerfile per
   servizio, Kubernetes, Jenkinsfile), anche in parallelo dopo il 4c.
 
 ## Da controllare
 
-- **Resti fermi fino ai passi successivi.** I vecchi database PostgreSQL `tickets` e `catalog` non li
-  usa più nessuno: si tolgono nel passo 5. I rimborsi automatici dei pagamenti arrivati in ritardo
-  restano in Booking e Payments fino al 4c.
-- **Utente MongoDB `catalog`.** Lo aveva creato il passo 1 e non è mai servito: il servizio usa
-  l'utente `events`. Resta nel database, e vede solo un database vuoto.
-
+- **Resti fermi fino al passo 5.** Il container di PostgreSQL con tutti i vecchi database (`booking`,
+  `payments`, `tickets`, `catalog`): li legge solo il setup, per il trasferimento.
+- **Utenti MongoDB `catalog` e `booking`.** Li aveva creati il passo 1 e non servono: i servizi usano
+  `events`, `reservations` e `orders`. Vedono solo database vuoti. In `events` restano anche le vecchie
+  raccolte `sales_*`, che nessuno legge più.
 - **CPU delle VM: controllata.** MongoDB dalla 5.0 in poi richiede le istruzioni AVX sui
   processori x86. Sulle VM del dipartimento `grep -c avx /proc/cpuinfo` dà 4: MongoDB 8 parte.
 - **Sviluppo senza Docker.** `infra/compose/compose.yaml` e `scripts/local-env.mjs` (per

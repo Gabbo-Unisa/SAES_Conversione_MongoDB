@@ -16,8 +16,8 @@ questo file dice cosa è nostro e cosa è adattato da progetti open source.
 | `apps/storefront` | `apps/storefront` | Sito dei clienti, Next.js |
 | `apps/organizer` | `apps/organizer` | Area organizzatori e staff, React + Vite |
 | `services/events` | `services/catalog` | Servizio Event (dal passo 4b; contiene ancora le statistiche, che andranno in Analytics) |
-| `services/booking` | `services/booking` | Diventerà reservation-service (più order-service) |
-| `services/payments` | `services/payments` | Diventerà payment-service |
+| `services/reservations`, `services/orders` | `services/booking` | Servizi Reservation e Order (dal passo 4c: Booking diviso in due) |
+| `services/payments` | `services/payments` | Servizio Payment (dal passo 4c su MongoDB, senza rimborsi) |
 | `services/tickets` | `services/tickets` | Diventerà ticket-service (più notification) |
 | `packages/*` | `packages/*` | Librerie comuni (runtime dei servizi, messaggi, interfaccia) |
 | `infra/compose`, `infra/keycloak` | stesse cartelle | Infrastruttura per lo sviluppo e realm di Keycloak |
@@ -39,8 +39,8 @@ Una funzione per commit, sistemando ogni volta i riferimenti rimasti:
 | `9ae5e4e` | check-in offline e app `gate/` | esclusi dalla traccia |
 | `1228d80` | modifica collaborativa delle bozze (Yjs, WebSocket) | non richiesta dalla traccia |
 
-Ancora da togliere: i rimborsi automatici (esclusi dalla traccia, passo 4c). La console "operatore"
-(`ops`) e gli inviti sono stati tolti con il passo 4b.
+Tolti più avanti: la console "operatore" (`ops`) e gli inviti con il passo 4b, i rimborsi automatici
+con il passo 4c.
 
 ## Modifiche nostre ai file di EventFlow
 
@@ -329,3 +329,35 @@ I percorsi `services/catalog/...` scritti nelle tabelle qui sopra ora sono in `s
 | `tests/events/{covers,statistics}.integration.mjs`, `tests/publication*.integration.mjs`, `tests/venue-map.integration.mjs` | EventFlow, riscritti | Stessi casi di prima, con Event su MongoDB e Booking su PostgreSQL |
 | `scripts/demo-events.mjs`, `scripts/mongo-setup.mjs`, `scripts/migrate.mjs`, `scripts/deploy/secrets.mjs`, `compose.yaml` | nostri ed EventFlow, modificati | Servizio `events`, utente e database `events`, servizi `test-events` e `test-pubblicazione` |
 | console operatore (`apps/organizer/src/ops/*`, `ops.controller.ts` e simili), inviti, membri, registro, policy, `prisma/` del catalogo | EventFlow, tolti | Non chiesti dalla traccia o sostituiti da Identity e MongoDB |
+
+### Passo 4c, parti 1 e 2: Reservation, Order e Payment su MongoDB
+
+I percorsi `services/booking/...` scritti nelle tabelle qui sopra non esistono più: il codice è in
+`services/reservations/...` (posti e prenotazioni) e in `services/orders/...` (ordini).
+
+| File | Origine | Note |
+|---|---|---|
+| `services/{reservations,orders,payments}/src/collections.ts`, `mongo-schema.ts` | nostri | Raccolte con validatori e indici; prendono il posto di `prisma/` |
+| `services/reservations/src/reservations/{reserve,release,timer}.ts` | EventFlow (`booking/src/orders`), riscritti | Riserva dei posti in un'unica transazione, rilascio una volta sola, Timer. Da EventFlow viene l'idea della chiave di idempotenza |
+| `services/reservations/src/reservations/{choice,lifecycle,state,transaction,payment.controller}.ts` | nostri | Scelta per quantità, stati della traccia, blocco e chiusura della prenotazione chiesti da Order |
+| `services/reservations/src/sales/*` | EventFlow (`booking/src/sales`), riscritti | Messa in vendita, posti liberi, sospensione |
+| `services/orders/src/purchase/*` | nostri | Regia dell'acquisto: chiamate a Reservation e Payment, passaggi di stato, commissione, pagamenti tardivi |
+| `services/orders/src/reading/*`, `controllers.ts`, `messages.ts` | EventFlow (`booking/src/orders`, `refunds/organizer.ts`), riscritti | Ordini del cliente e dell'organizzatore, email per Ticket |
+| `services/orders/src/contact.ts` | EventFlow e nostro (UC-REP-01), adattato | Nome, cognome ed email del cliente cifrati |
+| `services/payments/src/attempts/*`, `webhooks/*`, `reconciler.ts` | EventFlow, riscritti su MongoDB | Un tentativo per ordine, esito riletto dal provider, chiusura quando l'ordine si annulla; via rimborsi e console |
+| `services/payments/src/providers/*` | EventFlow, modificati | Stripe senza rimborsi e con la chiusura del pagamento; provider simulato su MongoDB |
+| `services/{reservations,orders}/src/import-booking.ts`, `services/payments/src/import-payments.ts` | nostri | Trasferimento una tantum da PostgreSQL; si tolgono nel passo 5 |
+| `packages/event-contracts/src/{reservations,orders,payments,tickets,purchase,realtime,sales,statistics}.ts`, `index.ts` | nostri ed EventFlow, modificati | Stati e messaggi in italiano (`ordine.pagato`, `ordine.completato`, `pagamento.esito`…), produttori `reservations` e `orders`; via `refunds.ts` |
+| `packages/service-runtime/src/*`, `packages/telemetry/src/*`, `packages/mongo/src/messaging.ts`, `packages/messaging/src/outbox.ts` | EventFlow e nostri, modificati | Servizi e permessi nuovi; via le parti usate solo da Prisma |
+| `services/events/src/statistics/*`, `publication/confirmations.ts` | EventFlow, modificati | Statistiche dai soli ordini Completati |
+| `services/tickets/src/{issue,deliver,messages,check-in,config}.ts` | nostri (passo 4a), modificati | Emissione da `ordine.pagato`, avviso `biglietti.emessi`, email chiesta a Order |
+| `services/identity/src/{auth,config,service-tokens}.ts` | nostri, modificati | Permessi del servizio Order verso Reservation e Payment |
+| `apps/bff/src/orders.controller.ts`, `orders.routes.ts`, `events.controller.ts`, `realtime/*`, `openapi.json` | EventFlow, modificati | Rotte `/reservations` e `/orders`, aggiornamenti in tempo reale dei due servizi; via i rimborsi |
+| `apps/storefront/app/reservations/*`, `booking/{countdown,event-facts,purchase-items,reservation-details,ticket-quantities}.tsx` | nostri | Pagina della prenotazione, conto alla rovescia, scelta per quantità |
+| `apps/storefront/app/booking/*` (gli altri), `sale-panel.tsx`, `styles.css` | EventFlow, modificati | Stati della traccia nell'ordine e nel pagamento; via il pannello dei rimborsi |
+| `apps/organizer/src/organizer-orders.tsx`, `sales-statistics.tsx`, `venue/model.ts` | EventFlow e nostri, modificati | Stati della traccia, commissione e ricavo netto |
+| `scripts/gateway.mjs`, `gateway.test.mjs` | EventFlow, modificati | Collegamenti fermi chiusi prima del servizio (niente 503 casuali), errori scritti nei log e in italiano, indirizzo vero del visitatore anche per il tempo reale |
+| `compose.yaml`, `scripts/{mongo-setup,local-env,smoke,generate-api,boundaries,help}.mjs`, `scripts/deploy/secrets.mjs` | nostri ed EventFlow, modificati | Servizi `reservations` e `orders`, parametri di sistema, `test-acquisto` |
+| `tests/reservations/*`, `tests/orders/*`, `tests/purchase/*`, `tests/helpers/{reservations,orders,payments}-service.mjs` | nostri; alcuni casi da `tests/booking/*` di EventFlow | Regole della traccia, concorrenza, percorso completo |
+| `tests/payments/{attempt,stripe-contract}.integration.mjs`, `tests/helpers/stripe-contract.mjs` | EventFlow, riscritti | Un tentativo per ordine, contratto con un finto Stripe |
+| `services/booking/*`, `prisma/` di Payments, rimborsi e console (`refunds.ts`, `refund-panel.tsx`, `tests/booking/*`, parte di `tests/payments/*`), `scripts/{migrate,reconcile-payment}.mjs`, `database-metrics.ts`, `database-policy.ts`, `operation-version.ts` | EventFlow, tolti | Esclusi dalla traccia o sostituiti da MongoDB |

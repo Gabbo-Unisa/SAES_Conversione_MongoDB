@@ -31,10 +31,10 @@ export class DeliverTickets {
     );
   }
 
-  /** L'email del cliente la conosce Booking (servizio Order): Ticket non salva l'email dei clienti. */
+  /** L'email del cliente la conosce Order: Ticket non salva l'email dei clienti. */
   private async email(id: string) {
     const response = await fetch(
-      new URL(`/internal/orders/${id}/delivery-context`, this.config.BOOKING_URL),
+      new URL(`/internal/orders/${id}/delivery-context`, this.config.ORDERS_URL),
       {
         redirect: 'error',
         signal: AbortSignal.timeout(4000),

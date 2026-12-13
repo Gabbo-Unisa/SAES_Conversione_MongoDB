@@ -1,10 +1,10 @@
 /**
  * Dati di prova per i test di Ticket. Eventi, addetti e ordini arrivano come i messaggi veri:
- * evento.* da Event, addetto.* da Identity, OrderConfirmed.v1 da Booking.
+ * evento.* da Event, addetto.* da Identity, ordine.pagato da Order.
  */
 import assert from 'node:assert/strict';
 import { randomBytes, randomUUID } from 'node:crypto';
-import { message } from '../../packages/event-contracts/dist/index.js';
+import { commissionOf, message } from '../../packages/event-contracts/dist/index.js';
 import { AssignedEvents } from '../../services/tickets/dist/assigned-events.js';
 import { StaffAssignments } from '../../services/tickets/dist/assignments.js';
 import { CheckIn } from '../../services/tickets/dist/check-in.js';
@@ -40,6 +40,40 @@ export const httpError = (status, code) => (error) => {
   assert.equal(error.getResponse().code, code);
   return true;
 };
+
+/**
+ * ordine.pagato come lo pubblica Order: `seats` posti della stessa fila. `changes` cambia il
+ * contenuto del messaggio.
+ */
+export function paidOrder(orderId, { seats = 1, priceMinor = 2500, ...changes } = {}) {
+  const totalMinor = priceMinor * seats;
+  const { basisPoints, commissionMinor, netMinor } = commissionOf(totalMinor, 500);
+  return message('orders', 'ordine.pagato', orderId, 2, {
+    orderId,
+    reservationId: randomUUID(),
+    eventId: randomUUID(),
+    organizerId: randomUUID(),
+    buyerSubject: 'cliente-di-prova',
+    title: 'Concerto di prova',
+    items: Array.from({ length: seats }, (_, index) => ({
+      seatId: `A-r1-s${index + 1}`,
+      row: 1,
+      number: index + 1,
+      sectorName: 'Platea',
+      categoryId: 'intero',
+      categoryName: 'Intero',
+      priceMinor,
+    })),
+    currency: 'EUR',
+    totalMinor,
+    commissionBasisPoints: basisPoints,
+    commissionMinor,
+    netMinor,
+    paidAt: new Date().toISOString(),
+    payment: { attemptId: randomUUID(), providerPaymentId: `fake_${randomUUID()}` },
+    ...changes,
+  });
+}
 
 export function world({ db, client }) {
   const qr = new QrCredentials(`v1:${randomBytes(32).toString('hex')}`);
@@ -122,29 +156,7 @@ export function world({ db, client }) {
     async sell(eventId, seats = 1) {
       const { organizerId, title } = events.get(eventId);
       const orderId = randomUUID();
-      const items = Array.from({ length: seats }, (_, index) => ({
-        seatId: `A-r1-s${index + 1}`,
-        row: 1,
-        number: index + 1,
-        sectorName: 'Platea',
-        categoryName: 'Intero',
-        priceMinor: 2500,
-      }));
-      await issue.handle(
-        message('booking', 'OrderConfirmed.v1', orderId, 2, {
-          orderId,
-          attemptId: randomUUID(),
-          providerPaymentId: `fake_${randomUUID()}`,
-          saleId: eventId,
-          organizationId: organizerId,
-          buyerSubject: 'cliente-di-prova',
-          title,
-          totalMinor: 2500 * seats,
-          currency: 'EUR',
-          confirmedAt: new Date().toISOString(),
-          items,
-        }),
-      );
+      await issue.handle(paidOrder(orderId, { seats, eventId, organizerId, title }));
       const stored = await db.collection('tickets').find({ orderId }).sort({ number: 1 }).toArray();
       assert.equal(stored.length, seats);
       return {

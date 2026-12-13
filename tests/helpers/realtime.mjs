@@ -1,8 +1,8 @@
 /**
  * Aiuti per i test del tempo reale (tests/realtime). Girano dentro identity-sandbox.mjs: le
  * sessioni sono account veri dell'Identity di prova, e il database del BFF è quello temporaneo.
- * Ogni prova avvia una o più copie del BFF con un finto booking/events e un namespace RabbitMQ
- * tutto suo.
+ * Ogni prova avvia una o più copie del BFF con un finto servizio dietro (eventi, posti e ordini) e
+ * un namespace RabbitMQ tutto suo.
  */
 import { randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
@@ -22,7 +22,7 @@ import { signUp, uniqueEmail, userTokenOf } from './identity-live.mjs';
 
 const REALTIME_STARTUP_TIMEOUT_MS = 15_000;
 
-/** Il soggetto (sub) scritto nel token: il finto booking non controlla la firma. */
+/** Il soggetto (sub) scritto nel token: il finto servizio non controlla la firma. */
 const subjectOf = (authorization) => {
   try {
     const payload = authorization?.replace(/^Bearer /, '').split('.')[1];
@@ -49,9 +49,9 @@ export async function realtimeFixture(overrides = {}, { snapshotSeats = 0, ...op
     categoryId: 'standard',
     categoryName: 'Standard',
     priceMinor: 2500,
-    state: 'AVAILABLE',
+    state: 'LIBERO',
   }));
-  // Finto booking e events: l'ordine è del solo «owner», gli ordini dell'evento li vede il
+  // Finti Event, Reservation e Order: l'ordine è del solo «owner», gli ordini dell'evento li vede il
   // «manager» finché non gli si tolgono i permessi.
   const upstream = createServer((req, res) => {
     upstreamRequests++;
@@ -79,8 +79,9 @@ export async function realtimeFixture(overrides = {}, { snapshotSeats = 0, ...op
   const config = readAuthConfig({
     ...process.env,
     MESSAGE_NAMESPACE: namespace,
-    BOOKING_URL: `http://127.0.0.1:${upstream.address().port}`,
     EVENTS_URL: `http://127.0.0.1:${upstream.address().port}`,
+    RESERVATIONS_URL: `http://127.0.0.1:${upstream.address().port}`,
+    ORDERS_URL: `http://127.0.0.1:${upstream.address().port}`,
     REALTIME_HEARTBEAT_MS: '1000',
     REALTIME_USER_CONNECTIONS: '2',
     ...overrides,

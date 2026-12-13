@@ -24,7 +24,12 @@ async function server(handle) {
 }
 function auth(origin) {
   return {
-    config: { BOOKING_URL: origin, EVENTS_URL: origin, PAYMENTS_URL: origin },
+    config: {
+      RESERVATIONS_URL: origin,
+      ORDERS_URL: origin,
+      EVENTS_URL: origin,
+      PAYMENTS_URL: origin,
+    },
     store: { rateLimit: async () => {} },
     assertCsrf: () => {},
     requireSession: async () => ({
@@ -60,6 +65,27 @@ const request = (method, path, originalUrl = path, body) => ({
   header: () => randomUUID(),
 });
 
+test('se un servizio è fermo, l’area organizzatori dice quale', async () => {
+  const stopped = await server((_req, res) => res.writeHead(503).end('{}'));
+  const authorization = auth(stopped.origin);
+  authorization.config.TICKETS_URL = stopped.origin;
+  const controller = new EventsController(authorization);
+  const event = `/api/v1/organizations/${randomUUID()}/events/${randomUUID()}`;
+  try {
+    for (const [path, code, message] of [
+      ['/api/v1/organizations', 'EVENTS_UNAVAILABLE', /Gli eventi/],
+      [`${event}/orders`, 'ORDERS_UNAVAILABLE', /Gli ordini/],
+      [`${event}/staff`, 'TICKETS_UNAVAILABLE', /Lo staff/],
+    ])
+      await assert.rejects(controller.forward(request('GET', path), response()), (error) => {
+        assert.deepEqual([error.getStatus(), error.getResponse().code], [503, code]);
+        return message.test(error.getResponse().message);
+      });
+  } finally {
+    await stopped.close();
+  }
+});
+
 test('Events and Orders check the route, session and CSRF in order and use separate rate buckets', async () => {
   let forwarded = 0;
   const upstream = await server((_req, res) => {
@@ -87,7 +113,7 @@ test('Events and Orders check the route, session and CSRF in order and use separ
     };
     const events = new EventsController(authorization);
     const orders = new OrdersController(authorization);
-    const path = `/api/v1/orders/${randomUUID()}`;
+    const path = `/api/v1/reservations/${randomUUID()}`;
     const hasStatus = (status) => (error) => error.getStatus() === status;
 
     await assert.rejects(orders.forward(request('PUT', path), response()), hasStatus(404));
@@ -127,7 +153,7 @@ test('UC-STF-02: lo staff di un evento va a Ticket e una CSRF non valida si ferm
     res.end('{}');
   });
   try {
-    // Event e Booking non rispondono: la richiesta deve arrivare solo a Ticket.
+    // Event e Order non rispondono: la richiesta deve arrivare solo a Ticket.
     const authorization = auth('http://127.0.0.1:1');
     authorization.config.TICKETS_URL = upstream.origin;
     authorization.config.PUBLIC_ORIGIN = 'https://eventflow.test';
@@ -192,7 +218,6 @@ test('payment routes preserve the original key and cannot forward tokens to an a
       key = randomUUID();
     for (const [method, suffix] of [
       ['GET', 'payment-status'],
-      ['POST', 'payment-attempt'],
       ['POST', 'payment-attempt/fake-confirm'],
     ]) {
       const path = `/api/v1/orders/${id}/${suffix}`;
@@ -203,22 +228,23 @@ test('payment routes preserve the original key and cannot forward tokens to an a
       assert.equal(res.statusCode, method === 'POST' ? 202 : 200);
     }
     assert.equal(unexpected, 0);
-    assert.equal(received.length, 3);
+    assert.equal(received.length, 2);
     assert.ok(
       received.every((item) => item.key === key && item.auth === 'Bearer synthetic-access-token'),
     );
     for (const [method, suffix] of [
+      // Il pagamento lo apre Order: il browser non può chiederlo da solo.
+      ['POST', 'payment-attempt'],
       ['DELETE', 'payment-attempt'],
       ['POST', 'payment-status'],
-      ['GET', 'payment-attempt'],
+      ['GET', 'payment-attempt/fake-confirm'],
       ['POST', 'refund'],
-      ['POST', 'payment-attempt/refund'],
     ])
       await assert.rejects(
         controller.forward(request(method, `/api/v1/orders/${id}/${suffix}`), response()),
         (error) => error.getStatus() === 404,
       );
-    assert.equal(received.length, 3);
+    assert.equal(received.length, 2);
   } finally {
     await upstream.close();
     await other.close();
@@ -240,7 +266,8 @@ test('payment mutations enforce the session CSRF token and origin before contact
       ['https://attacker.test', 'csrf-fixture'],
       ['https://eventflow.test', 'wrong'],
     ]) {
-      const req = request('POST', `/api/v1/orders/${randomUUID()}/payment-attempt`, undefined, {});
+      const path = `/api/v1/orders/${randomUUID()}/payment-attempt/fake-confirm`;
+      const req = request('POST', path, undefined, {});
       req.header = (name) => (name === 'origin' ? origin : csrf);
       await assert.rejects(
         controller.forward(req, response()),
@@ -261,7 +288,12 @@ test('unknown payment responses remain retryable and never imply a successful pa
   try {
     await assert.rejects(
       new OrdersController(auth(upstream.origin)).forward(
-        request('POST', `/api/v1/orders/${randomUUID()}/payment-attempt`, undefined, {}),
+        request(
+          'POST',
+          `/api/v1/orders/${randomUUID()}/payment-attempt/fake-confirm`,
+          undefined,
+          {},
+        ),
         response(),
       ),
       (error) => error.getStatus() === 503 && error.getResponse().code === 'PAYMENTS_UNAVAILABLE',
@@ -366,42 +398,51 @@ test('a malformed success body after commit becomes retryable 503', async () => 
   try {
     await assert.rejects(
       new OrdersController(auth(upstream.origin)).forward(
-        request('POST', '/api/v1/orders', undefined, { saleId: randomUUID(), seatIds: ['r1-s1'] }),
+        request('POST', '/api/v1/reservations', undefined, {
+          eventId: randomUUID(),
+          seatIds: ['r1-s1'],
+        }),
         response(),
       ),
-      (error) => error.getStatus() === 503 && error.getResponse().code === 'BOOKING_UNAVAILABLE',
+      (error) =>
+        error.getStatus() === 503 && error.getResponse().code === 'RESERVATIONS_UNAVAILABLE',
     );
   } finally {
     await upstream.close();
   }
 });
 
-test('unpublished events cannot create an order, while existing order reads do not depend on Event', async () => {
-  let orders = 0;
+test('un evento non pubblicato non si prenota; ordini e pagamento non dipendono da Event', async () => {
+  let forwarded = 0;
   const upstream = await server((req, res) => {
     res.setHeader('content-type', 'application/json');
     if (req.url.startsWith('/api/v1/events/')) {
       res.statusCode = 404;
-    } else orders++;
+    } else forwarded++;
     res.end('{}');
   });
   try {
     const controller = new OrdersController(auth(upstream.origin));
     await assert.rejects(
       controller.forward(
-        request('POST', '/api/v1/orders', undefined, { saleId: randomUUID(), seatIds: ['r1-s1'] }),
+        request('POST', '/api/v1/reservations', undefined, {
+          eventId: randomUUID(),
+          seatIds: ['r1-s1'],
+        }),
         response(),
       ),
       (error) => error.getStatus() === 404,
     );
-    assert.equal(orders, 0);
+    assert.equal(forwarded, 0);
     await controller.forward(request('GET', `/api/v1/orders/${randomUUID()}`), response());
-    assert.equal(orders, 1);
+    const start = { reservationId: randomUUID() };
+    await controller.forward(request('POST', '/api/v1/orders', undefined, start), response());
+    assert.equal(forwarded, 2);
     await assert.rejects(
       controller.forward(request('POST', `/api/v1/orders/${randomUUID()}/confirm`), response()),
       (error) => error.getStatus() === 404,
     );
-    assert.equal(orders, 1);
+    assert.equal(forwarded, 2);
   } finally {
     await upstream.close();
   }

@@ -17,7 +17,7 @@ test('cade il collegamento con RabbitMQ: le connessioni si chiudono, le API rest
     await eventually(() => stream.closed, Boolean);
     // Mentre la copia è scollegata, l'avviso si perde: il browser rilegge comunque i dati.
     fixture.bump();
-    await fixture.publish(realtimeInvalidation('booking', { scope: 'sale', id: fixture.saleId }));
+    await fixture.publish(realtimeInvalidation('reservations', fixture.saleId));
     const snapshot = await fetch(replica.origin + path);
     assert.equal(snapshot.status, 200);
     assert.equal((await snapshot.json()).revision, 1);
@@ -27,7 +27,7 @@ test('cade il collegamento con RabbitMQ: le connessioni si chiudono, le API rest
     assert.equal(reconnected.frames.filter((frame) => frame.kind === 'changed').length, 0);
     // La nuova coda della copia riceve di nuovo gli avvisi.
     fixture.bump();
-    await fixture.publish(realtimeInvalidation('booking', { scope: 'sale', id: fixture.saleId }));
+    await fixture.publish(realtimeInvalidation('reservations', fixture.saleId));
     await reconnected.wait('changed');
     assert.equal((await (await fetch(replica.origin + path)).json()).revision, 2);
   } finally {
@@ -58,7 +58,7 @@ test('si ferma il consumatore: nuove connessioni rifiutate (503) senza bloccare 
     reconnected = await updatesStream(replica.origin + path + '/updates');
     await reconnected.wait('ready');
     fixture.bump();
-    await fixture.publish(realtimeInvalidation('booking', { scope: 'sale', id: fixture.saleId }));
+    await fixture.publish(realtimeInvalidation('reservations', fixture.saleId));
     await reconnected.wait('changed');
     assert.equal((await (await fetch(replica.origin + path)).json()).revision, 1);
   } finally {

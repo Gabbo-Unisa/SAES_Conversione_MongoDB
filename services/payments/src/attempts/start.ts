@@ -1,0 +1,83 @@
+import { randomUUID } from 'node:crypto';
+import type { Db, MongoClient } from 'mongodb';
+import { realtimeInvalidation, startPaymentInput } from '@eventflow/event-contracts';
+import { enqueue, runTransaction } from '@eventflow/mongo';
+import { ApiError, parseInput } from '@eventflow/service-runtime';
+import { currentTraceparent } from '@eventflow/telemetry';
+import { collections, type Collections } from '../collections';
+import type { PaymentProvider } from '../providers/provider';
+
+/**
+ * Apre il tentativo di pagamento di un ordine, su richiesta di Order. Una richiesta ripetuta
+ * ritrova lo stesso tentativo: un ordine ne ha uno solo. Il pagamento presso il provider lo crea
+ * subito dopo ProcessAttempt.
+ */
+export class StartPayment {
+  private readonly c: Collections;
+  constructor(
+    private readonly db: Db,
+    private readonly client: MongoClient,
+    private readonly provider: PaymentProvider,
+  ) {
+    this.c = collections(db);
+  }
+
+  run(body: unknown) {
+    const { orderId, buyerSubject, amountMinor, currency, ...input } = parseInput(
+      startPaymentInput,
+      body,
+    );
+    if (amountMinor < this.provider.minimumMinor)
+      throw new ApiError(
+        422,
+        'PAYMENT_AMOUNT_UNSUPPORTED',
+        'L’importo è troppo basso per questo metodo di pagamento.',
+      );
+    const deadline = new Date(input.deadline);
+    return runTransaction(this.client, async (session) => {
+      const now = new Date();
+      const existing = await this.c.attempts.findOne({ orderId }, { session });
+      if (existing) {
+        if (
+          existing.buyerSubject !== buyerSubject ||
+          existing.amountMinor !== amountMinor ||
+          existing.currency !== currency
+        )
+          throw new ApiError(409, 'PAYMENT_CONFLICT', 'Questo ordine ha già un altro pagamento.');
+        return { attemptId: existing._id, orderId };
+      }
+      const gate = await this.c.orders.findOneAndUpdate(
+        { _id: orderId },
+        { $set: { updatedAt: now }, $setOnInsert: { closed: false } },
+        { session, upsert: true, returnDocument: 'after' },
+      );
+      if (!gate || gate.closed || deadline <= now)
+        throw new ApiError(409, 'ORDER_CLOSED', 'Questo ordine non si può più pagare.');
+      const attemptId = randomUUID();
+      await this.c.attempts.insertOne(
+        {
+          _id: attemptId,
+          orderId,
+          buyerSubject,
+          amountMinor,
+          currency,
+          deadline,
+          provider: this.provider.name,
+          providerPaymentId: null,
+          state: 'IN_PREPARAZIONE',
+          reviewCode: null,
+          closeRequested: false,
+          nextRunAt: now,
+          lease: null,
+          failures: 0,
+          traceparent: currentTraceparent() ?? null,
+          createdAt: now,
+          updatedAt: now,
+        },
+        { session },
+      );
+      await enqueue(this.db, session, realtimeInvalidation('payments', orderId));
+      return { attemptId, orderId };
+    });
+  }
+}

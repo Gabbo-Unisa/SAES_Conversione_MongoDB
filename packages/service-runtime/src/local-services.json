@@ -6,9 +6,10 @@
     "organizer": 3001,
     "bff": 4000,
     "events": 4001,
-    "booking": 4002,
+    "reservations": 4002,
     "payments": 4003,
     "tickets": 4004,
-    "identity": 4005
+    "identity": 4005,
+    "orders": 4006
   }
 }

@@ -6,43 +6,42 @@ export type PaymentInput = {
 };
 export type ProviderPayment = PaymentInput & {
   id: string;
-  status: 'requires_action' | 'processing' | 'succeeded' | 'cancelled';
+  /**
+   * requires_action: il cliente deve ancora pagare. declined: il provider ha rifiutato il
+   * pagamento; per noi è un esito definitivo (UC-ACQ-03, eccezione 6b).
+   */
+  status: 'requires_action' | 'processing' | 'succeeded' | 'declined' | 'cancelled';
   clientSecret?: string;
-};
-export type RefundInput = {
-  operationId: string;
-  paymentId: string;
-  amountMinor: number;
-};
-export type ProviderRefund = RefundInput & {
-  id: string;
-  status: 'pending' | 'succeeded' | 'failed';
 };
 export type WebhookPointer = { eventId: string; objectId: string; type: string };
 
+/** Un provider di pagamento: quello simulato oppure Stripe in modalità test. */
 export interface PaymentProvider {
   readonly name: 'fake' | 'stripe';
+  /** Importo minimo accettato, in centesimi. */
+  readonly minimumMinor: number;
   create(input: PaymentInput): Promise<ProviderPayment>;
   retrieve(id: string): Promise<ProviderPayment>;
+  /** Dopo la risposta il pagamento non si può più fare; se non è certo, lancia un errore. */
   cancel(id: string): Promise<ProviderPayment>;
-  refund(input: RefundInput): Promise<ProviderRefund>;
-  findRefund(input: RefundInput): Promise<ProviderRefund | null>;
-  verifyWebhook(raw: Buffer, signature: string | undefined): WebhookPointer;
+  /** null: la firma è valida, ma la notifica non riguarda un pagamento. */
+  verifyWebhook(raw: Buffer, signature: string | undefined): WebhookPointer | null;
 }
 
-// A transport failure never means that money did not move.
+/** Il provider non ha risposto: non vuol dire che il pagamento non sia avvenuto. */
 export class ProviderUnavailable extends Error {
   constructor() {
-    super('Provider result is unknown');
+    super('Il provider non ha risposto');
   }
 }
+/** Il provider risponde con un pagamento che non è quello richiesto. */
 export class ProviderMismatch extends Error {
   constructor() {
-    super('Provider binding does not match');
+    super('Il pagamento del provider non corrisponde al tentativo');
   }
 }
 export class InvalidWebhook extends Error {
   constructor() {
-    super('Invalid provider webhook');
+    super('Notifica del provider non valida');
   }
 }

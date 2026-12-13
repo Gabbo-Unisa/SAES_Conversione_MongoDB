@@ -88,35 +88,46 @@ test('UC-STF-02: lo staff di un evento va a Ticket, solo con i suoi metodi', () 
   assert.equal(isEventRoute('GET', path), false);
 });
 
-test('buyer order routes classify only their original methods, paths and response kinds', () => {
-  const orders = '/api/v1/orders';
+test('percorso d’acquisto: passano solo queste rotte, ognuna verso il suo servizio', () => {
   const id = 'b8efbbd7-a6bf-42e1-93cb-e252d05e98b1';
+  const reservations = '/api/v1/reservations';
+  const orders = '/api/v1/orders';
   const order = `${orders}/${id}`;
   const routes = [
-    ['GET', orders, { service: 'BOOKING' }],
-    ['POST', orders, { service: 'BOOKING', reserve: true }],
-    ['GET', order, { service: 'BOOKING' }],
-    ['POST', `${order}/cancel`, { service: 'BOOKING' }],
+    ['GET', reservations, { service: 'RESERVATIONS' }],
+    ['POST', reservations, { service: 'RESERVATIONS', reserve: true }],
+    ['GET', `${reservations}/${id}`, { service: 'RESERVATIONS' }],
+    ['POST', `${reservations}/${id}/cancel`, { service: 'RESERVATIONS' }],
+    ['GET', orders, { service: 'ORDERS' }],
+    ['POST', orders, { service: 'ORDERS' }],
+    ['GET', order, { service: 'ORDERS' }],
     ['GET', `${order}/payment-status`, { service: 'PAYMENTS' }],
-    ['POST', `${order}/payment-attempt`, { service: 'PAYMENTS' }],
     ['POST', `${order}/payment-attempt/fake-confirm`, { service: 'PAYMENTS' }],
     ['GET', `${order}/tickets`, { service: 'TICKETS' }],
     ['GET', `${order}/tickets/${id}/code`, { service: 'TICKETS' }],
     ['GET', `${order}/tickets/${id}/qr`, { service: 'TICKETS', png: true }],
   ];
+  const both = [reservations, orders];
   for (const [method, path, expected] of routes) {
     assert.deepEqual(orderRoute(method, path), expected);
     assert.equal(orderRoute(method, `https://attacker.test${path}`), undefined);
     assert.equal(orderRoute(method, `${path}/`), undefined);
     assert.equal(orderRoute('HEAD', path), undefined);
     assert.equal(orderRoute('PUT', path), undefined);
-    if (path !== orders)
+    if (!both.includes(path))
       assert.equal(orderRoute(method === 'GET' ? 'POST' : 'GET', path), undefined);
   }
-  for (const path of [
-    `${orders}/${id.toUpperCase()}`,
-    `${order}/updates`,
-    `${order}/tickets/%2e%2e`,
+  for (const [method, path] of [
+    ['GET', `${orders}/${id.toUpperCase()}`],
+    ['GET', `${order}/updates`],
+    ['GET', `${order}/tickets/%2e%2e`],
+    // L'avvio del pagamento e il suo esito sono chiamate interne tra i servizi.
+    ['POST', `${order}/payment-attempt`],
+    ['POST', `${order}/cancel`],
+    ['POST', `${reservations}/${id}/payment`],
+    ['POST', '/internal/payment-attempts'],
+    ['POST', `/internal/reservations/${id}/payment`],
+    ['GET', `/internal/orders/${id}/delivery-context`],
   ])
-    assert.equal(orderRoute('GET', path), undefined);
+    assert.equal(orderRoute(method, path), undefined, `${method} ${path}`);
 });

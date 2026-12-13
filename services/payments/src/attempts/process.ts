@@ -1,14 +1,12 @@
 import { randomUUID } from 'node:crypto';
-import { message } from '@eventflow/event-contracts';
-import type { Database } from '../database';
-import type { BookingClient } from '../booking-client';
+import type { Db, MongoClient } from 'mongodb';
 import {
-  ProviderMismatch,
-  type PaymentProvider,
-  type ProviderPayment,
-} from '../providers/provider';
-import type { PaymentAttempt } from '../generated/client';
-import { paymentUpdate } from '../updates';
+  message,
+  PAYMENT_EVENTS,
+  paymentOutcomeSchema,
+  realtimeInvalidation,
+} from '@eventflow/event-contracts';
+import { enqueue, runTransaction } from '@eventflow/mongo';
 import {
   currentTelemetry,
   observedJob,
@@ -17,204 +15,200 @@ import {
   type Telemetry,
 } from '@eventflow/telemetry';
 import {
-  PAYMENT_PROCESSING_LEASE_SECONDS,
-  PAYMENT_REVIEW_FAILURE_THRESHOLD,
-  paymentRetryAt,
-  providerResendWindowExpired,
-} from '../processing-policy';
+  collections,
+  OPEN_ATTEMPT_STATES,
+  type AttemptDocument,
+  type AttemptState,
+  type Collections,
+} from '../collections';
+import { PROCESSING_LEASE_MS, recheckAt, resendWindowExpired, retryAt } from '../processing-policy';
+import {
+  ProviderMismatch,
+  type PaymentProvider,
+  type ProviderPayment,
+} from '../providers/provider';
 
-const ATTEMPT_RECHECK_INTERVAL_MS = 60_000;
-const ATTEMPT_RECHECK_JITTER_MS = 5_000;
-
-export function matches(attempt: PaymentAttempt, payment: ProviderPayment) {
+/** Il pagamento del provider è proprio quello di questo tentativo, con lo stesso importo. */
+export function matches(attempt: AttemptDocument, payment: ProviderPayment) {
   return (
-    payment.attemptId === attempt.id &&
+    payment.attemptId === attempt._id &&
     payment.orderId === attempt.orderId &&
     payment.amountMinor === attempt.amountMinor &&
     payment.currency === attempt.currency &&
     (!attempt.providerPaymentId || attempt.providerPaymentId === payment.id)
   );
 }
+
+/** Il pagamento non si può più fare: ordine annullato, o tempo massimo passato. */
+const isClosing = (attempt: AttemptDocument) =>
+  attempt.closeRequested || attempt.deadline <= new Date();
+
+/**
+ * Porta avanti i tentativi aperti confrontandoli con il provider: lo stato si legge sempre da lui,
+ * mai dalla notifica né dalla pagina del cliente. Ogni passo si può ripetere senza doppi effetti.
+ */
 export class ProcessAttempt {
+  private readonly c: Collections;
   private telemetry: Telemetry | undefined;
+  constructor(
+    private readonly db: Db,
+    private readonly client: MongoClient,
+    private readonly provider: PaymentProvider,
+  ) {
+    this.c = collections(db);
+  }
   onModuleInit() {
     this.telemetry = currentTelemetry();
   }
-  constructor(
-    private readonly db: Database,
-    private readonly booking: BookingClient,
-    private readonly provider: PaymentProvider,
-  ) {}
+
+  /** Controlla un tentativo (quello indicato, o il più urgente). false se non c'è nulla da fare. */
   async run(id?: string) {
+    const now = new Date();
     const lease = randomUUID();
-    const [attempt] = await this.db.$queryRaw<PaymentAttempt[]>`
-      UPDATE "PaymentAttempt" SET lease = ${lease}::uuid,
-        "leaseUntil" = clock_timestamp() + ${PAYMENT_PROCESSING_LEASE_SECONDS}::integer * interval '1 second'
-      WHERE id = (SELECT id FROM "PaymentAttempt" WHERE
-        (${id ?? null}::uuid IS NULL OR id = ${id ?? null}::uuid)
-        AND "nextRunAt" <= clock_timestamp() AND ("leaseUntil" IS NULL OR "leaseUntil" < clock_timestamp())
-        AND state NOT IN ('CANCELLED', 'REQUIRES_REVIEW')
-        AND (state <> 'SUCCEEDED' OR "bookingState" = 'PENDING')
-        ORDER BY "nextRunAt", id FOR UPDATE SKIP LOCKED LIMIT 1) RETURNING *`;
+    // Prenotare il tentativo è un'operazione indivisibile: due copie non prendono mai lo stesso.
+    const attempt = await this.c.attempts.findOneAndUpdate(
+      {
+        ...(id ? { _id: id } : {}),
+        state: { $in: OPEN_ATTEMPT_STATES },
+        nextRunAt: { $lte: now },
+      },
+      { $set: { lease, nextRunAt: new Date(+now + PROCESSING_LEASE_MS) } },
+      { sort: { nextRunAt: 1, _id: 1 }, returnDocument: 'after' },
+    );
     if (!attempt) return false;
     await observedJob(
       this.telemetry ?? currentTelemetry(),
       'payment.process',
-      async () => {
-        try {
-          if (attempt.provider !== this.provider.name) throw new ProviderMismatch();
-          if (!attempt.authorized) {
-            const order = await this.booking.authorize(
-              attempt.orderId,
-              attempt.id,
-              attempt.buyerSubject,
-              this.provider.name,
-            );
-            if (order.state !== 'HELD') {
-              await this.db.$transaction(async (tx) => {
-                const changed = await tx.paymentAttempt.updateMany({
-                  where: { id: attempt.id, lease },
-                  data: { state: 'CANCELLED', lease: null, leaseUntil: null },
-                });
-                if (changed.count) await paymentUpdate(tx, attempt.orderId);
-              });
-              return true;
-            }
-            if (
-              order.amountMinor !== attempt.amountMinor ||
-              order.currency !== attempt.currency ||
-              order.buyerSubject !== attempt.buyerSubject
-            )
-              throw new ProviderMismatch();
-            const saved = await this.db.paymentAttempt.updateMany({
-              where: { id: attempt.id, lease },
-              data: { authorized: true },
-            });
-            if (!saved.count) return true;
-          }
-          // The provider may have pruned the key by the time the resend window expires.
-          if (!attempt.providerPaymentId && providerResendWindowExpired(attempt.createdAt))
-            throw new ProviderMismatch();
-          const providerPaymentId = attempt.providerPaymentId;
-          let payment = providerPaymentId
-            ? await operation('payment.provider.retrieve', () =>
-                this.provider.retrieve(providerPaymentId),
-              )
-            : await operation('payment.provider.create', () =>
-                this.provider.create({
-                  attemptId: attempt.id,
-                  orderId: attempt.orderId,
-                  amountMinor: attempt.amountMinor,
-                  currency: attempt.currency,
-                }),
-              );
-          if (!matches(attempt, payment)) throw new ProviderMismatch();
-          await this.db.paymentAttempt.updateMany({
-            where: { id: attempt.id, lease },
-            data: { providerPaymentId: payment.id },
-          });
-          if (payment.status !== 'succeeded' && payment.status !== 'cancelled') {
-            const order = await this.booking.state(attempt.orderId);
-            const closed = await this.db.closedOrder.findUnique({
-              where: { orderId: attempt.orderId },
-            });
-            if (attempt.cancelRequested || closed || order.state !== 'HELD')
-              payment = await operation('payment.provider.cancel', () =>
-                this.provider.cancel(payment.id),
-              );
-          }
-          await this.accept(attempt.id, lease, payment);
-        } catch (error) {
-          traceFailure();
-          const mismatch = error instanceof ProviderMismatch;
-          const review = mismatch || attempt.failures >= PAYMENT_REVIEW_FAILURE_THRESHOLD;
-          await this.db.$transaction(async (tx) => {
-            const changed = await tx.paymentAttempt.updateMany({
-              where: { id: attempt.id, lease },
-              data: {
-                ...(!attempt.successPublished
-                  ? { state: review ? 'REQUIRES_REVIEW' : 'NEEDS_RECONCILIATION' }
-                  : {}),
-                ...(review
-                  ? {
-                      ...(attempt.successPublished && attempt.bookingState === 'PENDING'
-                        ? { bookingState: 'REQUIRES_REVIEW' }
-                        : {}),
-                      reviewCode: mismatch ? 'PROVIDER_BINDING_MISMATCH' : 'RETRY_LIMIT',
-                    }
-                  : {}),
-                failures: { increment: 1 },
-                nextRunAt: paymentRetryAt(attempt.failures),
-                lease: null,
-                leaseUntil: null,
-              },
-            });
-            const next = review ? 'REQUIRES_REVIEW' : 'NEEDS_RECONCILIATION';
-            if (
-              changed.count &&
-              ((!attempt.successPublished && attempt.state !== next) ||
-                (review && attempt.bookingState === 'PENDING'))
-            )
-              await paymentUpdate(tx, attempt.orderId);
-          });
-        }
-      },
+      () => this.check(attempt, lease),
       {
         parent: attempt.traceparent,
-        attempt: attempt.state === 'CREATED' ? 0 : Math.max(1, attempt.failures),
+        attempt: attempt.state === 'IN_PREPARAZIONE' ? 0 : Math.max(1, attempt.failures),
       },
     );
     return true;
   }
-  private async accept(id: string, lease: string, payment: ProviderPayment) {
-    await this.db.$transaction(async (tx) => {
-      const [attempt] = await tx.$queryRaw<
-        PaymentAttempt[]
-      >`SELECT * FROM "PaymentAttempt" WHERE id = ${id}::uuid FOR UPDATE`;
-      if (!attempt || attempt.lease !== lease) return;
-      if (!matches(attempt, payment)) throw new ProviderMismatch();
-      const succeeded = attempt.successPublished || payment.status === 'succeeded';
-      const state = succeeded
-        ? 'SUCCEEDED'
-        : payment.status === 'cancelled'
-          ? 'CANCELLED'
-          : payment.status === 'processing'
-            ? 'PROCESSING'
-            : 'REQUIRES_ACTION';
-      if (payment.status === 'succeeded' && !attempt.successPublished) {
-        const event = message('payments', 'PaymentSucceeded.v1', attempt.orderId, 1, {
-          orderId: attempt.orderId,
-          attemptId: attempt.id,
-          providerPaymentId: payment.id,
-          buyerSubject: attempt.buyerSubject,
-          amountMinor: attempt.amountMinor,
-          currency: attempt.currency,
-          verifiedAt: new Date().toISOString(),
-          provider: attempt.provider,
-        });
-        await tx.outbox.create({ data: { id: event.eventId, envelope: event } });
-      }
-      await tx.paymentAttempt.update({
-        where: { id },
-        data: {
-          state,
-          providerPaymentId: payment.id,
-          successPublished: succeeded,
-          failures: 0,
-          nextRunAt: new Date(
-            Date.now() +
-              ATTEMPT_RECHECK_INTERVAL_MS +
-              Math.floor(Math.random() * ATTEMPT_RECHECK_JITTER_MS),
-          ),
-          lease: null,
-          leaseUntil: null,
-        },
-      });
-      if (state !== attempt.state || payment.id !== attempt.providerPaymentId)
-        await paymentUpdate(tx, attempt.orderId);
-    });
-  }
+
+  /** Qualcosa è cambiato presso il provider: il tentativo va ricontrollato subito. */
   async wake(id: string) {
-    await this.db.paymentAttempt.updateMany({ where: { id }, data: { nextRunAt: new Date(0) } });
+    // Si toglie anche la prenotazione: chi lo stava controllando ha letto uno stato ormai vecchio.
+    await this.c.attempts.updateOne(
+      { _id: id, state: { $in: OPEN_ATTEMPT_STATES } },
+      { $set: { nextRunAt: new Date(0), lease: null } },
+    );
+  }
+
+  private async check(attempt: AttemptDocument, lease: string) {
+    try {
+      if (attempt.provider !== this.provider.name) throw new ProviderMismatch();
+      await this.record(attempt, lease, ...(await this.ask(attempt)));
+    } catch (error) {
+      traceFailure();
+      const mismatch = error instanceof ProviderMismatch;
+      await this.c.attempts.updateOne(
+        { _id: attempt._id, lease },
+        {
+          $set: {
+            lease: null,
+            nextRunAt: retryAt(attempt.failures),
+            updatedAt: new Date(),
+            ...(mismatch
+              ? { state: 'DA_VERIFICARE' as const, reviewCode: 'PROVIDER_BINDING_MISMATCH' }
+              : {}),
+          },
+          $inc: { failures: 1 },
+        },
+      );
+      if (mismatch)
+        console.warn(JSON.stringify({ kind: 'payment_review_required', attemptId: attempt._id }));
+    }
+  }
+
+  /** Crea o rilegge il pagamento presso il provider, e lo chiude se non si può più fare. */
+  private async ask(attempt: AttemptDocument): Promise<[ProviderPayment, AttemptState]> {
+    const id = attempt.providerPaymentId;
+    // Oltre questo tempo il provider non riconosce più una creazione ripetuta.
+    if (!id && resendWindowExpired(attempt.createdAt)) throw new ProviderMismatch();
+    let payment = id
+      ? await operation('payment.provider.retrieve', () => this.provider.retrieve(id))
+      : await operation('payment.provider.create', () =>
+          this.provider.create({
+            attemptId: attempt._id,
+            orderId: attempt.orderId,
+            amountMinor: attempt.amountMinor,
+            currency: attempt.currency,
+          }),
+        );
+    if (!matches(attempt, payment)) throw new ProviderMismatch();
+    const declined = payment.status === 'declined';
+    if (declined || (payment.status === 'requires_action' && isClosing(attempt))) {
+      const paymentId = payment.id;
+      // La chiusura può incrociarsi con il pagamento: vale quello che risponde il provider.
+      payment = await operation('payment.provider.cancel', () => this.provider.cancel(paymentId));
+      if (!matches(attempt, payment)) throw new ProviderMismatch();
+    }
+    switch (payment.status) {
+      case 'succeeded':
+        return [payment, 'ACCETTATO'];
+      case 'processing':
+        return [payment, 'IN_ELABORAZIONE'];
+      case 'requires_action':
+        return [payment, 'DA_PAGARE'];
+      case 'declined':
+        return [payment, 'RIFIUTATO'];
+      case 'cancelled':
+        return [payment, !declined && isClosing(attempt) ? 'CHIUSO' : 'RIFIUTATO'];
+    }
+  }
+
+  /** Salva lo stato e, se è un esito definitivo, lo annuncia a Order nella stessa transazione. */
+  private record(
+    attempt: AttemptDocument,
+    lease: string,
+    payment: ProviderPayment,
+    state: AttemptState,
+  ) {
+    return runTransaction(this.client, async (session) => {
+      const now = new Date();
+      const { matchedCount } = await this.c.attempts.updateOne(
+        { _id: attempt._id, lease },
+        {
+          $set: {
+            state,
+            providerPaymentId: payment.id,
+            failures: 0,
+            nextRunAt: recheckAt(attempt.deadline),
+            lease: null,
+            updatedAt: now,
+          },
+        },
+        { session },
+      );
+      // Nel frattempo il tentativo è stato svegliato o ripreso da un'altra copia: decide lei.
+      if (!matchedCount) return;
+      if (state === 'ACCETTATO' || state === 'RIFIUTATO')
+        await enqueue(
+          this.db,
+          session,
+          message(
+            'payments',
+            PAYMENT_EVENTS.outcome,
+            attempt.orderId,
+            1,
+            paymentOutcomeSchema.parse({
+              orderId: attempt.orderId,
+              attemptId: attempt._id,
+              outcome: state,
+              provider: attempt.provider,
+              providerPaymentId: payment.id,
+              buyerSubject: attempt.buyerSubject,
+              amountMinor: attempt.amountMinor,
+              currency: attempt.currency,
+              verifiedAt: now.toISOString(),
+            }),
+          ),
+        );
+      if (state !== attempt.state)
+        await enqueue(this.db, session, realtimeInvalidation('payments', attempt.orderId));
+    });
   }
 }

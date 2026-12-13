@@ -1122,7 +1122,6 @@
     "/api/v1/sales/{id}": {
       "get": {
         "operationId": "getPublicSale",
-        "security": [],
         "parameters": [
           {
             "name": "id",
@@ -1144,12 +1143,14 @@
               "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
             }
           }
-        }
+        },
+        "security": []
       }
     },
-    "/api/v1/orders": {
+    "/api/v1/reservations": {
       "post": {
-        "operationId": "reserveOrder",
+        "operationId": "createReservation",
+        "description": "Prenota posti scelti sulla mappa, oppure una quantità per categoria (UC-ACQ-01, UC-ACQ-02).",
         "parameters": [
           {
             "name": "Idempotency-Key",
@@ -1158,6 +1159,133 @@
             "schema": { "type": "string", "format": "uuid" }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/ReserveInput" } }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Reservation" } }
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "listMyReservations",
+        "description": "Le prenotazioni in corso del cliente.",
+        "parameters": [
+          {
+            "name": "eventId",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ReservationList" } }
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/reservations/{id}": {
+      "get": {
+        "operationId": "getReservation",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Reservation" } }
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/reservations/{id}/cancel": {
+      "post": {
+        "operationId": "cancelReservation",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Reservation" } }
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/orders": {
+      "post": {
+        "operationId": "startOrder",
+        "description": "Avvia il pagamento di una prenotazione (UC-ACQ-03). Se il pagamento non parte, l’ordine torna già Annullato e la prenotazione resta Attiva.",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": { "reservationId": { "type": "string", "format": "uuid" } },
+                "required": ["reservationId"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": "Success",
@@ -1171,12 +1299,6 @@
               "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
             }
           }
-        },
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": { "schema": { "$ref": "#/components/schemas/ReserveOrder" } }
-          }
         }
       },
       "get": {
@@ -1189,7 +1311,7 @@
             "schema": { "type": "integer", "minimum": 1, "maximum": 10000 }
           },
           {
-            "name": "saleId",
+            "name": "eventId",
             "in": "query",
             "required": false,
             "schema": { "type": "string", "format": "uuid" }
@@ -1238,36 +1360,10 @@
         }
       }
     },
-    "/api/v1/orders/{id}/cancel": {
-      "post": {
-        "operationId": "cancelMyOrder",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": { "type": "string", "format": "uuid" }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": { "schema": { "$ref": "#/components/schemas/Order" } }
-            }
-          },
-          "default": {
-            "description": "Request failed",
-            "content": {
-              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/organizations/{organizationId}/events/{eventId}/orders": {
       "get": {
         "operationId": "getOrganizerOrders",
+        "description": "Solo gli ordini Completati (UC-REP-01).",
         "parameters": [
           {
             "name": "organizationId",
@@ -1284,6 +1380,7 @@
           {
             "name": "page",
             "in": "query",
+            "required": false,
             "schema": { "type": "integer", "minimum": 1, "maximum": 10000 }
           }
         ],
@@ -1640,41 +1737,6 @@
             "description": "Search temporarily unavailable",
             "content": {
               "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/orders/{id}/payment-attempt": {
-      "post": {
-        "operationId": "createPaymentAttempt",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": { "type": "string", "format": "uuid" }
-          },
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": true,
-            "schema": { "type": "string", "format": "uuid" }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": { "schema": { "type": "object", "additionalProperties": false } }
-          }
-        },
-        "responses": {
-          "202": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/PaymentAttemptReference" }
-              }
             }
           }
         }
@@ -2445,23 +2507,21 @@
         "properties": {
           "capacity": { "type": "integer", "minimum": 0 },
           "soldSeats": { "type": "integer", "minimum": 0 },
-          "heldSeats": { "type": "integer", "minimum": 0 },
           "availableSeats": { "type": "integer", "minimum": 0 },
-          "confirmedOrders": { "type": "integer", "minimum": 0 },
+          "orders": { "type": "integer", "minimum": 0 },
+          "tickets": { "type": "integer", "minimum": 0 },
           "revenueMinor": { "type": "integer", "minimum": 0 },
-          "paidMinor": { "type": "integer", "minimum": 0 },
-          "refundedMinor": { "type": "integer", "minimum": 0 },
-          "netMinor": { "type": "integer" }
+          "commissionMinor": { "type": "integer", "minimum": 0 },
+          "netMinor": { "type": "integer", "minimum": 0 }
         },
         "required": [
           "capacity",
           "soldSeats",
-          "heldSeats",
           "availableSeats",
-          "confirmedOrders",
+          "orders",
+          "tickets",
           "revenueMinor",
-          "paidMinor",
-          "refundedMinor",
+          "commissionMinor",
           "netMinor"
         ],
         "additionalProperties": false
@@ -2475,13 +2535,12 @@
           "updatedAt": { "type": ["string", "null"], "format": "date-time" },
           "capacity": { "type": "integer", "minimum": 0 },
           "soldSeats": { "type": "integer", "minimum": 0 },
-          "heldSeats": { "type": "integer", "minimum": 0 },
           "availableSeats": { "type": "integer", "minimum": 0 },
-          "confirmedOrders": { "type": "integer", "minimum": 0 },
+          "orders": { "type": "integer", "minimum": 0 },
+          "tickets": { "type": "integer", "minimum": 0 },
           "revenueMinor": { "type": "integer", "minimum": 0 },
-          "paidMinor": { "type": "integer", "minimum": 0 },
-          "refundedMinor": { "type": "integer", "minimum": 0 },
-          "netMinor": { "type": "integer" }
+          "commissionMinor": { "type": "integer", "minimum": 0 },
+          "netMinor": { "type": "integer", "minimum": 0 }
         },
         "required": [
           "id",
@@ -2490,12 +2549,11 @@
           "updatedAt",
           "capacity",
           "soldSeats",
-          "heldSeats",
           "availableSeats",
-          "confirmedOrders",
+          "orders",
+          "tickets",
           "revenueMinor",
-          "paidMinor",
-          "refundedMinor",
+          "commissionMinor",
           "netMinor"
         ],
         "additionalProperties": false
@@ -2519,10 +2577,10 @@
               "type": "object",
               "properties": {
                 "date": { "type": "string", "format": "date" },
-                "confirmedOrders": { "type": "integer", "minimum": 0 },
+                "orders": { "type": "integer", "minimum": 0 },
                 "revenueMinor": { "type": "integer", "minimum": 0 }
               },
-              "required": ["date", "confirmedOrders", "revenueMinor"],
+              "required": ["date", "orders", "revenueMinor"],
               "additionalProperties": false
             }
           },
@@ -3150,7 +3208,10 @@
           "seats",
           "serverNow",
           "salesStartsAt",
-          "salesEndsAt"
+          "salesEndsAt",
+          "maxTickets",
+          "reservationMinutes",
+          "seatMap"
         ],
         "properties": {
           "id": { "type": "string", "format": "uuid" },
@@ -3184,61 +3245,227 @@
                 "row": { "type": "integer", "minimum": 1 },
                 "number": { "type": "integer", "minimum": 1 },
                 "priceMinor": { "type": "integer", "minimum": 1 },
-                "state": { "type": "string", "enum": ["AVAILABLE", "HELD", "SOLD"] }
+                "state": { "type": "string", "enum": ["LIBERO", "RISERVATO", "VENDUTO"] }
               }
             }
           },
           "serverNow": { "type": "string", "format": "date-time" },
           "salesStartsAt": { "type": "string", "format": "date-time" },
           "salesEndsAt": { "type": "string", "format": "date-time" },
-          "seatMap": { "anyOf": [{ "$ref": "#/components/schemas/VenueMap" }, { "type": "null" }] }
+          "seatMap": { "anyOf": [{ "$ref": "#/components/schemas/VenueMap" }, { "type": "null" }] },
+          "maxTickets": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Biglietti per prenotazione, contando tutte le categorie."
+          },
+          "reservationMinutes": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Durata di una prenotazione."
+          }
         }
+      },
+      "ReservedSeat": {
+        "type": "object",
+        "properties": {
+          "seatId": { "type": "string" },
+          "sectorName": {
+            "type": "string",
+            "maxLength": 40,
+            "description": "Nome del settore; vuoto nelle sale senza settori."
+          },
+          "row": { "type": "integer", "minimum": 1 },
+          "number": { "type": "integer", "minimum": 1 },
+          "categoryId": { "type": "string" },
+          "categoryName": { "type": "string" },
+          "priceMinor": { "type": "integer", "minimum": 1 }
+        },
+        "required": [
+          "seatId",
+          "sectorName",
+          "row",
+          "number",
+          "categoryId",
+          "categoryName",
+          "priceMinor"
+        ]
+      },
+      "Reservation": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "eventId": { "type": "string", "format": "uuid" },
+          "title": { "type": "string" },
+          "state": {
+            "type": "string",
+            "enum": ["ATTIVA", "IN_PAGAMENTO", "CONVERTITA", "SCADUTA", "ANNULLATA"]
+          },
+          "currency": { "type": "string", "enum": ["EUR"] },
+          "totalMinor": { "type": "integer", "minimum": 1 },
+          "items": { "type": "array", "items": { "$ref": "#/components/schemas/ReservedSeat" } },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Scadenza originaria: non cambia dopo un pagamento rifiutato."
+          },
+          "payment": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "orderId": { "type": "string", "format": "uuid" },
+                  "deadline": { "type": "string", "format": "date-time" }
+                },
+                "required": ["orderId", "deadline"]
+              },
+              { "type": "null" }
+            ],
+            "description": "L’ordine in pagamento, o quello concluso."
+          },
+          "serverNow": { "type": "string", "format": "date-time" }
+        },
+        "required": [
+          "id",
+          "eventId",
+          "title",
+          "state",
+          "currency",
+          "totalMinor",
+          "items",
+          "createdAt",
+          "expiresAt",
+          "payment",
+          "serverNow"
+        ]
+      },
+      "ReservationList": {
+        "type": "object",
+        "properties": {
+          "items": { "type": "array", "items": { "$ref": "#/components/schemas/Reservation" } },
+          "serverNow": { "type": "string", "format": "date-time" }
+        },
+        "required": ["items", "serverNow"]
+      },
+      "ReserveInput": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "eventId": { "type": "string", "format": "uuid" },
+              "seatIds": {
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": { "type": "string" },
+                "description": "Al massimo quanti ne indica maxTickets nella vendita."
+              }
+            },
+            "required": ["eventId", "seatIds"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "eventId": { "type": "string", "format": "uuid" },
+              "tickets": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "categoryId": { "type": "string" },
+                    "quantity": { "type": "integer", "minimum": 1 }
+                  },
+                  "required": ["categoryId", "quantity"],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": ["eventId", "tickets"],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "ReservationPayment": {
+        "type": "object",
+        "properties": {
+          "reservationId": { "type": "string", "format": "uuid" },
+          "eventId": { "type": "string", "format": "uuid" },
+          "organizerId": { "type": "string", "format": "uuid" },
+          "buyerSubject": { "type": "string" },
+          "title": { "type": "string" },
+          "state": { "enum": ["IN_PAGAMENTO", "CONVERTITA"] },
+          "orderId": { "type": "string", "format": "uuid" },
+          "deadline": { "type": "string", "format": "date-time" },
+          "currency": { "enum": ["EUR"] },
+          "totalMinor": { "type": "integer", "minimum": 1 },
+          "items": { "type": "array", "items": { "$ref": "#/components/schemas/ReservedSeat" } }
+        },
+        "required": [
+          "reservationId",
+          "eventId",
+          "organizerId",
+          "buyerSubject",
+          "title",
+          "state",
+          "orderId",
+          "deadline",
+          "currency",
+          "totalMinor",
+          "items"
+        ]
+      },
+      "ReservationOutcome": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": ["ATTIVA", "IN_PAGAMENTO", "CONVERTITA", "SCADUTA", "ANNULLATA"]
+          },
+          "converted": { "type": "boolean" }
+        },
+        "required": ["state", "converted"]
       },
       "Order": {
         "type": "object",
         "properties": {
           "id": { "type": "string", "format": "uuid" },
-          "saleId": { "type": "string", "format": "uuid" },
+          "reservationId": { "type": "string", "format": "uuid" },
+          "eventId": { "type": "string", "format": "uuid" },
           "title": { "type": "string" },
+          "state": { "type": "string", "enum": ["IN_ATTESA", "PAGATO", "COMPLETATO", "ANNULLATO"] },
+          "cancelReason": {
+            "enum": ["PAGAMENTO_RIFIUTATO", "PAGAMENTO_NON_AVVIATO", "TEMPO_SCADUTO", null]
+          },
           "currency": { "type": "string", "enum": ["EUR"] },
           "totalMinor": { "type": "integer", "minimum": 1 },
-          "state": {
-            "type": "string",
-            "enum": ["HELD", "CONFIRMED", "EXPIRED", "CANCELLED", "REFUNDED"]
-          },
+          "items": { "type": "array", "items": { "$ref": "#/components/schemas/ReservedSeat" } },
           "createdAt": { "type": "string", "format": "date-time" },
-          "expiresAt": { "type": "string", "format": "date-time" },
-          "serverNow": { "type": "string", "format": "date-time" },
-          "items": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "seatId": { "type": "string" },
-                "sectorName": { "type": "string", "maxLength": 40 },
-                "categoryName": { "type": "string" },
-                "row": { "type": "integer", "minimum": 1 },
-                "number": { "type": "integer", "minimum": 1 },
-                "priceMinor": { "type": "integer", "minimum": 1 }
-              },
-              "required": ["seatId", "sectorName", "categoryName", "row", "number", "priceMinor"]
-            }
+          "paymentDeadline": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Tempo massimo di attesa dell’esito del pagamento."
           },
-          "refund": {
-            "anyOf": [{ "$ref": "#/components/schemas/OrderRefund" }, { "type": "null" }]
-          }
+          "paidAt": { "type": ["string", "null"], "format": "date-time" },
+          "completedAt": { "type": ["string", "null"], "format": "date-time" },
+          "serverNow": { "type": "string", "format": "date-time" }
         },
         "required": [
           "id",
-          "saleId",
+          "reservationId",
+          "eventId",
           "title",
+          "state",
+          "cancelReason",
           "currency",
           "totalMinor",
-          "state",
+          "items",
           "createdAt",
-          "expiresAt",
-          "serverNow",
-          "items"
+          "paymentDeadline",
+          "paidAt",
+          "completedAt",
+          "serverNow"
         ]
       },
       "OrderList": {
@@ -3252,94 +3479,49 @@
         },
         "required": ["items", "total", "page", "pageSize", "serverNow"]
       },
-      "ReserveOrder": {
+      "OrganizerOrder": {
         "type": "object",
-        "additionalProperties": false,
-        "required": ["saleId", "seatIds"],
-        "properties": {
-          "saleId": { "type": "string", "format": "uuid" },
-          "seatIds": {
-            "type": "array",
-            "minItems": 1,
-            "maxItems": 4,
-            "uniqueItems": true,
-            "items": {
-              "type": "string",
-              "pattern": "^(?:[A-Z][A-Z0-9]{0,3}-)?r\\d{1,2}-s\\d{1,2}$"
-            }
-          }
-        }
-      },
-      "PaymentOrder": {
-        "type": "object",
-        "required": [
-          "orderId",
-          "buyerSubject",
-          "amountMinor",
-          "currency",
-          "expiresAt",
-          "serverNow",
-          "state"
-        ],
-        "properties": {
-          "orderId": { "type": "string", "format": "uuid" },
-          "buyerSubject": { "type": "string" },
-          "amountMinor": { "type": "integer" },
-          "currency": { "const": "EUR" },
-          "expiresAt": { "type": "string", "format": "date-time" },
-          "serverNow": { "type": "string", "format": "date-time" },
-          "state": { "enum": ["HELD", "CONFIRMED", "EXPIRED", "CANCELLED", "REFUNDED"] }
-        }
-      },
-      "OrderRefund": {
-        "type": "object",
-        "required": [
-          "id",
-          "orderId",
-          "reason",
-          "state",
-          "code",
-          "createdAt",
-          "updatedAt",
-          "completedAt"
-        ],
         "properties": {
           "id": { "type": "string", "format": "uuid" },
-          "orderId": { "type": "string", "format": "uuid" },
-          "reason": { "type": "string", "maxLength": 240 },
-          "state": { "enum": ["FENCING", "PENDING", "REQUIRES_REVIEW", "REJECTED", "SUCCEEDED"] },
-          "code": { "type": ["string", "null"] },
-          "createdAt": { "type": "string", "format": "date-time" },
-          "updatedAt": { "type": "string", "format": "date-time" },
-          "completedAt": { "type": ["string", "null"], "format": "date-time" }
-        }
-      },
-      "OrganizerOrder": {
-        "allOf": [
-          { "$ref": "#/components/schemas/Order" },
-          {
+          "customer": {
             "type": "object",
-            "required": ["customer", "refundDeadline", "canRequestRefund"],
             "properties": {
-              "customer": {
-                "type": "object",
-                "description": "Chi ha comprato (UC-REP-01). Null se l'ordine è precedente o l'account non ha il dato.",
-                "required": ["firstName", "lastName", "email"],
-                "properties": {
-                  "firstName": { "type": ["string", "null"] },
-                  "lastName": { "type": ["string", "null"] },
-                  "email": { "type": ["string", "null"] }
-                }
-              },
-              "refundDeadline": { "type": "string", "format": "date-time" },
-              "canRequestRefund": { "type": "boolean" }
-            }
-          }
+              "firstName": { "type": ["string", "null"] },
+              "lastName": { "type": ["string", "null"] },
+              "email": { "type": ["string", "null"] }
+            },
+            "required": ["firstName", "lastName", "email"],
+            "description": "Chi ha comprato. Null se l’account non ha il dato."
+          },
+          "paidAt": { "type": "string", "format": "date-time" },
+          "ticketCount": { "type": "integer", "minimum": 1 },
+          "items": { "type": "array", "items": { "$ref": "#/components/schemas/ReservedSeat" } },
+          "currency": { "type": "string", "enum": ["EUR"] },
+          "totalMinor": { "type": "integer", "minimum": 1 },
+          "commissionBasisPoints": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9900,
+            "description": "Aliquota applicata, in centesimi di punto: 500 = 5%."
+          },
+          "commissionMinor": { "type": "integer", "minimum": 0 },
+          "netMinor": { "type": "integer", "minimum": 0 }
+        },
+        "required": [
+          "id",
+          "customer",
+          "paidAt",
+          "ticketCount",
+          "items",
+          "currency",
+          "totalMinor",
+          "commissionBasisPoints",
+          "commissionMinor",
+          "netMinor"
         ]
       },
       "OrganizerOrderList": {
         "type": "object",
-        "required": ["orders", "total", "page", "pageSize", "pages", "serverNow"],
         "properties": {
           "orders": { "type": "array", "items": { "$ref": "#/components/schemas/OrganizerOrder" } },
           "total": { "type": "integer" },
@@ -3347,7 +3529,8 @@
           "pageSize": { "type": "integer" },
           "pages": { "type": "integer" },
           "serverNow": { "type": "string", "format": "date-time" }
-        }
+        },
+        "required": ["orders", "total", "page", "pageSize", "pages", "serverNow"]
       },
       "Identity": {
         "type": "object",
@@ -3434,46 +3617,41 @@
       },
       "PaymentStatus": {
         "type": "object",
+        "properties": {
+          "attemptId": { "type": "string", "format": "uuid" },
+          "orderId": { "type": "string", "format": "uuid" },
+          "provider": { "type": "string", "enum": ["fake", "stripe"] },
+          "state": {
+            "type": "string",
+            "enum": [
+              "IN_PREPARAZIONE",
+              "DA_PAGARE",
+              "IN_ELABORAZIONE",
+              "ACCETTATO",
+              "RIFIUTATO",
+              "CHIUSO",
+              "DA_VERIFICARE"
+            ]
+          },
+          "amountMinor": { "type": "integer", "minimum": 1 },
+          "currency": { "type": "string", "enum": ["EUR"] },
+          "deadline": { "type": "string", "format": "date-time" },
+          "canPay": { "type": "boolean" },
+          "clientSecret": { "type": ["string", "null"] },
+          "publishableKey": { "type": ["string", "null"] }
+        },
         "required": [
           "attemptId",
           "orderId",
           "provider",
           "state",
-          "bookingState",
           "amountMinor",
           "currency",
-          "refundState",
-          "reviewCode",
+          "deadline",
           "canPay",
           "clientSecret",
           "publishableKey"
-        ],
-        "properties": {
-          "attemptId": { "type": "string", "format": "uuid" },
-          "orderId": { "type": "string", "format": "uuid" },
-          "provider": { "enum": ["fake", "stripe"] },
-          "state": {
-            "enum": [
-              "CREATED",
-              "REQUIRES_ACTION",
-              "PROCESSING",
-              "SUCCEEDED",
-              "CANCELLED",
-              "NEEDS_RECONCILIATION",
-              "REQUIRES_REVIEW"
-            ]
-          },
-          "bookingState": {
-            "enum": ["PENDING", "CONFIRMED", "REFUND_PENDING", "REFUNDED", "REQUIRES_REVIEW"]
-          },
-          "amountMinor": { "type": "integer" },
-          "currency": { "const": "EUR" },
-          "refundState": { "enum": ["PENDING", "UNKNOWN", "SUCCEEDED", "REQUIRES_REVIEW", null] },
-          "reviewCode": { "type": ["string", "null"] },
-          "canPay": { "type": "boolean" },
-          "clientSecret": { "type": ["string", "null"] },
-          "publishableKey": { "type": ["string", "null"] }
-        }
+        ]
       },
       "PaymentAccepted": {
         "type": "object",
