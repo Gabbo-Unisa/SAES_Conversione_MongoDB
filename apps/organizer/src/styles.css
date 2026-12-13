@@ -642,3 +642,28 @@ footer {
     margin-bottom: 0.5rem;
   }
 }
+/* Descrizione, periodo e conteggi di una categoria di biglietto: sotto i suoi campi. */
+.category-more {
+  grid-column: 1 / -1;
+  margin: 0 0 8px;
+}
+.category-more > summary {
+  cursor: pointer;
+  margin-bottom: 12px;
+}
+.refused-seats {
+  max-height: 220px;
+  overflow: auto;
+}
+.commission-form,
+.order-search {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: end;
+  margin: 16px 0;
+}
+.commission-form .ef-field,
+.order-search .ef-field {
+  margin-bottom: 0;
+}

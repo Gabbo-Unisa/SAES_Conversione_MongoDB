@@ -90,7 +90,7 @@ export interface paths {
       cookie?: never;
     };
     get?: never;
-    /** @description Luogo, date, categorie di biglietto e posti. */
+    /** @description Luogo, date, categorie di biglietto e posti. Se l’evento è in vendita la modifica resta in attesa (saleChange) finché Reservation non la applica o la rifiuta. */
     put: operations['configureEvent'];
     post?: never;
     delete?: never;
@@ -389,7 +389,7 @@ export interface paths {
     /** @description Le prenotazioni in corso del cliente. */
     get: operations['listMyReservations'];
     put?: never;
-    /** @description Prenota posti scelti sulla mappa, oppure una quantità per categoria (UC-ACQ-01, UC-ACQ-02). */
+    /** @description Prenota posti scelti sulla mappa, oppure una quantità per categoria (UC-ACQ-01, UC-ACQ-02). Se data, luogo o prezzi sono cambiati rispetto a quelli confermati risponde 409 (EVENT_CHANGED, PRICE_CHANGED) e non prenota. */
     post: operations['createReservation'];
     delete?: never;
     options?: never;
@@ -429,6 +429,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/organizations/{organizerId}/events/{eventId}/ticket-categories': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** @description Biglietti venduti e riservati di ogni categoria, per il gestore (UC-EVT-03). */
+    get: operations['getTicketCategoryCounts'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/orders': {
     parameters: {
       query?: never;
@@ -438,7 +455,7 @@ export interface paths {
     };
     get: operations['listMyOrders'];
     put?: never;
-    /** @description Avvia il pagamento di una prenotazione (UC-ACQ-03). Se il pagamento non parte, l’ordine torna già Annullato e la prenotazione resta Attiva. */
+    /** @description Avvia il pagamento di una prenotazione (UC-ACQ-03). Se il pagamento non parte, l’ordine torna già Annullato e la prenotazione resta Attiva. Se data o luogo non sono più quelli confermati risponde 409 EVENT_CHANGED. */
     post: operations['startOrder'];
     delete?: never;
     options?: never;
@@ -473,6 +490,24 @@ export interface paths {
     get: operations['getOrganizerOrders'];
     put?: never;
     post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/admin/commission': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** @description Aliquota in vigore e storico (UC-ADM-03). */
+    get: operations['getCommission'];
+    put?: never;
+    /** @description Vale per i pagamenti confermati dopo. Lo storico non si modifica. */
+    post: operations['changeCommission'];
     delete?: never;
     options?: never;
     head?: never;
@@ -806,6 +841,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/organizations/{organizerId}/events/{eventId}/tickets': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** @description I biglietti emessi di un evento, per il gestore (UC-REP-01). Mai il codice completo né il QR. */
+    get: operations['getEventTickets'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/admin/organizers': {
     parameters: {
       query?: never;
@@ -953,6 +1005,14 @@ export interface components {
         id: string;
         name: string;
         priceMinor: number;
+        description?: string;
+        /**
+         * Format: date-time
+         * @description Facoltativo: senza vale il periodo dell’evento.
+         */
+        salesStartsAt?: string;
+        /** Format: date-time */
+        salesEndsAt?: string;
       }[];
       layout: components['schemas']['EventLayout'];
     };
@@ -1110,6 +1170,14 @@ export interface components {
         id: string;
         name: string;
         priceMinor: number;
+        description?: string;
+        /**
+         * Format: date-time
+         * @description Facoltativo: senza vale il periodo dell’evento.
+         */
+        salesStartsAt?: string;
+        /** Format: date-time */
+        salesEndsAt?: string;
       }[];
     };
     EventCategoryRef: {
@@ -1134,6 +1202,7 @@ export interface components {
       publication: components['schemas']['Publication'] | null;
       /** Format: date-time */
       createdAt: string;
+      saleChange: components['schemas']['SaleChange'] | null;
     };
     OrganizerEventDetail: {
       /** Format: uuid */
@@ -1151,6 +1220,7 @@ export interface components {
       publication: components['schemas']['Publication'] | null;
       /** Format: date-time */
       createdAt: string;
+      saleChange: components['schemas']['SaleChange'] | null;
     };
     EventInput: {
       title: string;
@@ -1169,6 +1239,14 @@ export interface components {
       name: string;
       priceMinor: number;
       seats: number;
+      description?: string;
+      /**
+       * Format: date-time
+       * @description Facoltativo: senza vale il periodo dell’evento.
+       */
+      salesStartsAt?: string;
+      /** Format: date-time */
+      salesEndsAt?: string;
     };
     PublicationCheck: {
       revision: number;
@@ -1316,6 +1394,30 @@ export interface components {
         };
       };
     };
+    /** @description L’ultima modifica fatta dopo la pubblicazione: vale quando Reservation l’ha applicata. */
+    SaleChange: {
+      version: number;
+      /** @enum {string} */
+      state: 'PENDING' | 'APPLIED' | 'REFUSED';
+      /** Format: date-time */
+      requestedAt: string;
+      refusal: {
+        /** @enum {string} */
+        code: 'SEATS_IN_USE' | 'INVALID_SNAPSHOT' | 'EVENT_STARTED';
+        seatCount: number;
+        seats: {
+          seatId: string;
+          sectorName: string;
+          row: number;
+          number: number;
+          categoryName: string;
+          /** @enum {string} */
+          state: 'RISERVATO' | 'VENDUTO';
+        }[];
+        /** @description Categorie eliminate che hanno ancora biglietti riservati o venduti. */
+        categories: string[];
+      } | null;
+    };
     PublicSale: {
       /** Format: uuid */
       id: string;
@@ -1348,6 +1450,8 @@ export interface components {
       maxTickets: number;
       /** @description Durata di una prenotazione. */
       reservationMinutes: number;
+      event: components['schemas']['EventFacts'];
+      categories: components['schemas']['SaleCategory'][];
     };
     ReservedSeat: {
       seatId: string;
@@ -1387,6 +1491,10 @@ export interface components {
       } | null;
       /** Format: date-time */
       serverNow: string;
+      /** @description Data e luogo attuali. */
+      event: components['schemas']['EventFacts'];
+      /** @description Data e luogo confermati prenotando: se sono diversi da event, l’organizzatore li ha cambiati. */
+      confirmed: components['schemas']['EventFacts'] | null;
     };
     ReservationList: {
       items: components['schemas']['Reservation'][];
@@ -1399,6 +1507,9 @@ export interface components {
           eventId: string;
           /** @description Al massimo quanti ne indica maxTickets nella vendita. */
           seatIds: string[];
+          event: components['schemas']['ConfirmedEvent'];
+          /** @description Il totale che il cliente ha visto e conferma. */
+          totalMinor: number;
         }
       | {
           /** Format: uuid */
@@ -1407,6 +1518,9 @@ export interface components {
             categoryId: string;
             quantity: number;
           }[];
+          event: components['schemas']['ConfirmedEvent'];
+          /** @description Il totale che il cliente ha visto e conferma. */
+          totalMinor: number;
         };
     ReservationPayment: {
       /** Format: uuid */
@@ -1432,6 +1546,44 @@ export interface components {
       /** @enum {string} */
       state: 'ATTIVA' | 'IN_PAGAMENTO' | 'CONVERTITA' | 'SCADUTA' | 'ANNULLATA';
       converted: boolean;
+    };
+    /** @description Data e luogo che il cliente ha visto e conferma. */
+    ConfirmedEvent: {
+      /** Format: date-time */
+      startsAt: string;
+      venueName: string;
+      city: string;
+      address: string;
+    };
+    /** @description Data e luogo dell’evento. Il luogo è vuoto per gli eventi pubblicati prima che Reservation lo ricevesse. */
+    EventFacts: {
+      /** Format: date-time */
+      startsAt: string;
+      timeZone: string;
+      venueName: string;
+      city: string;
+      address: string;
+    };
+    SaleCategory: {
+      id: string;
+      name: string;
+      description: string | null;
+      priceMinor: number;
+      /** @enum {string} */
+      state: 'SCHEDULED' | 'OPEN' | 'CLOSED';
+      /** Format: date-time */
+      salesStartsAt: string;
+      /** Format: date-time */
+      salesEndsAt: string;
+    };
+    TicketCategoryCounts: {
+      categories: {
+        id: string;
+        name: string;
+        total: number;
+        sold: number;
+        reserved: number;
+      }[];
     };
     Order: {
       /** Format: uuid */
@@ -1500,6 +1652,23 @@ export interface components {
       pages: number;
       /** Format: date-time */
       serverNow: string;
+    };
+    Commission: {
+      /** @description Centesimi di punto: 500 = 5%. */
+      basisPoints: number;
+      /** @description L’ultima voce dello storico: va rimandata per cambiare l’aliquota. */
+      version: number;
+      /** @description Dalla voce più recente. */
+      history: {
+        version: number;
+        /** @description Centesimi di punto: 500 = 5%. */
+        basisPoints: number;
+        previousBasisPoints: number | null;
+        /** @description L’amministratore; null per l’aliquota iniziale. */
+        changedBy: string | null;
+        /** Format: date-time */
+        at: string;
+      }[];
     };
     Identity: {
       sub: string;
@@ -1680,6 +1849,32 @@ export interface components {
       status: 'EMESSO' | 'UTILIZZATO';
       /** Format: date-time */
       usedAt: string | null;
+    };
+    EventTicketList: {
+      tickets: {
+        /** Format: uuid */
+        id: string;
+        /** Format: uuid */
+        orderId: string;
+        /** @description Solo gli ultimi caratteri del codice. */
+        codeEnding: string;
+        categoryName: string;
+        sectorName: string;
+        row: number;
+        number: number;
+        /** @enum {string} */
+        status: 'EMESSO' | 'UTILIZZATO';
+        /** Format: date-time */
+        issuedAt: string;
+        /** Format: date-time */
+        usedAt: string | null;
+      }[];
+      /** @description Le categorie con almeno un biglietto emesso. */
+      categories: string[];
+      total: number;
+      page: number;
+      pageSize: number;
+      pages: number;
     };
     /** @description Credenziali temporanee, mostrate una sola volta. */
     TemporaryCredentials: {
@@ -2888,6 +3083,38 @@ export interface operations {
       };
     };
   };
+  getTicketCategoryCounts: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        organizerId: string;
+        eventId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Success */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['TicketCategoryCounts'];
+        };
+      };
+      /** @description Request failed */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+    };
+  };
   listMyOrders: {
     parameters: {
       query?: {
@@ -2934,6 +3161,7 @@ export interface operations {
         'application/json': {
           /** Format: uuid */
           reservationId: string;
+          event: components['schemas']['ConfirmedEvent'];
         };
       };
     };
@@ -2993,6 +3221,8 @@ export interface operations {
     parameters: {
       query?: {
         page?: number;
+        /** @description Cerca per codice dell’ordine, nome, cognome o email. */
+        q?: string;
       };
       header?: never;
       path: {
@@ -3010,6 +3240,72 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['OrganizerOrderList'];
+        };
+      };
+      /** @description Request failed */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+    };
+  };
+  getCommission: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Success */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Commission'];
+        };
+      };
+      /** @description Request failed */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+    };
+  };
+  changeCommission: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          /** @description Centesimi di punto: 500 = 5%. */
+          basisPoints: number;
+          expectedVersion: number;
+        };
+      };
+    };
+    responses: {
+      /** @description Success */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Commission'];
         };
       };
       /** @description Request failed */
@@ -3712,6 +4008,43 @@ export interface operations {
       };
       /** @description Biglietto non trovato per questo cliente */
       404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+    };
+  };
+  getEventTickets: {
+    parameters: {
+      query?: {
+        page?: number;
+        orderId?: string;
+        status?: 'EMESSO' | 'UTILIZZATO';
+        categoryName?: string;
+      };
+      header?: never;
+      path: {
+        organizerId: string;
+        eventId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Success */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['EventTicketList'];
+        };
+      };
+      /** @description Request failed */
+      default: {
         headers: {
           [name: string]: unknown;
         };

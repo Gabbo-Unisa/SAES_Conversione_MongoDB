@@ -36,21 +36,20 @@ export function saleSnapshot({
     title: 'Concerto di prova',
     currency: 'EUR',
     timeZone: 'Europe/Rome',
+    venueName: 'Teatro di prova',
+    city: 'Salerno',
+    address: 'Via Roma 1',
     startsAt: new Date(now + DAY).toISOString(),
     endsAt: new Date(now + DAY + 10_800_000).toISOString(),
     salesStartsAt: new Date(now - DAY).toISOString(),
     salesEndsAt: new Date(now + DAY - 3_600_000).toISOString(),
-    seats: Array.from({ length: seats }, (_, i) => {
-      const kind = kinds[Math.floor((i * kinds.length) / seats)];
-      return {
-        seatId: `r${Math.floor(i / 50) + 1}-s${(i % 50) + 1}`,
-        row: Math.floor(i / 50) + 1,
-        number: (i % 50) + 1,
-        categoryId: kind.id,
-        categoryName: kind.name,
-        priceMinor: kind.priceMinor,
-      };
-    }),
+    categories: kinds,
+    seats: Array.from({ length: seats }, (_, i) => ({
+      seatId: `r${Math.floor(i / 50) + 1}-s${(i % 50) + 1}`,
+      row: Math.floor(i / 50) + 1,
+      number: (i % 50) + 1,
+      categoryId: kinds[Math.floor((i * kinds.length) / seats)].id,
+    })),
     ...overrides,
   };
 }
@@ -58,6 +57,17 @@ export function saleSnapshot({
 export const provision = (id, snapshot) =>
   message('events', 'SaleProvisionRequested.v1', id, 1, snapshot);
 
+/** Event chiede di modificare un evento in vendita (UC-EVT-02, UC-EVT-03). */
+export const saleChange = (id, snapshot, changeVersion = 1) =>
+  message('events', 'SaleChangeRequested.v1', id, 1, { ...snapshot, changeVersion });
+
+/** Data e luogo come li vede il cliente: quello che conferma prenotando e pagando. */
+export const seenEvent = ({ startsAt, venueName, city, address }) => ({
+  startsAt: startsAt instanceof Date ? startsAt.toISOString() : startsAt,
+  venueName,
+  city,
+  address,
+});
 export async function reservationsService({
   namespace,
   identity: given,
@@ -104,6 +114,29 @@ export async function reservationsService({
         roles: ['reservations-payment'],
       });
 
+    /** Data e luogo attuali dell'evento; inventati se l'evento non esiste. */
+    async function facts(eventId) {
+      const sale = eventId && (await data.sales.findOne({ _id: eventId }));
+      const place = { venueName: 'Teatro di prova', city: 'Salerno', address: 'Via Roma 1' };
+      return { startsAt: sale?.startsAt ?? new Date(), ...place, ...sale?.place };
+    }
+    /** Quello che il cliente vede e conferma: evento e totale ai prezzi attuali. */
+    async function offer(id, { seatIds, tickets }) {
+      const eventId = id.toLowerCase();
+      const sale = await data.sales.findOne({ _id: eventId });
+      const prices = new Map(sale?.categories.map(({ id, priceMinor }) => [id, priceMinor]));
+      const seats = seatIds
+        ? await data.seats.find({ eventId, seatId: { $in: seatIds } }).toArray()
+        : [];
+      const totalMinor = [
+        ...seats.map(({ categoryId }) => prices.get(categoryId)),
+        ...(tickets ?? []).map(
+          ({ categoryId, quantity }) => (prices.get(categoryId) ?? 0) * quantity,
+        ),
+      ].reduce((sum, price) => sum + price, 0);
+      return { event: seenEvent(await facts(eventId)), totalMinor };
+    }
+
     return {
       app,
       db,
@@ -125,24 +158,43 @@ export async function reservationsService({
         assert.ok(await data.sales.findOne({ _id: id }), 'La vendita non è stata creata');
         return { id, organizerId: snapshot.organizationId, snapshot };
       },
-      reserve: (token, eventId, choice, key = randomUUID(), target = origin) =>
-        jsonRequest(
+      /**
+       * Prenota confermando la data, il luogo e il totale che la pagina mostrerebbe adesso.
+       * `confirmed` sostituisce quello che il cliente conferma.
+       */
+      async reserve(token, eventId, choice, key = randomUUID(), target = origin, confirmed = {}) {
+        const input = Array.isArray(choice) ? { seatIds: choice } : choice;
+        return jsonRequest(
           target,
           '/api/v1/reservations',
           token,
           'POST',
-          { eventId, ...(Array.isArray(choice) ? { seatIds: choice } : choice) },
+          { eventId, ...input, ...(await offer(eventId, input)), ...confirmed },
           key,
-        ),
+        );
+      },
+      event: async (eventId) => seenEvent(await facts(eventId)),
       /** Chiamate di Order: avvio del pagamento ed esito. */
-      async pay(reservationId, buyerSubject, orderId = randomUUID()) {
+      async pay(reservationId, buyerSubject, orderId = randomUUID(), event) {
+        const reservation = await data.reservations.findOne({ _id: reservationId });
         const result = await request(
           `/internal/reservations/${reservationId}/payment`,
           await service(),
           'POST',
-          { orderId, buyerSubject },
+          { orderId, buyerSubject, event: event ?? seenEvent(await facts(reservation?.eventId)) },
         );
         return { ...result, orderId };
+      },
+      /** Event chiede una modifica: restituisce la risposta che Event riceverebbe. */
+      async change(eventId, snapshot, changeVersion = 1) {
+        const request = saleChange(eventId, snapshot, changeVersion);
+        await app.get(SaleMessages).handle(request);
+        const [answer] = await db
+          .collection('outbox')
+          .find({ 'envelope.causationId': request.eventId })
+          .toArray();
+        assert.ok(answer, 'La modifica non ha avuto risposta');
+        return answer.envelope;
       },
       settle: async (reservationId, orderId, outcome, verifiedAt = new Date().toISOString()) =>
         request(

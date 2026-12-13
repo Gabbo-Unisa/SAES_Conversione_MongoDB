@@ -45,10 +45,13 @@ export function EventFacts({ event }: { event: Facts }) {
       </dd>
       <dt>Biglietti</dt>
       <dd>
-        {event.ticketCategories.map(({ id, name, priceMinor, seats }) => (
-          <div key={id}>
-            {name}: {formatMoney(priceMinor, event.currency)} · posti{' '}
-            {seats.toLocaleString('it-IT')}
+        {event.ticketCategories.map((category) => (
+          <div key={category.id}>
+            {category.name}: {formatMoney(category.priceMinor, event.currency)} · posti{' '}
+            {category.seats.toLocaleString('it-IT')}
+            {category.description && <> · {category.description}</>}
+            {category.salesStartsAt && <> · in vendita da {at(category.salesStartsAt)}</>}
+            {category.salesEndsAt && <> · in vendita fino a {at(category.salesEndsAt)}</>}
           </div>
         ))}
       </dd>

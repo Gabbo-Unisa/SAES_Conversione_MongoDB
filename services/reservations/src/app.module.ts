@@ -10,7 +10,7 @@ import { Reserve } from './reservations/reserve';
 import { ReservationTimer } from './reservations/timer';
 import { SaleMessages } from './sales/messages';
 import { SaleReader } from './sales/sale-reader';
-import { SaleController } from './sales/sale.controller';
+import { SaleController, SaleCountsController } from './sales/sale.controller';
 import { reservationsBrokerReadiness, reservationsWorkerProviders } from './worker-providers';
 
 /**
@@ -36,7 +36,12 @@ export class AppModule {
       controllers:
         config.EVENTFLOW_WORKLOAD === 'worker'
           ? []
-          : [SaleController, ReservationController, ReservationPaymentController],
+          : [
+              SaleController,
+              SaleCountsController,
+              ReservationController,
+              ReservationPaymentController,
+            ],
       providers: [
         ReservationsReadiness,
         {
@@ -71,9 +76,9 @@ export class AppModule {
         },
         {
           provide: SaleReader,
-          inject: [MONGO_DATABASE],
-          useFactory: (db: Db) =>
-            new SaleReader(db, {
+          inject: [MONGO_DATABASE, MONGO_CLIENT],
+          useFactory: (db: Db, client: MongoClient) =>
+            new SaleReader(db, client, {
               maxTickets: config.MAX_TICKETS_PER_RESERVATION,
               reservationMinutes: config.RESERVATION_MINUTES,
             }),

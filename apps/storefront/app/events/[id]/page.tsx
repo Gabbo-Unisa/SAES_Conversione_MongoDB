@@ -126,7 +126,16 @@ export default async function EventPage({ params }: Props) {
                 In vendita da {formatEventDateTime(event.salesStartsAt, event.timeZone)} a{' '}
                 {formatEventDateTime(event.salesEndsAt, event.timeZone)}
               </p>
-              <SalePanel id={event.id} timeZone={event.timeZone} />
+              <SalePanel
+                id={event.id}
+                seen={{
+                  startsAt: event.startsAt,
+                  timeZone: event.timeZone,
+                  venueName: event.venueName,
+                  city: event.city,
+                  address: event.address,
+                }}
+              />
             </>
           )}
         </section>

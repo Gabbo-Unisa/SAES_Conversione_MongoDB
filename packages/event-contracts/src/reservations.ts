@@ -1,10 +1,11 @@
 import { z } from 'zod';
 import { MAX_EVENT_TITLE_LENGTH } from './event-content.js';
+import { confirmedEventSchema } from './sales.js';
 import { MAX_SECTOR_LABEL_LENGTH } from './seat-map.js';
 import {
   eventCurrencySchema,
-  MAX_SEAT_PRICE_MINOR,
   orderTotalSchema,
+  seatPriceSchema,
   TICKETS_PER_RESERVATION_LIMIT,
 } from './purchase.js';
 
@@ -21,10 +22,6 @@ export const RESERVATION_STATES = [
 ] as const;
 export type ReservationState = (typeof RESERVATION_STATES)[number];
 export const LIVE_RESERVATION_STATES = ['ATTIVA', 'IN_PAGAMENTO'] as const;
-
-/** Stati di un posto (traccia). */
-export const SEAT_STATES = ['LIBERO', 'RISERVATO', 'VENDUTO'] as const;
-export type SeatState = (typeof SEAT_STATES)[number];
 
 /** Messaggi pubblicati da Reservation sulle prenotazioni. */
 export const RESERVATION_EVENTS = { expired: 'prenotazione.scaduta' } as const;
@@ -51,7 +48,7 @@ export const reservedSeatSchema = z.strictObject({
   sectorName: z.string().max(MAX_SECTOR_LABEL_LENGTH),
   categoryId: z.string().min(1).max(32),
   categoryName: z.string().min(1).max(60),
-  priceMinor: z.number().int().positive().max(MAX_SEAT_PRICE_MINOR),
+  priceMinor: seatPriceSchema,
 });
 export type ReservedSeat = z.infer<typeof reservedSeatSchema>;
 export const reservedSeatsSchema = z
@@ -66,10 +63,15 @@ export const reservedSeatsSchema = z
  * Chiamate sincrone Order → Reservation («stato prenotazione» nel diagramma dei componenti).
  */
 
-/** Order avvia il pagamento di una prenotazione: da Attiva a In pagamento (UC-ACQ-03, passo 5). */
+/**
+ * Order avvia il pagamento di una prenotazione: da Attiva a In pagamento (UC-ACQ-03, passo 5).
+ * Porta data e luogo che il cliente ha appena confermato: se nel frattempo sono cambiati, il
+ * pagamento non parte (eccezione 4b).
+ */
 export const reservationPaymentInput = z.strictObject({
   orderId: z.uuid(),
   buyerSubject: subject,
+  event: confirmedEventSchema,
 });
 
 /**

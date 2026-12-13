@@ -7,8 +7,14 @@ import { requireManager } from '../access';
 import { categoriesById, claimActiveCategory } from '../categories/category.service';
 import { collections, inSession, type EventDocument } from '../collections';
 import { DEFAULT_MAXIMUM_PRICE_MINOR } from '../config';
+import { requestSaleChange } from '../publication/change';
 import { announceEvent } from './announce';
-import { configurationSchema, splitConfiguration, type EventConfiguration } from './configuration';
+import {
+  configurationSchema,
+  splitConfiguration,
+  storedView,
+  type EventConfiguration,
+} from './configuration';
 import { eventDetail, eventView, stateOf } from './view';
 
 const EVENT_LIST_LIMIT = 500;
@@ -34,11 +40,19 @@ export async function ownEvent(
 }
 
 /**
- * Dopo la richiesta di pubblicazione titolo, luogo, date, posti e prezzi sono fissati, perché
- * Reservation ne ha una copia. Se Reservation la rifiuta l'evento torna modificabile come una bozza.
+ * Dopo la pubblicazione Reservation ha una copia di titolo, luogo, date, posti e prezzi: cambiarli
+ * passa da lei (requestSaleChange). Mentre prepara i posti bisogna aspettare; se li rifiuta, l'evento
+ * torna modificabile come una bozza.
  */
-const isFrozen = ({ publication }: EventDocument) =>
-  publication !== null && publication.state !== 'FAILED';
+const isOnSale = ({ publication }: EventDocument) => publication?.state === 'PUBLISHED';
+function assertNotProvisioning({ publication }: EventDocument) {
+  if (publication?.state === 'PROVISIONING')
+    throw new ApiError(
+      409,
+      'SALE_FROZEN',
+      'La pubblicazione è in corso. Aspetta che i posti siano pronti e riprova.',
+    );
+}
 
 /** UC-EVT-02, flusso 2a: un evento concluso si può solo consultare. */
 export function assertNotEnded(event: EventDocument, now: Date) {
@@ -131,8 +145,8 @@ export class DraftService {
   }
 
   /**
-   * Titolo, descrizione e categoria. In bozza si cambia tutto; dopo la pubblicazione il titolo è
-   * fissato; con l'evento in corso resta modificabile solo la descrizione (flusso 2b).
+   * Titolo, descrizione e categoria di evento. Con l'evento in corso si cambia solo la descrizione
+   * (flusso 2b). Se l'evento è in vendita il titolo nuovo vale con la risposta di Reservation.
    */
   async update(actor: UserIdentity, organizerId: string, id: string, input: DraftInput) {
     requireManager(actor, organizerId);
@@ -150,28 +164,36 @@ export class DraftService {
           'EVENT_STARTED',
           'L’evento è in corso: puoi cambiare solo la descrizione e la locandina.',
         );
-      if (isFrozen(event)) {
-        if (input.title !== event.title)
-          throw new ApiError(
-            409,
-            'SALE_FROZEN',
-            'Il nome è fissato alla pubblicazione. Puoi cambiare descrizione, categoria e locandina.',
-          );
+      const renamed = input.title !== event.title;
+      if (renamed) assertNotProvisioning(event);
+      if (event.publication && event.publication.state !== 'FAILED')
         this.assertComplete(input.description, categoryId);
-      }
       // La categoria già assegnata si può conservare anche se è stata disattivata; una nuova no.
       if (categoryId && categoryId !== event.categoryId)
         await claimActiveCategory(this.db, session, categoryId);
       return this.save(session, event, {
-        title: input.title,
         description: input.description,
         categoryId,
+        ...(renamed && isOnSale(event)
+          ? await this.rename(session, event, input.title, now)
+          : { title: input.title }),
       });
     });
     return this.detail(updated);
   }
 
-  /** Luogo, date, categorie di biglietto e posti: solo finché l'evento è in bozza. */
+  /** Il titolo di un evento in vendita: il resto della vendita resta uguale. */
+  private async rename(session: ClientSession, event: EventDocument, title: string, now: Date) {
+    const stored = await collections(this.db).layouts.findOne({ _id: event._id }, { session });
+    if (!event.configuration || !stored) throw new Error('Evento in vendita senza posti');
+    const configuration = { ...storedView(event.configuration), layout: stored.layout };
+    return requestSaleChange(this.db, session, event, title, configuration, now);
+  }
+
+  /**
+   * Luogo, date, categorie di biglietto e posti (UC-EVT-01, UC-EVT-03). In bozza si salvano subito;
+   * se l'evento è in vendita la modifica vale quando Reservation l'ha controllata (UC-EVT-02).
+   */
   async configure(
     actor: UserIdentity,
     organizerId: string,
@@ -188,17 +210,20 @@ export class DraftService {
     const { stored, layout } = splitConfiguration(configuration);
     const updated = await runTransaction(this.client, async (session) => {
       const event = await ownEvent(this.db, organizerId, id, session);
-      if (isFrozen(event))
-        throw new ApiError(
-          409,
-          'SALE_FROZEN',
-          'Date, posti e prezzi sono fissati alla pubblicazione.',
-        );
+      const now = new Date();
+      assertNotEnded(event, now);
+      assertNotProvisioning(event);
       if (event.revision !== revision)
         throw new ApiError(
           409,
           'DRAFT_CHANGED',
-          'La bozza è già stata modificata. Ricarica la pagina e ripeti le modifiche.',
+          'L’evento è già stato modificato. Ricarica la pagina e ripeti le modifiche.',
+        );
+      if (isOnSale(event))
+        return this.save(
+          session,
+          event,
+          await requestSaleChange(this.db, session, event, event.title, configuration, now),
         );
       await collections(this.db).layouts.replaceOne(
         { _id: id },
@@ -207,7 +232,7 @@ export class DraftService {
       );
       return this.save(session, event, { configuration: stored });
     });
-    return this.detail(updated, layout);
+    return this.detail(updated, isOnSale(updated) ? undefined : layout);
   }
 
   /** Salva le modifiche e le annuncia agli altri servizi, nella stessa transazione. */

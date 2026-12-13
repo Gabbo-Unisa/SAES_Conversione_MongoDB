@@ -6,6 +6,7 @@ import { Button, Field, Loading, Select } from '@eventflow/ui';
 import { api, unwrap, type Schemas } from './api';
 import { activeCategoriesOptions, invalidateEventList } from './event-queries';
 import { ErrorMessage } from './feedback';
+import { SaleChangeNote, settleSaleChange } from './sale-change';
 
 const input = z.object({
   title: z.string().trim().min(2, 'Almeno 2 caratteri').max(160, 'Al massimo 160 caratteri'),
@@ -53,7 +54,7 @@ function DetailsForm({ id, event, onSaved, categories }: Props & { categories: C
   const save = useMutation({
     mutationFn: async ({ categoryId, ...fields }: z.infer<typeof input>) => {
       const body = { ...fields, categoryId: categoryId || null };
-      return event
+      const saved = event
         ? unwrap(
             await api.client.PATCH('/api/v1/organizations/{id}/events/{eventId}', {
               params: { path: { id, eventId: event.id } },
@@ -66,10 +67,11 @@ function DetailsForm({ id, event, onSaved, categories }: Props & { categories: C
               body,
             }),
           );
+      return settleSaleChange(id, event?.saleChange?.version ?? 0, saved);
     },
-    onSuccess: async (saved) => {
+    onSuccess: async ({ event: saved, change }) => {
       await invalidateEventList(id);
-      onSaved(saved);
+      if (!change || change.state === 'APPLIED') onSaved(saved);
     },
   });
   const started = event?.state === 'IN_CORSO';
@@ -84,7 +86,7 @@ function DetailsForm({ id, event, onSaved, categories }: Props & { categories: C
     <form onSubmit={form.handleSubmit((data) => save.mutate(data))}>
       <Field
         label="Nome dell’evento"
-        readOnly={frozen}
+        readOnly={started || event?.publication?.state === 'PROVISIONING'}
         maxLength={160}
         error={form.formState.errors.title?.message}
         {...form.register('title')}
@@ -109,8 +111,9 @@ function DetailsForm({ id, event, onSaved, categories }: Props & { categories: C
       )}
       {problem && <p className="notice">{problem}</p>}
       <ErrorMessage error={save.error} />
+      {save.data && <SaleChangeNote change={save.data.change} />}
       <Button type="submit" disabled={save.isPending}>
-        {frozen ? 'Salva le modifiche' : 'Salva la bozza'}
+        {save.isPending ? 'Salvataggio…' : frozen ? 'Salva le modifiche' : 'Salva la bozza'}
       </Button>
     </form>
   );

@@ -2,18 +2,18 @@ import { z } from 'zod';
 import {
   eventCurrencySchema,
   MAX_LEGACY_VENUE_SEATS,
-  MAX_SEAT_PRICE_MINOR,
   MAX_SEATS_PER_ROW,
   MAX_VENUE_ROWS,
   MAX_VENUE_SEATS,
   parseVenueSeatId,
+  seatPriceSchema,
   seatsInRow,
   sectorIdPattern,
   sectorSeatCount,
   venueMapSchema,
   venueSeatId,
 } from '@eventflow/event-contracts';
-import type { ListingFields, StoredConfiguration } from '../collections';
+import type { ListingFields, StoredConfiguration, TicketCategory } from '../collections';
 
 const instant = z.iso.datetime();
 const categoryId = z.string().regex(/^[a-zA-Z][a-zA-Z0-9_-]{0,31}$/);
@@ -44,7 +44,11 @@ export const configurationSchema = z
         z.strictObject({
           id: categoryId,
           name: z.string().trim().min(1).max(60),
-          priceMinor: z.number().int().positive().max(MAX_SEAT_PRICE_MINOR),
+          description: z.string().trim().min(1).max(300).optional(),
+          priceMinor: seatPriceSchema,
+          // Facoltativi: senza, la categoria si vende per tutto il periodo dell'evento.
+          salesStartsAt: instant.optional(),
+          salesEndsAt: instant.optional(),
         }),
       )
       .min(1)
@@ -81,6 +85,20 @@ export const configurationSchema = z
         ['salesEndsAt'],
         'La vendita deve finire dopo il suo inizio e non oltre l’inizio dell’evento.',
       );
+    value.categories.forEach((category, index) => {
+      const opening = Date.parse(category.salesStartsAt ?? value.salesStartsAt);
+      const closing = Date.parse(category.salesEndsAt ?? value.salesEndsAt);
+      if (opening >= closing)
+        issue(
+          ['categories', index, 'salesEndsAt'],
+          `«${category.name}»: la vendita deve chiudere dopo la sua apertura.`,
+        );
+      else if (opening < time('salesStartsAt') || closing > time('salesEndsAt'))
+        issue(
+          ['categories', index, 'salesEndsAt'],
+          `«${category.name}»: il periodo di vendita deve stare dentro quello dell’evento.`,
+        );
+    });
     const categories = new Set(value.categories.map((category) => category.id));
     if (categories.size !== value.categories.length)
       issue(['categories'], 'Gli identificativi delle categorie devono essere unici.');
@@ -136,12 +154,12 @@ export const configurationSchema = z
   });
 export type EventConfiguration = z.infer<typeof configurationSchema>;
 
+/** I posti in vendita, ognuno con la sua categoria: quelli disattivati non ci sono. */
 export function materializeSeats(configuration: EventConfiguration) {
   const { rows, columns, defaultCategoryId, overrides } = configuration.layout;
   const changes = new Map(
     overrides.map((seat) => [venueSeatId(seat.sectorId, seat.row, seat.number), seat]),
   );
-  const categories = new Map(configuration.categories.map((category) => [category.id, category]));
   const sectors = configuration.layout.map?.sectors?.length
     ? configuration.layout.map.sectors
     : [{ id: undefined, label: undefined, rows, columns }];
@@ -152,23 +170,19 @@ export function materializeSeats(configuration: EventConfiguration) {
         const seatId = venueSeatId(sector.id, row, number);
         const override = changes.get(seatId);
         if (override?.disabled) continue;
-        const category = categories.get(override?.categoryId ?? defaultCategoryId);
-        if (!category) throw new Error('Validated seat category is missing');
         seats.push({
           seatId,
           row,
           number,
           ...(sector.label ? { sectorName: sector.label } : {}),
-          categoryId: category.id,
-          categoryName: category.name,
-          priceMinor: category.priceMinor,
+          categoryId: override?.categoryId ?? defaultCategoryId,
         });
       }
   return seats;
 }
 
 /** Divide la configurazione: i dati leggeri nell'evento, la disposizione dei posti a parte. */
-export function splitConfiguration({ layout, ...configuration }: EventConfiguration): {
+export function splitConfiguration({ layout, categories, ...configuration }: EventConfiguration): {
   stored: StoredConfiguration;
   layout: EventConfiguration['layout'];
 } {
@@ -179,6 +193,14 @@ export function splitConfiguration({ layout, ...configuration }: EventConfigurat
       endsAt: new Date(configuration.endsAt),
       salesStartsAt: new Date(configuration.salesStartsAt),
       salesEndsAt: new Date(configuration.salesEndsAt),
+      categories: categories.map(
+        ({ description, salesStartsAt, salesEndsAt, ...category }): TicketCategory => ({
+          ...category,
+          ...(description ? { description } : {}),
+          ...(salesStartsAt ? { salesStartsAt: new Date(salesStartsAt) } : {}),
+          ...(salesEndsAt ? { salesEndsAt: new Date(salesEndsAt) } : {}),
+        }),
+      ),
     },
     layout,
   };
@@ -192,6 +214,11 @@ export function storedView(stored: StoredConfiguration) {
     endsAt: stored.endsAt.toISOString(),
     salesStartsAt: stored.salesStartsAt.toISOString(),
     salesEndsAt: stored.salesEndsAt.toISOString(),
+    categories: stored.categories.map(({ salesStartsAt, salesEndsAt, ...category }) => ({
+      ...category,
+      ...(salesStartsAt ? { salesStartsAt: salesStartsAt.toISOString() } : {}),
+      ...(salesEndsAt ? { salesEndsAt: salesEndsAt.toISOString() } : {}),
+    })),
   };
 }
 
@@ -213,14 +240,11 @@ export function listingFields(
   seats: ReturnType<typeof materializeSeats>,
 ): ListingFields {
   const counts = new Map<string, number>();
-  let minPriceMinor = Infinity;
-  for (const seat of seats) {
-    counts.set(seat.categoryId, (counts.get(seat.categoryId) ?? 0) + 1);
-    minPriceMinor = Math.min(minPriceMinor, seat.priceMinor);
-  }
+  for (const { categoryId } of seats) counts.set(categoryId, (counts.get(categoryId) ?? 0) + 1);
+  const onSale = configuration.categories.filter(({ id }) => counts.has(id));
   return {
     localDate: localDate(configuration.startsAt, configuration.timeZone),
-    minPriceMinor,
+    minPriceMinor: Math.min(...onSale.map(({ priceMinor }) => priceMinor)),
     capacity: seats.length,
     ticketCategories: configuration.categories.map(({ id, name, priceMinor }) => ({
       id,

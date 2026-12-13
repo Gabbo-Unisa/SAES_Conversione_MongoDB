@@ -20,6 +20,8 @@ const REVIEW =
   'Conserva il numero d’ordine e contatta l’assistenza. Non pagare di nuovo questo ordine.';
 
 function message(payment: Payment | null | undefined, order: Order) {
+  if (order.totalMinor === 0 && order.state === 'IN_ATTESA')
+    return 'I biglietti sono gratuiti: non devi pagare nulla. Registro l’acquisto…';
   if (payment?.state === 'DA_VERIFICARE') return `Il pagamento richiede una verifica. ${REVIEW}`;
   if (order.state === 'ANNULLATO') {
     if (payment?.state === 'ACCETTATO')

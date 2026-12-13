@@ -69,13 +69,16 @@ test('se un servizio è fermo, l’area organizzatori dice quale', async () => {
   const stopped = await server((_req, res) => res.writeHead(503).end('{}'));
   const authorization = auth(stopped.origin);
   authorization.config.TICKETS_URL = stopped.origin;
+  authorization.config.RESERVATIONS_URL = stopped.origin;
   const controller = new EventsController(authorization);
   const event = `/api/v1/organizations/${randomUUID()}/events/${randomUUID()}`;
   try {
     for (const [path, code, message] of [
       ['/api/v1/organizations', 'EVENTS_UNAVAILABLE', /Gli eventi/],
       [`${event}/orders`, 'ORDERS_UNAVAILABLE', /Gli ordini/],
-      [`${event}/staff`, 'TICKETS_UNAVAILABLE', /Lo staff/],
+      ['/api/v1/admin/commission', 'ORDERS_UNAVAILABLE', /Gli ordini/],
+      [`${event}/staff`, 'TICKETS_UNAVAILABLE', /Staff e biglietti/],
+      [`${event}/ticket-categories`, 'RESERVATIONS_UNAVAILABLE', /posti venduti/],
     ])
       await assert.rejects(controller.forward(request('GET', path), response()), (error) => {
         assert.deepEqual([error.getStatus(), error.getResponse().code], [503, code]);

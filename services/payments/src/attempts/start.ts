@@ -4,13 +4,17 @@ import { realtimeInvalidation, startPaymentInput } from '@eventflow/event-contra
 import { enqueue, runTransaction } from '@eventflow/mongo';
 import { ApiError, parseInput } from '@eventflow/service-runtime';
 import { currentTraceparent } from '@eventflow/telemetry';
-import { collections, type Collections } from '../collections';
+import { collections, type AttemptDocument, type Collections } from '../collections';
 import type { PaymentProvider } from '../providers/provider';
+import { announceOutcome } from './outcome';
 
 /**
  * Apre il tentativo di pagamento di un ordine, su richiesta di Order. Una richiesta ripetuta
  * ritrova lo stesso tentativo: un ordine ne ha uno solo. Il pagamento presso il provider lo crea
  * subito dopo ProcessAttempt.
+ *
+ * Biglietti gratuiti (UC-EVT-03: il prezzo può essere zero): non c'è nulla da pagare, quindi il
+ * provider non serve e il tentativo nasce già accettato. Il resto dell'acquisto è uguale.
  */
 export class StartPayment {
   private readonly c: Collections;
@@ -27,7 +31,8 @@ export class StartPayment {
       startPaymentInput,
       body,
     );
-    if (amountMinor < this.provider.minimumMinor)
+    const free = amountMinor === 0;
+    if (!free && amountMinor < this.provider.minimumMinor)
       throw new ApiError(
         422,
         'PAYMENT_AMOUNT_UNSUPPORTED',
@@ -54,28 +59,27 @@ export class StartPayment {
       if (!gate || gate.closed || deadline <= now)
         throw new ApiError(409, 'ORDER_CLOSED', 'Questo ordine non si può più pagare.');
       const attemptId = randomUUID();
-      await this.c.attempts.insertOne(
-        {
-          _id: attemptId,
-          orderId,
-          buyerSubject,
-          amountMinor,
-          currency,
-          deadline,
-          provider: this.provider.name,
-          providerPaymentId: null,
-          state: 'IN_PREPARAZIONE',
-          reviewCode: null,
-          closeRequested: false,
-          nextRunAt: now,
-          lease: null,
-          failures: 0,
-          traceparent: currentTraceparent() ?? null,
-          createdAt: now,
-          updatedAt: now,
-        },
-        { session },
-      );
+      const attempt: AttemptDocument = {
+        _id: attemptId,
+        orderId,
+        buyerSubject,
+        amountMinor,
+        currency,
+        deadline,
+        provider: this.provider.name,
+        providerPaymentId: free ? `gratuito_${attemptId}` : null,
+        state: free ? 'ACCETTATO' : 'IN_PREPARAZIONE',
+        reviewCode: null,
+        closeRequested: false,
+        nextRunAt: now,
+        lease: null,
+        failures: 0,
+        traceparent: currentTraceparent() ?? null,
+        createdAt: now,
+        updatedAt: now,
+      };
+      await this.c.attempts.insertOne(attempt, { session });
+      if (free) await announceOutcome(this.db, session, attempt, 'ACCETTATO', now);
       await enqueue(this.db, session, realtimeInvalidation('payments', orderId));
       return { attemptId, orderId };
     });

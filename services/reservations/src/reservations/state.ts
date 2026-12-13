@@ -1,5 +1,6 @@
 import type { Filter } from 'mongodb';
-import type { ReservationDocument } from '../collections';
+import type { ReservationDocument, SaleDocument } from '../collections';
+import { eventFacts } from '../sales/state';
 
 /**
  * Fuori tempo (UC-ACQ-04): una prenotazione Attiva oltre la sua scadenza, oppure In pagamento
@@ -20,15 +21,27 @@ export function isOverdue(reservation: ReservationDocument, now: Date) {
   return false;
 }
 
-/** La prenotazione come la vede il cliente. */
-export function reservationView(reservation: ReservationDocument, now: Date) {
+/**
+ * La prenotazione come la vede il cliente, con i dati attuali dell'evento (`event`) e quelli che
+ * aveva confermato prenotando (`confirmed`): se sono diversi, la pagina mostra la variazione.
+ */
+export function reservationView(
+  reservation: ReservationDocument,
+  sale: SaleDocument | null | undefined,
+  now: Date,
+) {
+  if (!sale) throw new Error('Prenotazione di un evento che non è in vendita');
   // Attiva ma fuori tempo: è già scaduta, anche se il Timer non è ancora passato. In pagamento
   // invece si aspetta: un esito positivo arrivato in tempo può ancora concludere l'acquisto.
   const expired = reservation.state === 'ATTIVA' && isOverdue(reservation, now);
   return {
     id: reservation._id,
     eventId: reservation.eventId,
-    title: reservation.title,
+    title: sale.title,
+    event: eventFacts(sale),
+    confirmed: reservation.confirmed
+      ? { ...reservation.confirmed, startsAt: reservation.confirmed.startsAt.toISOString() }
+      : null,
     state: expired ? ('SCADUTA' as const) : reservation.state,
     currency: reservation.currency,
     totalMinor: reservation.totalMinor,

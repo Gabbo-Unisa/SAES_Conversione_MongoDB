@@ -1,8 +1,8 @@
 # Stato del sistema rispetto alla traccia
 
 Cosa fa oggi il sito avviato con `docs/DEPLOY.md`, come l'abbiamo verificato e cosa manca.
-Aggiornato al 13/12/2026 (ramo `migrazione-mongodb`, passo 4c parti 1 e 2: Reservation, Order e
-Payment su MongoDB).
+Aggiornato al 13/12/2026 (ramo `migrazione-mongodb`, passo 4c completo: Reservation, Order e Payment
+su MongoDB, commissione con storico, ricerca degli ordini, modifiche dopo la pubblicazione).
 
 ## Cosa funziona
 
@@ -17,7 +17,9 @@ gestore dell'organizzazione, addetto). Tutti i testi sono in italiano.
 | Account dello staff | UC-STF-01 | Il gestore crea gli addetti (codice `ADD-` univoco e immutabile, password temporanea mostrata una volta), ne cambia nome e cognome, li disattiva (niente accesso, sessioni chiuse, via dagli eventi non conclusi) e li riattiva. L'addetto vede il suo codice nell'area organizzatori |
 | Accesso con Google | UC-ACC-03 | Pulsante «Accedi con Google» quando chi installa ha registrato il sito presso Google, una volta sola (`docs/GOOGLE.md`). Provato solo fino alla pagina di Google, con credenziali finte |
 | Evento: luogo, date, categorie di biglietto, mappa dei posti, locandina | UC-EVT-01, UC-EVT-03 | La bozza si salva anche incompleta. Il luogo ha un nome e si può riusare uno già inserito. La categoria di evento si sceglie tra quelle attive |
-| Modifica dell'evento | UC-EVT-02 (in parte) | Bozza: tutto. Pubblicato: descrizione, categoria e locandina. In corso: descrizione e locandina. Concluso: solo consultazione. Mancano titolo, date e luogo dopo la pubblicazione |
+| Modifica dell'evento | UC-EVT-02 | Bozza e Pubblicato: tutto. Se cambiano data o luogo di un evento pubblicato si vede il prima e il dopo e si conferma. In corso: titolo, date e luogo sono bloccati. Concluso: solo consultazione. Gli avvisi per email arrivano con Notification |
+| Categorie di biglietto dopo la pubblicazione | UC-EVT-03 | Per ogni categoria: posti in vendita, venduti e riservati; descrizione e periodo di vendita facoltativi; «Chiudi le vendite di questa categoria adesso». Il prezzo nuovo vale per le prenotazioni successive. Una categoria con biglietti riservati o venduti non si elimina. Se intanto un cliente prenota un posto che la modifica toccherebbe, la modifica è rifiutata per intero e si legge quali posti la impediscono |
+| Conferma delle variazioni | UC-ACQ-01 (5d), UC-ACQ-03 (4b) | Se data, luogo o prezzo cambiano mentre il cliente sceglie o prima che paghi, vede il prima e l'adesso e deve confermare. Chi ha già prenotato paga il prezzo che ha visto, e la prenotazione mantiene la sua scadenza |
 | Pubblicazione | UC-EVT-04 | Elenco di tutto quello che manca, con il punto dove correggerlo; riepilogo; avviso se nessun addetto è assegnato; conferma. Se intanto la bozza è cambiata si ripete. Event avvisa Reservation con RabbitMQ e l'evento diventa Pubblicato quando i posti sono pronti |
 | Stati automatici dell'evento | UC-EVT-04 | In corso e Concluso si ricavano da inizio e fine, nel fuso del luogo: nessuno li deve impostare |
 | Catalogo pubblico | UC-CAT-01 | Eventi pubblicati e in corso, in ordine di data. Ricerca per testo, città, categoria, organizzatore, date e prezzo. La scheda mostra organizzatore, luogo, periodo di vendita e posti liberi per categoria di biglietto |
@@ -28,9 +30,11 @@ gestore dell'organizzazione, addetto). Tutti i testi sono in italiano.
 | Mappa a settori: prima la mappa generale, poi quella del settore, poi il posto | UC-EVT-05, UC-ACQ-02 | Fino a 40 settori e 20.000 posti per sala; il settore compare nell'ordine e sul biglietto |
 | Sala ad anfiteatro come nella slide del corso | UC-EVT-05, UC-ACQ-02 | Un evento nuovo parte da questa sala: palco grigio curvo in alto, settori 100, 200 e 300 curvi attorno al palco, file curve, posti colorati per categoria (Premium, Standard, Economica, Accessibile). Nella mappa generale la forma del settore si illumina al passaggio del mouse e mostra i posti liberi; il clic apre la griglia dei posti del settore («PALCO», «Fila N»). Provato nel browser con l'evento «Spettacolo di prova a teatro» |
 | Pagamento simulato | UC-ACQ-03 | Ordine In attesa, poi Pagato (importo lordo, aliquota, commissione, ricavo netto) e Completato con i biglietti. Se è rifiutato la prenotazione torna Attiva e si riprova; se l'esito non arriva in 2 minuti l'ordine si annulla. Un esito positivo tardivo non riapre l'ordine e resta scritto da verificare |
+| Biglietti gratuiti | UC-EVT-03, UC-ACQ-03 | Con totale 0 € non c'è pagamento: il cliente conferma e riceve subito i biglietti |
+| Commissione della piattaforma | UC-ADM-03 | L'amministratore vede l'aliquota in vigore e lo storico (chi, quando, da quanto a quanto). La cambia da 0% a 99% con due decimali, dopo una conferma. Vale per gli ordini pagati da quel momento; quelli già pagati non cambiano. Lo storico non si può modificare |
 | Pagamento con Stripe in modalità test: carta (Visa, Mastercard…) o PayPal | UC-ACQ-03 | Attivo quando chi installa ha messo le chiavi di test in `.env` (`docs/STRIPE.md`); webhook tramite il container `stripe` (Stripe CLI). Test di contratto superati contro un finto Stripe; la prova con le chiavi vere è ancora da fare |
-| Ordini dell'evento visti dall'organizzatore, con nome, cognome ed email del cliente | UC-REP-01 (in parte) | Nome e cognome vengono dall'account del cliente (registrazione o Google) e sono salvati cifrati nell'ordine, come l'email. Mancano ancora la ricerca per codice, nome o email e il filtro sugli ordini Completati |
-| Biglietti con QR e codice | UC-ACQ-05 | Visibili nell'account del cliente e arrivati per email (`/mail/`); ogni biglietto dice «Emesso» oppure «Utilizzato» con data e ora dell'ingresso |
+| Ordini e biglietti dell'evento visti dall'organizzatore | UC-REP-01 | Solo gli ordini Completati, con nome, cognome ed email del cliente (cifrati nel database). Ricerca per codice dell'ordine, nome o email. Nel dettaglio e nella vista «Biglietti emessi»: ultime cifre del codice, posto, categoria, stato e ora dell'ingresso, con i filtri per stato e categoria. Mai il codice completo né il QR |
+| Biglietti con QR e codice | UC-ACQ-05 (manca la stampa) | Visibili nell'account del cliente e arrivati per email (`/mail/`); ogni biglietto dice «Emesso» oppure «Utilizzato» con data e ora dell'ingresso |
 | Staff degli eventi | UC-STF-02 | Il gestore apre «Staff dell'evento» sulla scheda dell'evento: assegna e revoca gli addetti attivi. Bozze assegnabili ma visibili all'addetto solo dopo la pubblicazione; eventi conclusi solo da consultare. Le assegnazioni stanno in Ticket, su MongoDB |
 | Eventi assegnati all'addetto | UC-ACS-01 | «I tuoi eventi»: pubblicati o in corso, in ordine di data, con lo stato dei varchi e gli orari nel fuso dell'evento |
 | Verifica e ingresso al varco | UC-ACS-02, UC-ACS-03 | «Biglietto valido», poi «Ingresso registrato»; la seconda volta «Biglietto già utilizzato» con ora e codice dell'addetto. Se la risposta si perde, «Ripeti la richiesta» dà «Esito recuperato» con l'esito originale. Varchi aperti da 120 minuti prima dell'inizio (parametro `ADMISSION_LEAD_MINUTES`) fino alla fine |
@@ -54,7 +58,7 @@ Regole della traccia già rispettate:
 Test automatici di concorrenza superati contro MongoDB e RabbitMQ dei container
 (`docker compose run --rm --no-deps test-concorrenza`, dettagli in `docs/DEPLOY.md`):
 
-- `tests/reservations/concurrency.integration.mjs`: 8 test, tra cui 100 clienti che chiedono insieme
+- `tests/reservations/concurrency.integration.mjs`: 9 test, tra cui 100 clienti che chiedono insieme
   l'ultimo posto su due copie del servizio (vince uno solo), e conferma del pagamento e scadenza nello
   stesso istante (un solo esito);
 - `tests/tickets/check-in.integration.mjs`: 6 test, tra cui 8 addetti sullo stesso biglietto (un
@@ -70,10 +74,8 @@ Reservation insieme con `test-pubblicazione`, quelli di prenotazioni, ordini e p
 
 | Cosa | Oggi (EventFlow) | Quando |
 |---|---|---|
-| Commissione della piattaforma con storico (UC-ADM-03) | La commissione si calcola e si salva su ogni ordine, ma l'aliquota è un parametro di configurazione: mancano la pagina dell'amministratore e lo storico | Passo 4c, parte 3 |
-| Ricerca degli ordini per codice, nome o email (UC-REP-01) | L'organizzatore vede l'elenco, senza ricerca | Passo 4c, parte 3 |
-| Conferma del cliente se data, luogo o importo cambiano (UC-ACQ-01 5d, UC-ACQ-03 4b) | Oggi non possono cambiare dopo la pubblicazione | Passo 4c, parte 3 |
-| Titolo, date, luogo e prezzi dopo la pubblicazione (UC-EVT-02, UC-EVT-03) | Non si possono cambiare: Reservation tiene una copia fissa di date, posti e prezzi | Passo 4c, parte 3 |
+| **Stampa del biglietto (UC-ACQ-05, 4a), Must** | QR e codice si vedono a schermo, ma manca la versione stampabile | Da fare |
+| Avvisi per email quando cambiano data o luogo (UC-EVT-02), Should | Il cliente vede le variazioni sul sito; nessuna email | Con Notification, passo 6 |
 | Dati di vendita nella ricerca dell'amministratore (UC-ADM-04) | La ricerca mostra eventi e categorie di biglietto, non gli incassi | Con Analytics, passo 6 |
 | Notification, Analytics, Review come servizi separati | Email dentro Ticket, statistiche dentro Event, recensioni assenti | Passi 6 e 7 |
 
@@ -88,5 +90,6 @@ Test da tradurre: i test end-to-end con il browser (`tests/e2e`, Playwright) cer
 testi russi dell'interfaccia. Quello del
 vecchio varco è stato tolto: il varco nuovo va coperto quando si riscrivono.
 
-Le aree del gestore e dell'amministratore del passo 4b sono coperte dai test delle API; la prova nel
-browser con i due account è ancora da fare.
+Le aree del gestore (eventi, ordini e biglietti) e dell'amministratore (commissione) sono provate nel
+browser su un ambiente separato. Le categorie di evento, la ricerca dell'amministratore e la creazione
+di organizzatori sono coperte dai test delle API.

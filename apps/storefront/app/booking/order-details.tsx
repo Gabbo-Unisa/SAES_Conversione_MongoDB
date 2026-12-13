@@ -12,6 +12,7 @@ import {
   type BuyerApi,
 } from './client';
 import { Countdown } from './countdown';
+import { EventTitle } from './event-facts';
 import { PaymentPanel } from './payment-panel';
 import { PurchaseItems } from './purchase-items';
 import { TicketsPanel } from './tickets-panel';
@@ -70,13 +71,15 @@ function Details({ id, api, buyer }: { id: string; api: BuyerApi; buyer: string 
   return (
     <article className="order-card order-details" data-live={live ? 'true' : 'false'}>
       <header className="order-heading">
-        <h1>{data.title}</h1>
+        <h1>
+          <EventTitle api={api} item={data} />
+        </h1>
         <p className="order-state" data-state={data.state} role="status">
           {orderLabels[data.state]}
         </p>
       </header>
       <StaleNotice query={order} />
-      {data.state === 'IN_ATTESA' && (
+      {data.state === 'IN_ATTESA' && data.totalMinor > 0 && (
         <div className="order-hold">
           <Countdown
             until={data.paymentDeadline}

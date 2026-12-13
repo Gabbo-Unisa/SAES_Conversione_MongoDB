@@ -21,5 +21,5 @@ export function requireManager(identity: UserIdentity, organizerId: string) {
   if (!identity.roles.includes('organizer') || !identity.organizerId)
     throw new ApiError(403, 'FORBIDDEN', 'Serve l’account del gestore dell’organizzatore.');
   if (identity.organizerId !== organizerId)
-    throw new ApiError(403, 'FORBIDDEN', 'Puoi gestire solo lo staff del tuo organizzatore.');
+    throw new ApiError(403, 'FORBIDDEN', 'Puoi vedere solo i dati del tuo organizzatore.');
 }

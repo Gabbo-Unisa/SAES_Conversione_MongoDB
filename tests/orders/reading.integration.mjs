@@ -89,6 +89,32 @@ test('il gestore vede gli ordini completati dei propri eventi, con cliente e imp
   assert.equal((await service.request(foreign, await manager())).body.total, 0);
 });
 
+test('il gestore cerca un ordine per codice, nome o email', async () => {
+  const sale = await service.reservations.sale();
+  const anna = await purchase('anna.verdi', sale, ['r1-s1']);
+  const bruno = await purchase('bruno', sale, ['r1-s2']);
+  await purchase('anna.in-attesa', sale, ['r1-s3'], 'IN_ATTESA');
+  const path = `/api/v1/organizations/${sale.organizerId}/events/${sale.id}/orders`;
+  const manager = await service.buyer('gestore', {
+    roles: ['organizer'],
+    organizer_id: sale.organizerId,
+  });
+  const search = async (q) => {
+    const { status, body } = await service.request(`${path}?q=${encodeURIComponent(q)}`, manager);
+    assert.equal(status, 200, JSON.stringify(body));
+    assert.equal(body.total, body.orders.length);
+    return body.orders.map(({ id }) => id).sort();
+  };
+  assert.deepEqual(await search('ANNA'), [anna.id]);
+  assert.deepEqual(await search('bruno@esempio.it'), [bruno.id]);
+  assert.deepEqual(await search(anna.id.slice(0, 8)), [anna.id]);
+  // Nome e cognome, in qualsiasi ordine: tutti si chiamano Ada Rossi.
+  assert.deepEqual(await search('rossi ada'), [anna.id, bruno.id].sort());
+  assert.deepEqual(await search('rossi bruno'), [bruno.id]);
+  assert.deepEqual(await search('nessuno'), []);
+  assert.deepEqual(await search('  '), [anna.id, bruno.id].sort());
+});
+
 test('Ticket può chiedere l’email di un ordine pagato; gli altri no', async () => {
   const sale = await service.reservations.sale();
   const paid = await purchase('consegna', sale, ['r1-s1'], 'PAGATO');

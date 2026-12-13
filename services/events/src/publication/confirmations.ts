@@ -4,6 +4,8 @@ import {
   EVENT_EVENTS,
   provisionFailureSchema,
   provisionResultSchema,
+  saleChangedSchema,
+  saleChangeRefusedSchema,
   type EventEnvelope,
 } from '@eventflow/event-contracts';
 import { PermanentMessageError } from '@eventflow/messaging';
@@ -13,7 +15,7 @@ import { announceEvent } from '../events/announce';
 
 /**
  * Le risposte di Reservation alla messa in vendita di un evento: posti creati, posti rifiutati,
- * vendita sospesa o ripresa. Ogni messaggio ha effetto una volta sola.
+ * vendita sospesa o ripresa, modifica applicata o rifiutata. Ogni messaggio ha effetto una volta sola.
  */
 export class SaleConfirmations {
   constructor(
@@ -30,6 +32,10 @@ export class SaleConfirmations {
         return this.failed(event);
       case 'SaleAvailabilityChanged.v1':
         return this.availability(event);
+      case 'SaleChanged.v1':
+        return this.changed(event);
+      case 'SaleChangeRefused.v1':
+        return this.changeRefused(event);
       default:
         throw new PermanentMessageError('Messaggio non previsto per Event');
     }
@@ -106,6 +112,57 @@ export class SaleConfirmations {
           $set: {
             'publication.acknowledgedVersion': commandVersion,
             'publication.acknowledgedPaused': paused,
+            updatedAt: new Date(),
+          },
+        },
+        { session },
+      );
+    });
+  }
+
+  /** UC-EVT-02, passi 7 e 8: la modifica vale, e da adesso la vedono tutti. */
+  private changed(message: EventEnvelope) {
+    const parsed = saleChangedSchema.safeParse(message.data);
+    if (!parsed.success) throw new PermanentMessageError('Conferma della modifica non valida');
+    return this.once(message, async (session, event) => {
+      const change = event.saleChange;
+      if (change?.version !== parsed.data.changeVersion || !change.next) return;
+      const { events, layouts, pendingLayouts } = collections(this.db);
+      const pending = await pendingLayouts.findOneAndDelete({ _id: event._id }, { session });
+      if (!pending) throw new PermanentMessageError('Manca la disposizione dei posti da applicare');
+      await layouts.replaceOne({ _id: event._id }, { layout: pending.layout }, { session });
+      const updated = await events.findOneAndUpdate(
+        { _id: event._id },
+        {
+          $set: {
+            ...change.next,
+            saleChange: { ...change, state: 'APPLIED', next: null },
+            updatedAt: new Date(),
+          },
+          $inc: { revision: 1, announcedVersion: 1 },
+        },
+        { session, returnDocument: 'after' },
+      );
+      if (!updated) throw new PermanentMessageError('Evento sconosciuto');
+      await announceEvent(this.db, session, updated, EVENT_EVENTS.updated);
+    });
+  }
+
+  /** UC-EVT-02, eccezione 6a: posti prenotati o venduti impediscono la modifica. Nulla cambia. */
+  private changeRefused(message: EventEnvelope) {
+    const parsed = saleChangeRefusedSchema.safeParse(message.data);
+    if (!parsed.success) throw new PermanentMessageError('Rifiuto della modifica non valido');
+    const { changeVersion, ...refusal } = parsed.data;
+    return this.once(message, async (session, event) => {
+      const change = event.saleChange;
+      if (change?.version !== changeVersion || change.state !== 'PENDING') return;
+      const { events, pendingLayouts } = collections(this.db);
+      await pendingLayouts.deleteOne({ _id: event._id }, { session });
+      await events.updateOne(
+        { _id: event._id },
+        {
+          $set: {
+            saleChange: { ...change, state: 'REFUSED', next: null, refusal },
             updatedAt: new Date(),
           },
         },

@@ -1,4 +1,4 @@
-import type { ClientSession, Db } from 'mongodb';
+import type { ClientSession, Db, Filter } from 'mongodb';
 import {
   message,
   realtimeInvalidation,
@@ -8,6 +8,7 @@ import {
 } from '@eventflow/event-contracts';
 import { enqueue } from '@eventflow/mongo';
 import { collections, seatKey, type ReservationDocument } from '../collections';
+import { overdueFilter } from './state';
 
 /**
  * Cambia stato a una prenotazione letta in questa transazione. Se un'altra transazione l'ha
@@ -17,7 +18,7 @@ export async function changeReservation(
   db: Db,
   session: ClientSession,
   reservation: ReservationDocument,
-  changes: Partial<Pick<ReservationDocument, 'state' | 'payment' | 'closedAt'>>,
+  changes: Partial<Pick<ReservationDocument, 'state' | 'payment' | 'closedAt' | 'confirmed'>>,
 ) {
   const version = reservation.version + 1;
   const { modifiedCount } = await collections(db).reservations.updateOne(
@@ -82,4 +83,22 @@ export async function release(
   // Chi sta guardando la mappa vede i posti di nuovo liberi.
   await enqueue(db, session, realtimeInvalidation('reservations', reservation.eventId));
   return closed;
+}
+
+/** Quante prenotazioni fuori tempo si chiudono, al massimo, per accontentare una richiesta. */
+const MAX_OVERDUE = 50;
+
+/** Chiude le prenotazioni fuori tempo che corrispondono al filtro e restituisce i loro id. */
+export async function releaseOverdue(
+  db: Db,
+  session: ClientSession,
+  filter: Filter<ReservationDocument>,
+  now: Date,
+) {
+  const overdue = await collections(db)
+    .reservations.find({ ...filter, ...overdueFilter(now) }, { session })
+    .limit(MAX_OVERDUE)
+    .toArray();
+  for (const reservation of overdue) await release(db, session, reservation, 'SCADUTA', now);
+  return overdue.map(({ _id }) => _id);
 }

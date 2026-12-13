@@ -63,7 +63,7 @@ export function Organizations({
 
 const managerSections = [
   { key: 'events', label: 'Eventi' },
-  { key: 'orders', label: 'Ordini' },
+  { key: 'orders', label: 'Ordini e biglietti' },
   { key: 'statistics', label: 'Statistiche' },
   { key: 'team', label: 'Staff' },
 ] as const;

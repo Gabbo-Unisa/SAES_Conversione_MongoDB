@@ -6,6 +6,7 @@ import type { TicketsConfig } from './config';
 import { TicketController } from './controller';
 import { CheckInController } from './check-in.controller';
 import { EventStaffController } from './event-staff.controller';
+import { EventTicketsController } from './event-tickets.controller';
 import { IssueTickets } from './issue';
 import { QrCredentials } from './qr-credentials';
 import { CheckIn } from './check-in';
@@ -38,7 +39,7 @@ export class AppModule {
       controllers:
         config.EVENTFLOW_WORKLOAD === 'worker'
           ? []
-          : [TicketController, CheckInController, EventStaffController],
+          : [TicketController, CheckInController, EventStaffController, EventTicketsController],
       providers: [
         TicketsReadiness,
         {

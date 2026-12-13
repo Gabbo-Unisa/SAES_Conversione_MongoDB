@@ -7,6 +7,7 @@ import { OrderReader } from './reading/reader';
 import { orderView } from './reading/views';
 
 const page = z.coerce.number().int().min(1).max(10_000).default(1);
+const search = z.string().trim().max(200).default('');
 
 /** Gli ordini del cliente: ognuno vede solo i propri. */
 @Controller('api/v1/orders')
@@ -60,8 +61,8 @@ export class OrganizerOrdersController {
   ) {
     const organizerId = uuidParam(organization);
     requireManager(await this.verifier.user(auth), organizerId);
-    const input = parseInput(z.strictObject({ page }), query);
-    return this.reader.forOrganizer(organizerId, uuidParam(event), input.page);
+    const input = parseInput(z.strictObject({ page, q: search }), query);
+    return this.reader.forOrganizer(organizerId, uuidParam(event), input.page, input.q);
   }
 }
 

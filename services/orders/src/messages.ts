@@ -13,6 +13,7 @@ import {
 import { PermanentMessageError } from '@eventflow/messaging';
 import { firstDelivery, runTransaction } from '@eventflow/mongo';
 import { collections, type Collections, type OrderDocument } from './collections';
+import type { CommissionRates } from './commission/rates';
 import type { ReservationsClient } from './purchase/clients';
 import { markCancelled, markCompleted, markPaid } from './purchase/transitions';
 
@@ -26,7 +27,7 @@ export class OrderMessages {
     private readonly db: Db,
     private readonly client: MongoClient,
     private readonly reservations: ReservationsClient,
-    private readonly commissionBasisPoints: number,
+    private readonly commission: CommissionRates,
   ) {
     this.c = collections(db);
   }
@@ -88,7 +89,10 @@ export class OrderMessages {
       if (!current) throw new Error('Ordine sparito');
       const now = new Date();
       const { state } = current;
-      if (accepted && converted && state === 'IN_ATTESA')
+      if (accepted && converted && state === 'IN_ATTESA') {
+        // L'aliquota in vigore alla conferma del pagamento resta scritta nell'ordine.
+        const verifiedAt = new Date(payment.verifiedAt);
+        const { basisPoints } = await this.commission.at(verifiedAt, session);
         return markPaid(
           this.db,
           session,
@@ -97,11 +101,12 @@ export class OrderMessages {
             attemptId: payment.attemptId,
             provider: payment.provider,
             providerPaymentId: payment.providerPaymentId,
-            verifiedAt: new Date(payment.verifiedAt),
+            verifiedAt,
           },
-          commissionOf(current.totalMinor, this.commissionBasisPoints),
+          commissionOf(current.totalMinor, basisPoints),
           now,
         );
+      }
       if (state === 'IN_ATTESA' && !converted)
         await markCancelled(
           this.db,

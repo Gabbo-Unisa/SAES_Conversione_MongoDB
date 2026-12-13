@@ -2,7 +2,10 @@ import { z } from 'zod';
 import { MAX_COMMISSION_BASIS_POINTS } from '@eventflow/event-contracts';
 import { messageNamespaceSchema, workloadConfig } from '@eventflow/service-runtime';
 
-/** Aliquota iniziale della commissione della piattaforma (traccia): 5%. */
+/**
+ * Aliquota iniziale della commissione della piattaforma (traccia): 5%. Serve solo al primo avvio,
+ * poi decide l'amministratore (UC-ADM-03).
+ */
 export const DEFAULT_COMMISSION_PERCENT = '5';
 
 /** Da 0% a 99%, con al massimo due decimali; nel codice in centesimi di punto (500 = 5%). */

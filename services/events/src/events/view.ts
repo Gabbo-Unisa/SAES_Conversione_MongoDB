@@ -1,5 +1,10 @@
 import { eventState, type EventState } from '@eventflow/event-contracts';
-import type { CategoryDocument, EventDocument, PublicationFields } from '../collections';
+import type {
+  CategoryDocument,
+  EventDocument,
+  PublicationFields,
+  SaleChange,
+} from '../collections';
 import { storedView, type EventConfiguration } from './configuration';
 
 /** Stato dell'evento adesso: In corso e Concluso si ricavano da inizio e fine. */
@@ -34,6 +39,14 @@ export function publicationView(publication: PublicationFields) {
   };
 }
 
+/** A che punto è l'ultima modifica fatta dopo la pubblicazione. */
+const saleChangeView = ({ version, state, requestedAt, refusal }: SaleChange) => ({
+  version,
+  state,
+  requestedAt: requestedAt.toISOString(),
+  refusal,
+});
+
 /**
  * L'evento come lo vede il suo organizzatore. La categoria può non esistere più (eliminata) o
  * essere disattivata: in quel caso la bozza lo segnala (UC-EVT-02, passo 2).
@@ -55,6 +68,7 @@ export function eventView(
     revision: event.revision,
     configuration: event.configuration && storedView(event.configuration),
     publication: event.publication && publicationView(event.publication),
+    saleChange: event.saleChange ? saleChangeView(event.saleChange) : null,
     createdAt: event.createdAt.toISOString(),
   };
 }

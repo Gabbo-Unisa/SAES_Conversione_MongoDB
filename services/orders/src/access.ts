@@ -21,3 +21,9 @@ export function requireManager(user: UserIdentity, organizerId: string) {
   if (!user.roles.includes('organizer'))
     throw new ApiError(403, 'FORBIDDEN', 'Serve l’account del gestore dell’organizzatore.');
 }
+
+/** Solo l'amministratore della piattaforma (UC-ADM-03). */
+export function requireAdmin(user: UserIdentity) {
+  if (!user.roles.includes('admin'))
+    throw new ApiError(403, 'FORBIDDEN', 'Serve un account amministratore.');
+}

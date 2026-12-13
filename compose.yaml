@@ -272,8 +272,8 @@ services:
       MAX_TICKETS_PER_RESERVATION: ${MAX_TICKETS_PER_RESERVATION:-4}
       PAYMENT_WAIT_SECONDS: ${PAYMENT_WAIT_SECONDS:-120}
 
-  # Order: ordini, commissione della piattaforma e regia dell'acquisto. COMMISSION_PERCENT è
-  # l'aliquota iniziale (parametro di sistema, di base 5).
+  # Order: ordini, commissione della piattaforma e regia dell'acquisto. COMMISSION_PERCENT è solo
+  # l'aliquota iniziale (di base 5): conta al primo avvio, poi la cambia l'amministratore dal sito.
   orders:
     <<: *app
     working_dir: /app/services/orders

@@ -311,7 +311,7 @@ test('MongoDB rifiuta tentativi incoerenti, anche se il codice sbagliasse', asyn
     assert.rejects(service.data.attempts.insertOne(copy(changes)), { code: 121 });
   await refused({ state: 'ACCETTATO', providerPaymentId: null });
   await refused({ state: 'DA_VERIFICARE', reviewCode: null });
-  await refused({ amountMinor: 0 });
+  await refused({ amountMinor: -1 });
   await refused({ state: 'PAGATO' });
   await assert.rejects(service.data.attempts.insertOne(copy({ orderId: stored.orderId })), {
     code: 11000,
@@ -319,5 +319,20 @@ test('MongoDB rifiuta tentativi incoerenti, anche se il codice sbagliasse', asyn
   await assert.rejects(
     service.data.attempts.insertOne(copy({ providerPaymentId: stored.providerPaymentId })),
     { code: 11000 },
+  );
+});
+
+test('biglietti gratuiti: niente provider, il pagamento nasce accettato una volta sola', async () => {
+  const body = service.input({ amountMinor: 0 });
+  const results = await Promise.all([1, 2, 3].map(() => service.start(body)));
+  for (const { status, body: answer } of results) assert.ok(status < 300, JSON.stringify(answer));
+  const { attemptId } = results[0].body;
+  const stored = await service.stored({ attemptId });
+  assert.equal(stored.state, 'ACCETTATO');
+  assert.equal(await service.processor.run(attemptId), false);
+  const outcomes = await service.messages(body.orderId);
+  assert.deepEqual(
+    outcomes.map(({ data }) => [data.outcome, data.amountMinor]),
+    [['ACCETTATO', 0]],
   );
 });

@@ -20,6 +20,7 @@ import { Organizers } from './organizers/organizers';
 import { SaleConfirmations } from './publication/confirmations';
 import { PublicationController } from './publication/publication.controller';
 import { PublicationService } from './publication/publication.service';
+import { StaleChanges } from './publication/stale-changes';
 import { StatisticsController } from './statistics/controller';
 import { StatisticsReport } from './statistics/report';
 import { UserGuard } from './user.guard';
@@ -78,6 +79,12 @@ export class AppModule {
         withDatabase(PublicationService),
         withDatabase(SaleConfirmations),
         withDatabase(StatisticsReport),
+        {
+          provide: StaleChanges,
+          inject: [MONGO_DATABASE, MONGO_CLIENT],
+          useFactory: (db: Db, client: MongoClient) =>
+            new StaleChanges(db, client, config.EVENTFLOW_WORKLOAD !== 'http'),
+        },
         {
           provide: DraftService,
           inject: [MONGO_DATABASE, MONGO_CLIENT],

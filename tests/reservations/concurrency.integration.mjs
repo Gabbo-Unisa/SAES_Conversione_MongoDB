@@ -203,3 +203,28 @@ test('conferma del pagamento e scadenza insieme: un solo esito definitivo', asyn
     'Servono tutti e due gli esiti, altrimenti la prova non dice nulla',
   );
 });
+
+test('modifica e prenotazioni nello stesso momento: nessun posto prenotato sparisce', async () => {
+  for (let round = 0; round < 6; round++) {
+    const sale = await first.sale({ seats: 10 });
+    const tokens = await Promise.all(Array.from({ length: 10 }, () => first.buyer()));
+    // L'organizzatore toglie gli ultimi cinque posti mentre dieci clienti li prenotano tutti.
+    const change = { ...sale.snapshot, seats: sale.snapshot.seats.slice(0, 5) };
+    const [answer, ...results] = await Promise.all([
+      first.change(sale.id, change),
+      ...tokens.map((token, i) =>
+        first.reserve(token, sale.id, [`r1-s${i + 1}`], undefined, copies()[i % 2]),
+      ),
+    ]);
+    const reserved = results.filter(({ status }) => status === 201);
+    for (const { status, body } of results)
+      assert.ok(status < 500, `${status} ${JSON.stringify(body)}`);
+    for (const { body } of reserved) {
+      const seat = await first.seat(sale.id, body.items[0].seatId);
+      assert.deepEqual([seat?.state, seat?.reservationId], ['RISERVATO', body.id]);
+    }
+    assert.equal(await first.countSeats(sale.id, 'RISERVATO'), reserved.length);
+    const seats = await first.data.seats.countDocuments({ eventId: sale.id });
+    assert.equal(seats, answer.eventType === 'SaleChanged.v1' ? 5 : 10);
+  }
+});

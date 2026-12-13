@@ -1,15 +1,17 @@
-import type { Db, MongoClient } from 'mongodb';
+import type { ClientSession, Db, MongoClient } from 'mongodb';
 import {
   LIVE_RESERVATION_STATES,
   realtimeInvalidation,
   reservationOutcomeSchema,
   reservationPaymentSchema,
+  type ConfirmedEvent,
   type ReservationOutcome,
   type ReservationPayment,
 } from '@eventflow/event-contracts';
 import { enqueue, runTransaction } from '@eventflow/mongo';
 import { ApiError } from '@eventflow/service-runtime';
 import { collections, type Collections, type ReservationDocument } from '../collections';
+import { agreedFacts, assertStillConfirmed } from '../sales/state';
 import { changeReservation, changeSeats, release } from './release';
 import { isOverdue, reservationView } from './state';
 import { answering } from './transaction';
@@ -30,7 +32,16 @@ export class ReservationLifecycle {
   async read(buyerSubject: string, id: string) {
     const reservation = await this.c.reservations.findOne({ _id: id, buyerSubject });
     if (!reservation) throw notFound();
-    return reservationView(reservation, new Date());
+    return this.view(reservation, new Date());
+  }
+
+  /** La prenotazione con i dati attuali del suo evento. */
+  private async view(reservation: ReservationDocument, now: Date, session?: ClientSession) {
+    const sale = await this.c.sales.findOne(
+      { _id: reservation.eventId },
+      session ? { session } : {},
+    );
+    return reservationView(reservation, sale, now);
   }
 
   /** Le prenotazioni in corso del cliente, di tutti gli eventi o di uno solo. */
@@ -44,9 +55,13 @@ export class ReservationLifecycle {
       })
       .sort({ createdAt: -1, _id: 1 })
       .toArray();
+    const sales = await this.c.sales
+      .find({ _id: { $in: [...new Set(reservations.map((item) => item.eventId))] } })
+      .toArray();
+    const byId = new Map(sales.map((sale) => [sale._id, sale]));
     return {
       items: reservations
-        .map((reservation) => reservationView(reservation, now))
+        .map((reservation) => reservationView(reservation, byId.get(reservation.eventId), now))
         .filter(({ state }) => state !== 'SCADUTA'),
       serverNow: now.toISOString(),
     };
@@ -62,7 +77,7 @@ export class ReservationLifecycle {
       if (state === 'CONVERTITA')
         throw new ApiError(409, 'ALREADY_PURCHASED', 'Questi biglietti sono già stati acquistati.');
       // Già chiusa: la richiesta ripetuta riceve lo stesso risultato.
-      if (state === 'SCADUTA' || state === 'ANNULLATA') return reservationView(reservation, now);
+      if (state === 'SCADUTA' || state === 'ANNULLATA') return this.view(reservation, now, session);
       const overdue = isOverdue(reservation, now);
       if (state === 'IN_PAGAMENTO' && !overdue)
         throw new ApiError(
@@ -71,16 +86,22 @@ export class ReservationLifecycle {
           'C’è un pagamento in corso: aspetta il suo esito.',
         );
       const closed = overdue ? 'SCADUTA' : 'ANNULLATA';
-      return reservationView(await release(this.db, session, reservation, closed, now), now);
+      return this.view(await release(this.db, session, reservation, closed, now), now, session);
     });
   }
 
   /**
    * Order avvia il pagamento: da Attiva a In pagamento, con il tempo massimo di attesa. Se la
    * prenotazione è già legata a un ordine restituisce quello: due dispositivi dello stesso cliente
-   * non avviano due pagamenti (UC-ACQ-03, eccezioni 3a e 3b).
+   * non avviano due pagamenti (UC-ACQ-03, eccezioni 3a e 3b). Se data o luogo non sono più quelli
+   * confermati dal cliente il pagamento non parte e la prenotazione resta valida (eccezione 4b).
    */
-  startPayment(id: string, orderId: string, buyerSubject: string): Promise<ReservationPayment> {
+  startPayment(
+    id: string,
+    orderId: string,
+    buyerSubject: string,
+    confirmed: ConfirmedEvent,
+  ): Promise<ReservationPayment> {
     return answering(this.client, async (session) => {
       const now = new Date();
       const reservation = await this.c.reservations.findOne({ _id: id, buyerSubject }, { session });
@@ -95,10 +116,18 @@ export class ReservationLifecycle {
           'La prenotazione è scaduta. Scegli di nuovo i biglietti.',
         );
       if (reservation.state === 'IN_PAGAMENTO') return paymentView(reservation);
+      const sale = await this.c.sales.findOne({ _id: reservation.eventId }, { session });
+      if (!sale) throw new Error('Prenotazione di un evento che non è in vendita');
+      assertStillConfirmed(sale, confirmed);
       const deadline = new Date(+now + this.paymentWaitSeconds * 1000);
       const payment = { orderId, startedAt: now, deadline };
       return paymentView(
-        await changeReservation(this.db, session, reservation, { state: 'IN_PAGAMENTO', payment }),
+        await changeReservation(this.db, session, reservation, {
+          state: 'IN_PAGAMENTO',
+          payment,
+          // Quello che il cliente ha appena confermato: se il pagamento è rifiutato non si richiede.
+          confirmed: agreedFacts(sale),
+        }),
       );
     });
   }

@@ -1,13 +1,28 @@
 import type { Db } from 'mongodb';
 import type {
+  ConfirmedEvent,
   ReservationState,
   ReservedSeat,
+  SaleChangeRefusal,
   SeatState,
   VenueMap,
 } from '@eventflow/event-contracts';
 
-/** Una categoria di biglietto (UC-EVT-03) con il suo prezzo. */
-export type TicketCategory = { id: string; name: string; priceMinor: number };
+/**
+ * Una categoria di biglietto (UC-EVT-03). Il periodo di vendita proprio è facoltativo: se manca vale
+ * quello dell'evento.
+ */
+export type TicketCategory = {
+  id: string;
+  name: string;
+  description?: string;
+  priceMinor: number;
+  salesStartsAt?: Date;
+  salesEndsAt?: Date;
+};
+
+/** Il luogo dell'evento, che il cliente conferma insieme alla data. */
+export type Place = Omit<ConfirmedEvent, 'startsAt'>;
 
 /** Un evento in vendita: l'id è quello dell'evento. */
 export type SaleDocument = {
@@ -16,6 +31,8 @@ export type SaleDocument = {
   title: string;
   currency: 'EUR';
   timeZone: string;
+  /** Manca solo negli eventi messi in vendita quando Reservation non riceveva il luogo. */
+  place?: Place;
   startsAt: Date;
   endsAt: Date;
   salesStartsAt: Date;
@@ -24,6 +41,10 @@ export type SaleDocument = {
   paused: boolean;
   /** Versione dell'ultimo comando di sospensione o ripresa ricevuto da Event. */
   commandVersion: number;
+  /** Versione dell'ultima modifica applicata su richiesta di Event (UC-EVT-02, UC-EVT-03). */
+  changeVersion?: number;
+  /** L'ultima modifica rifiutata: se Event ripete la domanda, riceve la stessa risposta. */
+  refusedChange?: { version: number; refusal: SaleChangeRefusal };
   version: number;
   /** Impronta dei dati ricevuti da Event: lo stesso evento non si può mettere in vendita due volte con posti diversi. */
   snapshotHash: string;
@@ -60,6 +81,8 @@ export type ReservationDocument = {
   eventId: string;
   organizerId: string;
   title: string;
+  /** Data e luogo confermati dal cliente: se poi cambiano, la pagina mostra prima e dopo. */
+  confirmed?: Place & { startsAt: Date; timeZone: string };
   buyerSubject: string;
   /** Chiave scelta dal browser e impronta della scelta: una richiesta ripetuta non crea doppioni. */
   requestKey: string;

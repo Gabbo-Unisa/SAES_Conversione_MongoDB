@@ -64,13 +64,13 @@ test('luogo, date in UTC, prezzi e posti tornano come sono stati salvati', async
   assert.deepEqual(list.find((item) => item.id === event.id).configuration, rest);
   const seats = materializeSeats(input);
   assert.deepEqual(
-    seats.map((seat) => [seat.seatId, seat.priceMinor]),
+    seats.map((seat) => [seat.seatId, seat.categoryId]),
     [
-      ['r1-s1', 4000],
-      ['r1-s2', 2500],
-      ['r1-s3', 2500],
-      ['r2-s1', 2500],
-      ['r2-s2', 2500],
+      ['r1-s1', 'front'],
+      ['r1-s2', 'standard'],
+      ['r1-s3', 'standard'],
+      ['r2-s1', 'standard'],
+      ['r2-s2', 'standard'],
     ],
   );
 });
@@ -151,7 +151,7 @@ test('i settori curvi hanno file di lunghezza diversa e ogni posto esiste una vo
     seats.map((seat) => seat.seatId),
     ['A-r1-s1', 'A-r1-s2', 'A-r2-s1', 'A-r2-s2', 'A-r2-s3'],
   );
-  assert.equal(seats.at(-1).priceMinor, 4000);
+  assert.equal(seats.at(-1).categoryId, 'front');
   assert.equal(seats[0].sectorName, '100');
   const front = { categoryId: 'front', disabled: false };
   for (const change of [
@@ -184,7 +184,9 @@ test('date, prezzi e posti sbagliati sono rifiutati e la bozza resta com’era',
     (c) => (c.layout.overrides[0].number = 4),
     (c) => (c.layout.defaultCategoryId = 'missing'),
     (c) => (c.categories[0].priceMinor = 15.5),
-    (c) => (c.categories[0].priceMinor = 0),
+    (c) => (c.categories[0].priceMinor = -1),
+    (c) => (c.categories[0].salesEndsAt = c.endsAt),
+    (c) => (c.categories[0].salesStartsAt = c.salesEndsAt),
     (c) => (c.categories[0].priceMinor = 10_000_001),
     (c) => (c.categories[1].id = c.categories[0].id),
     (c) =>
@@ -235,7 +237,7 @@ test('ogni modifica è annunciata a Ticket, con versioni crescenti', async () =>
   assert.equal(sent.at(-1).envelope.producer, 'events');
 });
 
-test('dopo la pubblicazione restano modificabili descrizione, categoria e locandina', async () => {
+test('dopo la pubblicazione descrizione e categoria cambiano subito, poi sempre meno', async () => {
   const live = await events.published(owner);
   const [first, second] = [await events.category(), await events.category()];
   const patch = (body) => events.request(live.path, owner.auth, 'PATCH', body);
@@ -243,7 +245,6 @@ test('dopo la pubblicazione restano modificabili descrizione, categoria e locand
   const changed = await patch({ title, description: 'Nuovo testo', categoryId: first.id });
   assert.equal(changed.status, 200);
   assert.equal((await events.ok(`/api/v1/events/${live.id}`)).description, 'Nuovo testo');
-  assert.equal((await patch({ title: 'Altro nome', description: 'x' })).body.code, 'SALE_FROZEN');
   // Eccezione 4b: un evento pubblicato conserva i dati obbligatori.
   assert.equal((await patch({ title, description: ' ' })).body.code, 'EVENT_INCOMPLETE');
   assert.equal(

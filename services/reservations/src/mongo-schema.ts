@@ -21,15 +21,16 @@ const integer = (minimum: number, maximum?: number) => ({
   ...(maximum === undefined ? {} : { maximum }),
 });
 const hash = { bsonType: 'string', pattern: '^[0-9a-f]{64}$' };
-const price = integer(1, MAX_SEAT_PRICE_MINOR);
+const price = integer(0, MAX_SEAT_PRICE_MINOR);
 
-/** Oggetto con tutti e soli i campi elencati. */
-const exact = (properties: Record<string, object>) => ({
+/** Oggetto con i soli campi elencati: tutti obbligatori, tranne quelli di `optional`. */
+const exact = (properties: Record<string, object>, optional: Record<string, object> = {}) => ({
   bsonType: 'object',
   required: Object.keys(properties),
   additionalProperties: false,
-  properties,
+  properties: { ...properties, ...optional },
 });
+const eventPlace = { venueName: text(100, 0), city: text(100, 0), address: text(250, 0) };
 const nullable = (schema: object) => ({ oneOf: [{ bsonType: 'null' }, schema] });
 
 const place = {
@@ -52,27 +53,37 @@ const exactlyWhen = (states: readonly string[], condition: object) => ({
 export const reservationsSchema: SchemaDefinition = {
   sales: {
     validator: {
-      $jsonSchema: exact({
-        _id: uuid,
-        organizerId: uuid,
-        title: text(160),
-        currency: { enum: ['EUR'] },
-        timeZone: text(100),
-        startsAt: date,
-        endsAt: date,
-        salesStartsAt: date,
-        salesEndsAt: date,
-        categories: {
-          bsonType: 'array',
-          minItems: 1,
-          items: exact({ id: text(32), name: text(60), priceMinor: price }),
+      $jsonSchema: exact(
+        {
+          _id: uuid,
+          organizerId: uuid,
+          title: text(160),
+          currency: { enum: ['EUR'] },
+          timeZone: text(100),
+          startsAt: date,
+          endsAt: date,
+          salesStartsAt: date,
+          salesEndsAt: date,
+          categories: {
+            bsonType: 'array',
+            minItems: 1,
+            items: exact(
+              { id: text(32), name: text(60), priceMinor: price },
+              { description: text(300), salesStartsAt: date, salesEndsAt: date },
+            ),
+          },
+          paused: { bsonType: 'bool' },
+          commandVersion: integer(0),
+          version: integer(1),
+          snapshotHash: hash,
+          createdAt: date,
         },
-        paused: { bsonType: 'bool' },
-        commandVersion: integer(0),
-        version: integer(1),
-        snapshotHash: hash,
-        createdAt: date,
-      }),
+        {
+          place: exact(eventPlace),
+          changeVersion: integer(1),
+          refusedChange: exact({ version: integer(1), refusal: { bsonType: 'object' } }),
+        },
+      ),
       $expr: {
         $and: [
           { $lt: ['$startsAt', '$endsAt'] },
@@ -120,29 +131,32 @@ export const reservationsSchema: SchemaDefinition = {
   },
   reservations: {
     validator: {
-      $jsonSchema: exact({
-        _id: uuid,
-        eventId: uuid,
-        organizerId: uuid,
-        title: text(160),
-        buyerSubject: text(255),
-        requestKey: uuid,
-        requestHash: hash,
-        state: { enum: [...RESERVATION_STATES] },
-        items: {
-          bsonType: 'array',
-          minItems: 1,
-          maxItems: TICKETS_PER_RESERVATION_LIMIT,
-          items: exact({ ...place, categoryName: text(60), priceMinor: price }),
+      $jsonSchema: exact(
+        {
+          _id: uuid,
+          eventId: uuid,
+          organizerId: uuid,
+          title: text(160),
+          buyerSubject: text(255),
+          requestKey: uuid,
+          requestHash: hash,
+          state: { enum: [...RESERVATION_STATES] },
+          items: {
+            bsonType: 'array',
+            minItems: 1,
+            maxItems: TICKETS_PER_RESERVATION_LIMIT,
+            items: exact({ ...place, categoryName: text(60), priceMinor: price }),
+          },
+          currency: { enum: ['EUR'] },
+          totalMinor: integer(0, MAX_ORDER_TOTAL_MINOR),
+          createdAt: date,
+          expiresAt: date,
+          payment: nullable(exact({ orderId: uuid, startedAt: date, deadline: date })),
+          closedAt: { bsonType: ['date', 'null'] },
+          version: integer(1),
         },
-        currency: { enum: ['EUR'] },
-        totalMinor: integer(1, MAX_ORDER_TOTAL_MINOR),
-        createdAt: date,
-        expiresAt: date,
-        payment: nullable(exact({ orderId: uuid, startedAt: date, deadline: date })),
-        closedAt: { bsonType: ['date', 'null'] },
-        version: integer(1),
-      }),
+        { confirmed: exact({ ...eventPlace, startsAt: date, timeZone: text(100) }) },
+      ),
       $expr: {
         $and: [
           { $lt: ['$createdAt', '$expiresAt'] },

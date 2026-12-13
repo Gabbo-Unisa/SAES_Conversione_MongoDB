@@ -52,7 +52,7 @@
     "/api/v1/reservations": {
       "post": {
         "operationId": "createReservation",
-        "description": "Prenota posti scelti sulla mappa, oppure una quantità per categoria (UC-ACQ-01, UC-ACQ-02).",
+        "description": "Prenota posti scelti sulla mappa, oppure una quantità per categoria (UC-ACQ-01, UC-ACQ-02). Se data, luogo o prezzi sono cambiati rispetto a quelli confermati risponde 409 (EVENT_CHANGED, PRICE_CHANGED) e non prenota.",
         "parameters": [
           {
             "name": "Idempotency-Key",
@@ -239,9 +239,12 @@
                   },
                   "buyerSubject": {
                     "type": "string"
+                  },
+                  "event": {
+                    "$ref": "#/components/schemas/ConfirmedEvent"
                   }
                 },
-                "required": ["orderId", "buyerSubject"],
+                "required": ["orderId", "buyerSubject", "event"],
                 "additionalProperties": false
               }
             }
@@ -352,6 +355,54 @@
           }
         }
       }
+    },
+    "/api/v1/organizations/{organizerId}/events/{eventId}/ticket-categories": {
+      "get": {
+        "operationId": "getTicketCategoryCounts",
+        "description": "Biglietti venduti e riservati di ogni categoria, per il gestore (UC-EVT-03).",
+        "parameters": [
+          {
+            "name": "organizerId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketCategoryCounts"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -377,7 +428,9 @@
           "salesEndsAt",
           "maxTickets",
           "reservationMinutes",
-          "seatMap"
+          "seatMap",
+          "event",
+          "categories"
         ],
         "properties": {
           "id": {
@@ -438,7 +491,7 @@
                 },
                 "priceMinor": {
                   "type": "integer",
-                  "minimum": 1
+                  "minimum": 0
                 },
                 "state": {
                   "type": "string",
@@ -478,6 +531,15 @@
             "type": "integer",
             "minimum": 1,
             "description": "Durata di una prenotazione."
+          },
+          "event": {
+            "$ref": "#/components/schemas/EventFacts"
+          },
+          "categories": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SaleCategory"
+            }
           }
         }
       },
@@ -508,7 +570,7 @@
           },
           "priceMinor": {
             "type": "integer",
-            "minimum": 1
+            "minimum": 0
           }
         },
         "required": [
@@ -545,7 +607,7 @@
           },
           "totalMinor": {
             "type": "integer",
-            "minimum": 1
+            "minimum": 0
           },
           "items": {
             "type": "array",
@@ -587,6 +649,21 @@
           "serverNow": {
             "type": "string",
             "format": "date-time"
+          },
+          "event": {
+            "$ref": "#/components/schemas/EventFacts",
+            "description": "Data e luogo attuali."
+          },
+          "confirmed": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EventFacts"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Data e luogo confermati prenotando: se sono diversi da event, l’organizzatore li ha cambiati."
           }
         },
         "required": [
@@ -600,7 +677,9 @@
           "createdAt",
           "expiresAt",
           "payment",
-          "serverNow"
+          "serverNow",
+          "event",
+          "confirmed"
         ]
       },
       "ReservationList": {
@@ -636,9 +715,17 @@
                   "type": "string"
                 },
                 "description": "Al massimo quanti ne indica maxTickets nella vendita."
+              },
+              "event": {
+                "$ref": "#/components/schemas/ConfirmedEvent"
+              },
+              "totalMinor": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Il totale che il cliente ha visto e conferma."
               }
             },
-            "required": ["eventId", "seatIds"],
+            "required": ["eventId", "seatIds", "event", "totalMinor"],
             "additionalProperties": false
           },
           {
@@ -665,9 +752,17 @@
                   "required": ["categoryId", "quantity"],
                   "additionalProperties": false
                 }
+              },
+              "event": {
+                "$ref": "#/components/schemas/ConfirmedEvent"
+              },
+              "totalMinor": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Il totale che il cliente ha visto e conferma."
               }
             },
-            "required": ["eventId", "tickets"],
+            "required": ["eventId", "tickets", "event", "totalMinor"],
             "additionalProperties": false
           }
         ]
@@ -709,7 +804,7 @@
           },
           "totalMinor": {
             "type": "integer",
-            "minimum": 1
+            "minimum": 0
           },
           "items": {
             "type": "array",
@@ -971,6 +1066,126 @@
           }
         },
         "required": ["code", "message", "requestId", "retryable"],
+        "additionalProperties": false
+      },
+      "ConfirmedEvent": {
+        "type": "object",
+        "properties": {
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "venueName": {
+            "type": "string"
+          },
+          "city": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          }
+        },
+        "required": ["startsAt", "venueName", "city", "address"],
+        "additionalProperties": false,
+        "description": "Data e luogo che il cliente ha visto e conferma."
+      },
+      "EventFacts": {
+        "type": "object",
+        "properties": {
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "timeZone": {
+            "type": "string"
+          },
+          "venueName": {
+            "type": "string"
+          },
+          "city": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          }
+        },
+        "required": ["startsAt", "timeZone", "venueName", "city", "address"],
+        "additionalProperties": false,
+        "description": "Data e luogo dell’evento. Il luogo è vuoto per gli eventi pubblicati prima che Reservation lo ricevesse."
+      },
+      "SaleCategory": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": ["string", "null"]
+          },
+          "priceMinor": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "state": {
+            "type": "string",
+            "enum": ["SCHEDULED", "OPEN", "CLOSED"]
+          },
+          "salesStartsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "salesEndsAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "description",
+          "priceMinor",
+          "state",
+          "salesStartsAt",
+          "salesEndsAt"
+        ],
+        "additionalProperties": false
+      },
+      "TicketCategoryCounts": {
+        "type": "object",
+        "properties": {
+          "categories": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "total": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "sold": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "reserved": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": ["id", "name", "total", "sold", "reserved"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["categories"],
         "additionalProperties": false
       }
     }

@@ -592,7 +592,7 @@ gli stessi posti.
 | `RESERVATION_MINUTES` | 10 | durata della prenotazione |
 | `MAX_TICKETS_PER_RESERVATION` | 4 | biglietti per prenotazione, contando tutte le categorie |
 | `PAYMENT_WAIT_SECONDS` | 120 | attesa dell'esito del pagamento: per quanto i posti restano riservati |
-| `COMMISSION_PERCENT` | 5 | aliquota della commissione (lo storico arriva con la parte 3) |
+| `COMMISSION_PERCENT` | 5 | aliquota iniziale della commissione: conta solo al primo avvio, poi la cambia l'amministratore dal sito |
 
 **Payment.** C'è un solo tentativo per ordine. Lo stato vero è quello del provider: le notifiche di
 Stripe servono solo a svegliare il controllo, che poi rilegge il pagamento da Stripe. Se l'ordine si
@@ -622,8 +622,7 @@ questo passo.
 - l'ora che conta è quella del servizio, mai quella del browser;
 - la commissione si arrotonda al centesimo più vicino;
 - dopo un rifiuto si riprova con un ordine nuovo sulla stessa prenotazione, anche con Stripe;
-- la conferma del cliente quando cambiano data, luogo o prezzo (UC-ACQ-01 5d, UC-ACQ-03 4b) arriva con
-  la parte 3, insieme alla possibilità di cambiarli dopo la pubblicazione.
+- quando cambiano data, luogo o prezzo il cliente deve confermare di nuovo: vedi la parte 3.
 
 **Revisione separata, prima del commit.** Quattro revisori hanno letto le modifiche senza poterle
 toccare. Nessuna vendita doppia e nessuna vendita oltre la capienza. I difetti veri sono stati
@@ -667,15 +666,100 @@ tempo reale. Nel browser, su `http://localhost:8081`: registrazione, scelta per 
 pagamento rifiutato e ripreso, pagamento lasciato scadere, acquisto completo con il biglietto,
 elaborazione lunga con esito tardivo. Con un servizio fermato apposta: il QR resta a schermo e il
 pagamento si può ripetere.
-**Da provare:** Stripe con le chiavi di test vere, le aree del gestore e dell'amministratore.
+**Da provare:** Stripe con le chiavi di test vere.
+
+## Passo 4c, parte 3: commissione, ordini e modifiche dopo la pubblicazione
+
+**Modificare un evento già in vendita (UC-EVT-02, UC-EVT-03).** È la parte più delicata, perché i dati
+stanno in due servizi: Event è l'autore di date, luogo e prezzi, Reservation ha i posti e sa quali sono
+occupati. Nessuno dei due può decidere da solo. Quindi si parlano con i messaggi:
+
+1. Il gestore salva. Event non mostra ancora niente di nuovo: segna la modifica «in attesa» e manda a
+   Reservation `SaleChangeRequested`.
+2. Reservation, in un'unica transazione, controlla i posti e applica tutto oppure niente.
+3. Se va bene risponde `SaleChanged`: solo ora Event aggiorna la pagina pubblica. Altrimenti risponde
+   `SaleChangeRefused` con l'elenco dei posti che lo impediscono, e restano validi i dati di prima.
+
+Si fa una modifica alla volta. Di solito bastano pochi istanti; se Reservation è spento la modifica
+aspetta e si completa al suo ritorno. Se una risposta si perde, dopo 15 minuti Event ripete la domanda
+(`stale-changes.ts`). Reservation decide ogni modifica una volta sola, quindi ridà la stessa risposta.
+
+| Cosa si cambia | Regola |
+|---|---|
+| Titolo | insieme agli altri dati, quando Reservation conferma |
+| Data e luogo | con conferma, dopo aver visto il prima e il dopo; mai un inizio nel passato |
+| Prezzo | vale per le prenotazioni successive: chi ha già prenotato paga quello che ha visto |
+| Posti | quelli riservati o venduti devono restare dove sono, con la stessa categoria |
+| Categoria con biglietti | non si elimina: si chiudono le sue vendite |
+| Evento In corso | titolo, date e luogo bloccati |
+| Evento Concluso | sola lettura |
+
+**Il cliente conferma le variazioni (UC-ACQ-01 5d, UC-ACQ-03 4b).** Quando prenota, il sito manda anche
+la data, il luogo e il totale che il cliente ha davanti. Se non sono più quelli, Reservation rifiuta
+(`EVENT_CHANGED`, `PRICE_CHANGED`) e la pagina mostra il prima e l'adesso. Lo stesso controllo si ripete
+prima del pagamento. La scadenza della prenotazione non si allunga.
+
+**Commissione con storico (UC-ADM-03).** Lo storico è una raccolta di Order in cui si può solo
+aggiungere: ogni riga ha aliquota, data e amministratore. L'aliquota in vigore è l'ultima riga. Un
+ordine prende quella in vigore quando il pagamento è stato confermato, e se la tiene per sempre. Se due amministratori la
+cambiano insieme, il secondo riceve un avviso e ricontrolla.
+
+**Ordini e biglietti (UC-REP-01).** Nomi ed email sono cifrati nel database, quindi la ricerca non si può
+fare con una query: Order li decifra e confronta. I biglietti li mostra Ticket, perché sono suoi.
+
+**Biglietti gratuiti.** Un prezzo può essere 0. Se il totale è 0, Payment accetta subito senza chiamare
+il provider: Stripe non apre pagamenti da 0 €.
+
+**Scelte da sapere all'esame:**
+
+- *perché non c'è `prezzi.aggiornati`*: l'elenco iniziale dei messaggi lo prevedeva da Reservation, ma i
+  prezzi li scrive già Event. Riceverebbe indietro quello che ha appena deciso;
+- i campi nuovi dei documenti sono facoltativi: gli eventi già in vendita continuano a funzionare
+  senza un trasferimento. Per loro Reservation non conosce il luogo, e il sito lo legge da Event;
+- il periodo di vendita di una categoria è facoltativo e sta sempre dentro quello generale.
+
+**Revisione separata, prima del commit.** Un revisore ha letto le modifiche senza poterle toccare.
+Nessuna vendita oltre la capienza, nessun problema di permessi. Corretti, quelli dei servizi con un
+test quando il caso si può ripetere:
+
+- *Modifica in attesa per sempre*, se il messaggio finiva tra gli scarti: ora la domanda si ripete.
+- *Posto scelto che passa a una categoria più cara*: il cliente vedeva cambiare solo il totale, ora
+  riceve l'avviso e deve confermare.
+- *Modifica elaborata in ritardo, a evento già iniziato*: ora Reservation la rifiuta.
+- *Conferma chiesta due volte* dopo un pagamento rifiutato.
+- *Pagina della vendita letta a metà di una modifica* e *posti riservati sotto zero*: tutte le letture
+  usano la stessa fotografia del database.
+- *Aliquota*: contava quando Order elaborava il messaggio, ora quando il pagamento è confermato.
+
+**Limiti da conoscere:**
+
+- se si rinomina una categoria dopo averne venduto dei biglietti, quelli già emessi tengono il nome
+  vecchio, e nel filtro dei biglietti compaiono tutti e due i nomi;
+- l'aggiornamento a questa versione va fatto senza pubblicazioni in corso: un messaggio di messa in
+  vendita partito dalla versione vecchia non ha il luogo e viene scartato;
+- su una vendita più vecchia di questo passo, la prima modifica può far chiedere una conferma in più a
+  chi ha la pagina già aperta.
+
+**Test.** Nuovi: modifica della vendita (`tests/reservations/change`), modifica vista da Event
+(`tests/events/changes`), commissione (`tests/orders/commission`), elenco dei biglietti
+(`tests/tickets/event-tickets`). In più, modifica e prenotazione nello stesso istante dentro
+`test-concorrenza`.
+
+Verifica del 13/12/2026: superati `pnpm check`, 103 test dell'acquisto, 15 di concorrenza, 56 di
+Event, 13 di Event con Reservation, 18 di Ticket, 16 di MongoDB, 35 di Identity e del BFF, 6 del tempo
+reale. Nel browser, su un ambiente separato: aliquota uguale, cambiata e storico; cambio di luogo, data e
+prezzo; chiusura delle vendite di una categoria; eliminazione bloccata e modifica rifiutata perché un
+cliente aveva appena prenotato; ricerca degli ordini e biglietti emessi; avviso al cliente prima di
+prenotare e prima di pagare; biglietto gratuito. Sul sito `http://localhost:8081`: acquisto su un evento
+messo in vendita prima di questo passo.
+**Da provare:** Stripe con le chiavi di test vere.
 
 ## Prossimi passi
 
 Ogni servizio si riscrive una volta sola: passaggio a MongoDB e allineamento alla traccia insieme.
 
-- **4c, parte 3.** Commissione con storico (UC-ADM-03); ricerca degli ordini (UC-REP-01);
-  titolo, date, luogo e prezzi modificabili dopo la pubblicazione (UC-EVT-02, UC-EVT-03).
 - **5.** Via PostgreSQL e Prisma.
+- **Stampa del biglietto** (UC-ACQ-05, 4a): è un Must e manca.
 - **6.** Notification e Analytics. **7.** Le Could che mancano. **8.** DevOps (Dockerfile per
   servizio, Kubernetes, Jenkinsfile), anche in parallelo dopo il 4c.
 

@@ -223,7 +223,7 @@ test('richieste non valide, senza accesso o senza il ruolo giusto non toccano i 
     { seatIds: ['r1-s1'], tickets: [{ categoryId: 'standard', quantity: 1 }] },
     { tickets: [{ categoryId: 'sconosciuta', quantity: 1 }] },
     { tickets: [{ categoryId: 'standard', quantity: 0 }] },
-    { seatIds: ['r1-s1'], totalMinor: 1 },
+    { seatIds: ['r1-s1'], priceMinor: 1 },
   ])
     assert.equal(
       (await service.reserve(token, sale.id, choice)).status,

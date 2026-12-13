@@ -54,7 +54,10 @@ export class PublicationService {
               description: event.description,
               categoryName: category.name,
               ...storedView(event.configuration),
-              categories: sale.listing.ticketCategories,
+              categories: storedView(event.configuration).categories.map((ticket) => ({
+                ...ticket,
+                seats: sale.listing.ticketCategories.find(({ id }) => id === ticket.id)?.seats ?? 0,
+              })),
               capacity: sale.listing.capacity,
             }
           : null,

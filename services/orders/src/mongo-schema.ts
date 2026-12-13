@@ -22,6 +22,7 @@ const integer = (minimum: number, maximum?: number) => ({
   ...(maximum === undefined ? {} : { maximum }),
 });
 const sealed = { bsonType: ['binData', 'null'] };
+const rate = integer(0, MAX_COMMISSION_BASIS_POINTS);
 const provider = { enum: ['fake', 'stripe'] };
 
 /** Oggetto con tutti e soli i campi elencati. */
@@ -67,11 +68,11 @@ export const ordersSchema: SchemaDefinition = {
             number: integer(1),
             categoryId: text(32),
             categoryName: text(60),
-            priceMinor: integer(1, MAX_SEAT_PRICE_MINOR),
+            priceMinor: integer(0, MAX_SEAT_PRICE_MINOR),
           }),
         },
         currency: { enum: ['EUR'] },
-        totalMinor: integer(1, MAX_ORDER_TOTAL_MINOR),
+        totalMinor: integer(0, MAX_ORDER_TOTAL_MINOR),
         state: { enum: [...ORDER_STATES] },
         createdAt: date,
         paymentDeadline: date,
@@ -86,7 +87,7 @@ export const ordersSchema: SchemaDefinition = {
         ),
         commission: nullable(
           exact({
-            basisPoints: integer(0, MAX_COMMISSION_BASIS_POINTS),
+            basisPoints: rate,
             commissionMinor: integer(0),
             netMinor: integer(0),
           }),
@@ -158,13 +159,33 @@ export const ordersSchema: SchemaDefinition = {
         organizerId: uuid,
         provider,
         providerPaymentId: text(255),
-        amountMinor: integer(1, MAX_ORDER_TOTAL_MINOR),
+        amountMinor: integer(0, MAX_ORDER_TOTAL_MINOR),
         currency: { enum: ['EUR'] },
         verifiedAt: date,
         recordedAt: date,
       }),
     },
     indexes: [{ name: 'late_payments_order', key: { orderId: 1 } }],
+  },
+  commission_rates: {
+    validator: {
+      $jsonSchema: exact({
+        _id: integer(1),
+        basisPoints: rate,
+        previousBasisPoints: { ...rate, bsonType: ['int', 'null'] },
+        changedBy: nullable(exact({ id: text(255), name: text(200) })),
+        at: date,
+      }),
+      // Solo la prima voce non ha un valore precedente né un autore, e ogni voce cambia il valore.
+      $expr: {
+        $and: [
+          { $eq: [{ $eq: ['$_id', 1] }, { $eq: ['$previousBasisPoints', null] }] },
+          { $eq: [{ $eq: ['$_id', 1] }, { $eq: ['$changedBy', null] }] },
+          { $ne: ['$basisPoints', '$previousBasisPoints'] },
+        ],
+      },
+    },
+    indexes: [],
   },
   backfills: {
     validator: { $jsonSchema: exact({ _id: text(60), doneAt: date, count: integer(0) }) },

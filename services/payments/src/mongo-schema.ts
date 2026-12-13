@@ -10,7 +10,7 @@ const uuid = {
 const text = (maxLength: number) => ({ bsonType: 'string', minLength: 1, maxLength });
 const optionalText = (maxLength: number) => ({ bsonType: ['string', 'null'], maxLength });
 const date = { bsonType: 'date' };
-const amount = { bsonType: 'int', minimum: 1, maximum: MAX_ORDER_TOTAL_MINOR };
+const amount = { bsonType: 'int', minimum: 0, maximum: MAX_ORDER_TOTAL_MINOR };
 const count = { bsonType: 'int', minimum: 0 };
 
 /** Oggetto con tutti e soli i campi elencati. */

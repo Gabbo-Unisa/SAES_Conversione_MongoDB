@@ -27,7 +27,9 @@ describe('event schedule conversion', () => {
   it('converts decimal money to integer cents without accepting fractions of cents', () => {
     expect(parsePrice('19,90')).toBe(1990);
     expect(parsePrice('0.29')).toBe(29);
-    for (const value of ['0', '-1', '1.001', 'NaN', '1e4', '1 000', '1000001'])
+    // I biglietti gratuiti sono ammessi.
+    expect(parsePrice('0')).toBe(0);
+    for (const value of ['', '-1', '1.001', 'NaN', '1e4', '1 000', '1000001'])
       expect(() => parsePrice(value)).toThrow();
   });
 });

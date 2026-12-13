@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { ClientSession, Db, Filter, MongoClient } from 'mongodb';
+import type { ClientSession, Db, MongoClient } from 'mongodb';
 import {
   LIVE_RESERVATION_STATES,
   MAX_ORDER_TOTAL_MINOR,
@@ -16,16 +16,19 @@ import {
   type ReservationDocument,
   type SaleDocument,
 } from '../collections';
-import { saleState } from '../sales/state';
+import {
+  agreedFacts,
+  assertStillConfirmed,
+  categoryPeriod,
+  categoryState,
+  saleState,
+} from '../sales/state';
 import { choiceHash, nearbySeats, reserveInput, ticketCount } from './choice';
-import { release } from './release';
-import { isOverdue, overdueFilter, reservationView } from './state';
+import { release, releaseOverdue } from './release';
+import { isOverdue, reservationView } from './state';
 import { answering } from './transaction';
 
 export type ReservationRules = { minutes: number; maxTickets: number };
-
-/** Quante prenotazioni fuori tempo si chiudono, al massimo, per accontentare una richiesta. */
-const MAX_OVERDUE = 50;
 
 type Choice = {
   seatId: string;
@@ -65,6 +68,7 @@ export class Reserve {
       const now = new Date();
       // Richiesta ripetuta: torna la prenotazione già fatta.
       const previous = await this.c.reservations.findOne({ buyerSubject, requestKey }, { session });
+      const sale = await this.c.sales.findOne({ _id: input.eventId }, { session });
       if (previous) {
         if (previous.requestHash !== requestHash)
           throw new ApiError(
@@ -72,9 +76,8 @@ export class Reserve {
             'IDEMPOTENCY_CONFLICT',
             'Questa richiesta è già stata usata per un’altra scelta.',
           );
-        return reservationView(previous, now);
+        return reservationView(previous, sale, now);
       }
-      const sale = await this.c.sales.findOne({ _id: input.eventId }, { session });
       if (!sale) throw new ApiError(404, 'NOT_FOUND', 'Vendita non trovata.');
       await this.requireNoOther(session, buyerSubject, sale._id, now);
       if (saleState(sale, now) !== 'OPEN')
@@ -83,11 +86,13 @@ export class Reserve {
           'SALES_NOT_OPEN',
           'Al momento non si possono fare nuove prenotazioni.',
         );
+      assertStillConfirmed(sale, input.event);
       const chosen =
         'seatIds' in input
           ? await this.requestedSeats(session, sale, input.seatIds, now)
           : await this.seatsByCategory(session, sale, input.tickets, now);
-      return this.save(session, sale, chosen, { buyerSubject, requestKey, requestHash }, now);
+      const request = { buyerSubject, requestKey, requestHash };
+      return this.save(session, sale, chosen, request, input.totalMinor, now);
     });
   }
 
@@ -136,7 +141,7 @@ export class Reserve {
       s.state === 'RISERVATO' && s.reservationId ? [s.reservationId] : [],
     );
     const released = holders.length
-      ? await this.releaseOverdue(session, { _id: { $in: holders } }, now)
+      ? await releaseOverdue(this.db, session, { _id: { $in: holders } }, now)
       : [];
     const taken = seats.filter(
       ({ state, reservationId }) =>
@@ -175,7 +180,8 @@ export class Reserve {
       if (
         free.length < quantity &&
         (
-          await this.releaseOverdue(
+          await releaseOverdue(
+            this.db,
             session,
             { eventId: sale._id, 'items.categoryId': categoryId },
             now,
@@ -204,28 +210,30 @@ export class Reserve {
       .toArray();
   }
 
-  /** Chiude le prenotazioni fuori tempo che corrispondono al filtro e restituisce i loro id. */
-  private async releaseOverdue(
-    session: ClientSession,
-    filter: Filter<ReservationDocument>,
-    now: Date,
-  ) {
-    const overdue = await this.c.reservations
-      .find({ ...filter, ...overdueFilter(now) }, { session })
-      .limit(MAX_OVERDUE)
-      .toArray();
-    for (const reservation of overdue) await release(this.db, session, reservation, 'SCADUTA', now);
-    return overdue.map(({ _id }) => _id);
-  }
-
   private async save(
     session: ClientSession,
     sale: SaleDocument,
     chosen: Choice[],
     request: { buyerSubject: string; requestKey: string; requestHash: string },
+    confirmedMinor: number,
     now: Date,
   ) {
     const reservationId = randomUUID();
+    const categories = new Map(sale.categories.map((category) => [category.id, category]));
+    const categoryOf = ({ categoryId }: { categoryId: string }) => {
+      const category = categories.get(categoryId);
+      if (!category) throw new Error('Posto con una categoria sconosciuta');
+      return category;
+    };
+    // UC-ACQ-01, 5b: ogni categoria scelta deve essere ancora in vendita.
+    const wanted = [...new Set(chosen.map(categoryOf))];
+    const closed = wanted.filter((category) => categoryState(sale, category, now) !== 'OPEN');
+    if (closed.length)
+      throw new ApiError(
+        409,
+        'CATEGORY_NOT_ON_SALE',
+        `In questo momento non sono in vendita i biglietti ${closed.map(({ name }) => `«${name}»`).join(', ')}.`,
+      );
     const { modifiedCount } = await this.c.seats.updateMany(
       { _id: { $in: chosen.map(({ seatId }) => seatKey(sale._id, seatId)) }, state: 'LIBERO' },
       { $set: { state: 'RISERVATO', reservationId } },
@@ -235,9 +243,7 @@ export class Reserve {
     if (modifiedCount !== chosen.length) throw new Error('I posti sono cambiati durante la scelta');
     const items = chosen
       .map(({ seatId, row, number, sectorName, categoryId }): ReservedSeat => {
-        const category = sale.categories.find(({ id }) => id === categoryId);
-        if (!category) throw new Error('Posto con una categoria sconosciuta');
-        const { name: categoryName, priceMinor } = category;
+        const { name: categoryName, priceMinor } = categoryOf({ categoryId });
         return { seatId, row, number, sectorName, categoryId, categoryName, priceMinor };
       })
       .sort(
@@ -250,11 +256,18 @@ export class Reserve {
         'AMOUNT_TOO_HIGH',
         'L’importo supera il massimo per una prenotazione.',
       );
+    if (totalMinor !== confirmedMinor)
+      throw new ApiError(
+        409,
+        'PRICE_CHANGED',
+        'L’organizzatore ha cambiato i prezzi. Controlla il nuovo totale e conferma di nuovo.',
+      );
     const reservation: ReservationDocument = {
       _id: reservationId,
       eventId: sale._id,
       organizerId: sale.organizerId,
       title: sale.title,
+      confirmed: agreedFacts(sale),
       ...request,
       state: 'ATTIVA',
       items,
@@ -262,13 +275,18 @@ export class Reserve {
       totalMinor,
       createdAt: now,
       // Una prenotazione non dura oltre la chiusura delle vendite.
-      expiresAt: new Date(Math.min(+now + this.rules.minutes * 60_000, +sale.salesEndsAt)),
+      expiresAt: new Date(
+        Math.min(
+          +now + this.rules.minutes * 60_000,
+          ...wanted.map((category) => +categoryPeriod(sale, category).salesEndsAt),
+        ),
+      ),
       payment: null,
       closedAt: null,
       version: 1,
     };
     await this.c.reservations.insertOne(reservation, { session });
     await enqueue(this.db, session, realtimeInvalidation('reservations', sale._id));
-    return reservationView(reservation, now);
+    return reservationView(reservation, sale, now);
   }
 }

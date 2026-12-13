@@ -10,4 +10,6 @@ export const MAX_ORDER_TOTAL_MINOR = 400_000_000;
 
 export const EVENT_CURRENCY = 'EUR';
 export const eventCurrencySchema = z.literal(EVENT_CURRENCY);
-export const orderTotalSchema = z.number().int().positive().max(MAX_ORDER_TOTAL_MINOR);
+/** Il prezzo di un biglietto, in centesimi: anche zero, per gli eventi gratuiti (UC-EVT-03). */
+export const seatPriceSchema = z.number().int().nonnegative().max(MAX_SEAT_PRICE_MINOR);
+export const orderTotalSchema = z.number().int().nonnegative().max(MAX_ORDER_TOTAL_MINOR);

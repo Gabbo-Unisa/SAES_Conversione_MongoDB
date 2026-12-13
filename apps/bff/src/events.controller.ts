@@ -3,7 +3,7 @@ import type { Request, Response } from 'express';
 import { ApiError } from '@eventflow/service-runtime';
 import { AuthService } from './auth/auth.service';
 import { requireProxySession } from './auth/proxy-session';
-import { isEventRoute, isEventStaffRoute, isOrganizerOrderRoute } from './events.routes';
+import { managementService } from './events.routes';
 import { upstreamUrl } from './upstream-url';
 
 const EVENTS_API_RATE = { scope: 'api', limit: 120 };
@@ -11,12 +11,14 @@ const EVENTS_PROXY_TIMEOUT_MS = 5_000;
 const UNAVAILABLE = {
   EVENTS: 'Gli eventi non sono disponibili al momento. Riprova più tardi.',
   ORDERS: 'Gli ordini non sono disponibili al momento. Riprova più tardi.',
-  TICKETS: 'Lo staff degli eventi non è disponibile al momento. Riprova più tardi.',
+  TICKETS: 'Staff e biglietti non sono disponibili al momento. Riprova più tardi.',
+  RESERVATIONS: 'I posti venduti non sono disponibili al momento. Riprova più tardi.',
 };
 
 /**
- * Area di gestori e amministratore: eventi, categorie di evento e ricerca (Event), staff degli
- * eventi (Ticket), ordini dell'organizzatore (Order). Passano solo le rotte di events.routes.ts.
+ * Area di gestori e amministratore: eventi, categorie di evento e ricerca (Event), staff e
+ * biglietti degli eventi (Ticket), ordini e commissione (Order), posti venduti (Reservation).
+ * Passano solo le rotte di events.routes.ts.
  */
 @Controller('api/v1')
 export class EventsController {
@@ -30,13 +32,11 @@ export class EventsController {
     'admin/events',
     'admin/events/{*path}',
     'admin/published-events',
+    'admin/commission',
   ])
   async forward(@Req() request: Request, @Res() response: Response) {
-    const organizerOrder = isOrganizerOrderRoute(request.method, request.path);
-    const eventStaff = isEventStaffRoute(request.method, request.path);
-    if (!organizerOrder && !eventStaff && !isEventRoute(request.method, request.path))
-      throw new ApiError(404, 'NOT_FOUND', 'Percorso non trovato.');
-    const service = organizerOrder ? 'ORDERS' : eventStaff ? 'TICKETS' : 'EVENTS';
+    const service = managementService(request.method, request.path);
+    if (!service) throw new ApiError(404, 'NOT_FOUND', 'Percorso non trovato.');
     const unavailable = () => new ApiError(503, `${service}_UNAVAILABLE`, UNAVAILABLE[service]);
     const session = await requireProxySession(this.auth, request, EVENTS_API_RATE);
     let upstream: globalThis.Response;

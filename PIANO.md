@@ -14,10 +14,10 @@ riscrive una volta sola: passaggio a MongoDB e allineamento alla traccia insieme
 | 2b | Organizzatori, gestori e staff | Fatto, senza tag | `d266cfd`, `c519569`, `66d809d` |
 | 3 | Gateway senza Redis | Fatto, senza tag | `ac1bed4`, `ba991d0` (correzione) |
 | 4a | Ticket su MongoDB | Fatto, **da validare** | `723b1e7` |
-| 4b | Event | Codice e test fatti, **aree di gestore e amministratore da provare nel browser, poi da validare** | `a63717c` |
-| 4c, parti 1 e 2 | Reservation, Order e Payment su MongoDB | Fatto, **da validare** | vedi `git log` |
-| 4c, parte 3 | Commissione con storico, ricerca ordini, modifiche dopo la pubblicazione | **Prossimo** | |
-| 5 | Via PostgreSQL e Prisma | Da fare | |
+| 4b | Event | Fatto, **da validare** | `a63717c` |
+| 4c, parti 1 e 2 | Reservation, Order e Payment su MongoDB | Fatto, **da validare** | `7119949` |
+| 4c, parte 3 | Commissione con storico, ricerca ordini, modifiche dopo la pubblicazione | Fatto, **da validare** | vedi `git log` |
+| 5 | Via PostgreSQL e Prisma | **Prossimo** | |
 | 6 | Notification e Analytics | Da fare | |
 | 7 | Requisiti Could che mancano | Da fare | |
 | 8 | DevOps | Da fare, anche in parallelo dopo il 4c | |
@@ -52,7 +52,9 @@ vecchi, che il setup legge una volta sola per trasferirli.
 - [x] Via i campi «Apertura dei varchi» e «Chiusura dei varchi» dalla configurazione dell'evento.
 - [x] Via la tabella `StaffAssignment`: le assegnazioni stanno in Ticket.
 - [x] Test: `pnpm check`, Event 51, Event con Booking 13, e le suite degli altri servizi.
-- [ ] Prova nel browser con il gestore e con l'amministratore (il sito pubblico è già provato).
+- [x] Prova nel browser con il gestore e con l'amministratore (fatta nel passo 4c, parte 3, su un
+      ambiente separato: eventi del gestore e commissione; le categorie di evento restano coperte dai
+      test).
 
 ### 4c. Reservation, Order e Payment
 
@@ -73,13 +75,14 @@ Parti 1 e 2, prenotazioni, ordini e pagamenti:
 
 Parte 3, funzioni nuove:
 
-- [ ] Commissione della piattaforma, con storico (UC-ADM-03). Oggi l'aliquota è un parametro.
-- [ ] Ordini dell'organizzatore: ricerca per codice, nome o email e filtro sui Completati
-      (UC-REP-01).
-- [ ] Modifiche dopo la pubblicazione: titolo, date e luogo (UC-EVT-02), prezzi e categorie di
-      biglietto (UC-EVT-03). Oggi dopo la pubblicazione si cambiano descrizione, categoria di evento
-      e locandina, perché Reservation tiene una copia fissa di date, posti e prezzi.
-- [ ] Conferma del cliente se data, luogo o importo sono cambiati (UC-ACQ-01 5d, UC-ACQ-03 4b).
+- [x] Commissione della piattaforma, con storico (UC-ADM-03).
+- [x] Ordini dell'organizzatore: solo i Completati, ricerca per codice, nome o email, dettaglio con i
+      biglietti, elenco di tutti i biglietti emessi con i filtri (UC-REP-01).
+- [x] Modifiche dopo la pubblicazione: titolo, date e luogo (UC-EVT-02), prezzi, posti e categorie di
+      biglietto (UC-EVT-03). Event le chiede a Reservation e le mostra solo quando sono applicate.
+- [x] Conferma del cliente se data, luogo o importo sono cambiati (UC-ACQ-01 5d, UC-ACQ-03 4b).
+- [x] Biglietti gratuiti: un ordine da 0 € si completa senza passare dal pagamento.
+- [x] Revisione separata del codice e prova nel browser prima del commit.
 
 ### 5. Via PostgreSQL e Prisma
 
@@ -114,6 +117,9 @@ credenziali vere.
       con un Secret per servizio.
 
 ## Da sistemare lungo la strada
+
+- [ ] **Stampa del biglietto (UC-ACQ-05, 4a): è un Must e manca.** Serve una versione stampabile con i
+      dati del biglietto, lo stesso QR e il codice in chiaro. Oggi QR e codice si vedono solo a schermo.
 
 - [ ] Test end-to-end con il browser (`tests/e2e`): cercano ancora i testi russi e la pagina di
       Keycloak, e usano aiuti tolti con Booking. Vanno riscritti, compreso il varco nuovo.

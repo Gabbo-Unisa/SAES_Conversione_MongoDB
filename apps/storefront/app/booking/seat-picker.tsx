@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   liveQueryPollInterval,
@@ -9,6 +10,13 @@ import {
 } from '@eventflow/api-client';
 import { Alert, Button } from '@eventflow/ui';
 import { SignIn, useBuyer, type BuyerApi } from './client';
+import {
+  ChangeList,
+  confirmedEvent,
+  factChanges,
+  priceChanges,
+  seatChanges,
+} from './event-changes';
 import { formatPrice } from '../format';
 import { SaleSeats } from './sale-seats';
 import { TicketQuantities } from './ticket-quantities';
@@ -17,6 +25,24 @@ type Sale = Schemas['PublicSale'];
 /** I posti scelti sulla mappa (UC-ACQ-02), oppure quanti biglietti per categoria (UC-ACQ-01). */
 type Choice = { seatIds: string[] } | { tickets: { categoryId: string; quantity: number }[] };
 type Pending = { key: string; choice: Choice };
+
+/** Quanti biglietti e quanto costano adesso, con i prezzi della vendita. */
+function summary(sale: Sale, choice: Choice) {
+  const prices = new Map(sale.categories.map(({ id, priceMinor }) => [id, priceMinor]));
+  const tickets =
+    'seatIds' in choice
+      ? sale.seats
+          .filter((seat) => choice.seatIds.includes(seat.seatId))
+          .map(({ categoryId }) => ({ categoryId, quantity: 1 }))
+      : choice.tickets;
+  return {
+    count: tickets.reduce((sum, { quantity }) => sum + quantity, 0),
+    totalMinor: tickets.reduce(
+      (sum, { categoryId, quantity }) => sum + quantity * (prices.get(categoryId) ?? 0),
+      0,
+    ),
+  };
+}
 
 function isChoice(value: unknown): value is Choice {
   if (!value || typeof value !== 'object') return false;
@@ -48,7 +74,10 @@ function restore(storageKey: string): Pending | null {
   return null;
 }
 
-export function SeatPicker({ sale, live }: { sale: Sale; live: boolean }) {
+/** `seen`: data e luogo scritti nella pagina, cioè quelli che il cliente sta leggendo. */
+type Props = { sale: Sale; seen: Schemas['EventFacts']; live: boolean };
+
+export function SeatPicker({ sale, seen, live }: Props) {
   const { api, session } = useBuyer();
   if (session.isPending) return <p role="status">Verifico l’account…</p>;
   if (session.isLoadingError)
@@ -69,6 +98,7 @@ export function SeatPicker({ sale, live }: { sale: Sale; live: boolean }) {
     <Selection
       key={session.data.user.sub}
       sale={sale}
+      seen={seen}
       live={live}
       api={api}
       buyer={session.data.user.sub}
@@ -95,22 +125,29 @@ function ActiveReservation({ reservation }: { reservation: Schemas['Reservation'
   );
 }
 
-function Selection({
-  sale,
-  api,
-  buyer,
-  live,
-}: {
-  sale: Sale;
-  api: BuyerApi;
-  buyer: string;
-  live: boolean;
-}) {
+function Selection({ sale, seen, api, buyer, live }: Props & { api: BuyerApi; buyer: string }) {
   const cache = useQueryClient();
+  const router = useRouter();
+  // La vendita si aggiorna da sola: se cambiano data, luogo o prezzi il cliente deve accorgersene e
+  // confermarli, non trovarseli cambiati sotto gli occhi (UC-ACQ-01, flusso 5d).
+  const [accepted, setAccepted] = useState({ event: seen, categories: sale.categories });
+  const [mode, setMode] = useState<'seats' | 'quantities'>('seats');
+  // I posti scelti, com'erano al momento della scelta.
+  const [selected, setSelected] = useState<Sale['seats']>([]);
+  const changes = [
+    ...factChanges(accepted.event, sale.event),
+    ...priceChanges(accepted.categories, sale.categories),
+    ...(mode === 'seats' ? seatChanges(selected, sale.seats) : []),
+  ];
+  function accept() {
+    setAccepted({ event: sale.event, categories: sale.categories });
+    const ids = new Set(selected.map(({ seatId }) => seatId));
+    setSelected(sale.seats.filter(({ seatId }) => ids.has(seatId)));
+    reserve.reset();
+    router.refresh();
+  }
   const storageKey = `eventflow:reservation:${buyer}:${sale.id}`;
   const [pending, setPending] = useState(() => restore(storageKey));
-  const [mode, setMode] = useState<'seats' | 'quantities'>('seats');
-  const [selected, setSelected] = useState<string[]>([]);
   const [quantities, setQuantities] = useState<ReadonlyMap<string, number>>(new Map());
   const reservations = useQuery({
     queryKey: ['reservations', sale.id, buyer],
@@ -131,21 +168,19 @@ function Selection({
     sessionStorage.removeItem(storageKey);
     setPending(null);
   }, [activeId, storageKey]);
-  const chosen = sale.seats.filter(
-    (seat) => selected.includes(seat.seatId) && seat.state === 'LIBERO',
+  const onSale = new Set(
+    sale.categories.filter(({ state }) => state === 'OPEN').map(({ id }) => id),
   );
-  const prices = new Map(sale.seats.map((seat) => [seat.categoryId, seat.priceMinor]));
+  const selectable = (seat: Sale['seats'][number]) =>
+    seat.state === 'LIBERO' && onSale.has(seat.categoryId);
+  const selectedIds = new Set(selected.map(({ seatId }) => seatId));
+  const chosen = sale.seats.filter((seat) => selectedIds.has(seat.seatId) && selectable(seat));
   const tickets = [...quantities]
-    .filter(([, quantity]) => quantity > 0)
+    .filter(([categoryId, quantity]) => quantity > 0 && onSale.has(categoryId))
     .map(([categoryId, quantity]) => ({ categoryId, quantity }));
   const choice: Choice =
     mode === 'seats' ? { seatIds: chosen.map((seat) => seat.seatId) } : { tickets };
-  const count =
-    mode === 'seats' ? chosen.length : tickets.reduce((sum, { quantity }) => sum + quantity, 0);
-  const totalMinor =
-    mode === 'seats'
-      ? chosen.reduce((sum, seat) => sum + seat.priceMinor, 0)
-      : tickets.reduce((sum, t) => sum + t.quantity * (prices.get(t.categoryId) ?? 0), 0);
+  const { count, totalMinor } = summary(sale, pending?.choice ?? choice);
   const reserve = useMutation({
     mutationFn: async () => {
       const request = pending ?? { key: crypto.randomUUID(), choice };
@@ -155,7 +190,12 @@ function Selection({
       return unwrap(
         await api.client.POST('/api/v1/reservations', {
           params: { header: { 'Idempotency-Key': request.key } },
-          body: { eventId: sale.id, ...request.choice },
+          body: {
+            eventId: sale.id,
+            ...request.choice,
+            event: confirmedEvent(sale.event),
+            totalMinor,
+          },
         }),
       );
     },
@@ -171,7 +211,8 @@ function Selection({
       ) {
         sessionStorage.removeItem(storageKey);
         setPending(null);
-        setSelected([]);
+        // Se sono cambiati data, luogo o prezzi la scelta resta: basta confermare di nuovo.
+        if (!['EVENT_CHANGED', 'PRICE_CHANGED'].includes(error.problem.code)) setSelected([]);
       }
       void cache.invalidateQueries({ queryKey: ['sale', sale.id] });
       void reservations.refetch();
@@ -185,10 +226,12 @@ function Selection({
     !reservations.data;
   const chosenIds = chosen.map((seat) => seat.seatId);
   function select(id: string) {
-    if (disabled || !sale.seats.some((seat) => seat.seatId === id && seat.state === 'LIBERO'))
-      return;
-    if (chosenIds.includes(id)) setSelected(chosenIds.filter((value) => value !== id));
-    else if (chosenIds.length < sale.maxTickets) setSelected([...chosenIds, id]);
+    const seat = sale.seats.find(({ seatId }) => seatId === id);
+    if (disabled || !seat || !selectable(seat)) return;
+    // Un posto che nel frattempo è stato preso da altri esce dalla scelta.
+    const kept = selected.filter(({ seatId }) => chosenIds.includes(seatId));
+    if (chosenIds.includes(id)) setSelected(kept.filter(({ seatId }) => seatId !== id));
+    else if (kept.length < sale.maxTickets) setSelected([...kept, seat]);
   }
   return (
     <section className="seat-selection" aria-label="Scelta dei posti">
@@ -240,12 +283,29 @@ function Selection({
               : 'Impossibile salvare la richiesta nel browser. Consenti a questo sito di salvare dati.'}
         </Alert>
       )}
+      {changes.length > 0 && !active && (
+        <div className="change-notice" role="alert">
+          <p>
+            <strong>L’organizzatore ha cambiato questo evento.</strong> Controlla i nuovi dati prima
+            di prenotare.
+          </p>
+          <ChangeList changes={changes} />
+          <Button variant="secondary" onClick={accept}>
+            Ho letto, va bene
+          </Button>
+        </div>
+      )}
       <div className="seat-checkout">
         <p aria-live="polite">
           Selezionati: {count} · <strong>{formatPrice(totalMinor)}</strong>
         </p>
         <Button
-          disabled={reserve.isPending || reserve.isSuccess || (!pending && (disabled || !count))}
+          disabled={
+            reserve.isPending ||
+            reserve.isSuccess ||
+            changes.length > 0 ||
+            (!pending && (disabled || !count))
+          }
           onClick={() => reserve.mutate()}
         >
           {reserve.isPending ? 'Prenotazione…' : pending ? 'Ripeti la richiesta' : 'Prenota'}

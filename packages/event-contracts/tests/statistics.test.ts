@@ -17,5 +17,6 @@ test('ogni messaggio dell’acquisto arriva al servizio che lo aspetta', () => {
   expect(commerceRoutes.reservations).toEqual([
     'SaleProvisionRequested.v1',
     'SaleAvailabilityRequested.v1',
+    'SaleChangeRequested.v1',
   ]);
 });

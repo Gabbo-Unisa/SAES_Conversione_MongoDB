@@ -5,7 +5,9 @@ import {
   configurationSchema,
   listingFields,
   materializeSeats,
+  splitConfiguration,
   storedView,
+  type EventConfiguration,
 } from '../events/configuration';
 
 /** Cosa manca per pubblicare, e in quale parte dell'evento si corregge. */
@@ -49,7 +51,14 @@ export function checkPublication(
     for (const issue of parsed.error.issues) problem('sales', issue.message);
     return { problems, sale: null };
   }
-  const configuration = parsed.data;
+  return { problems, sale: prepareSale(event, parsed.data) };
+}
+
+/** I dati che Reservation riceve per mettere in vendita un evento, e quelli per il catalogo. */
+export function prepareSale(
+  event: Pick<EventDocument, 'organizerId' | 'title'>,
+  configuration: EventConfiguration,
+) {
   const seats = materializeSeats(configuration);
   const seatIds = new Set(seats.map((seat) => seat.seatId));
   const { map } = configuration.layout;
@@ -58,10 +67,14 @@ export function checkPublication(
     title: event.title,
     currency: configuration.currency,
     timeZone: configuration.timeZone,
+    venueName: configuration.venueName,
+    city: configuration.city,
+    address: configuration.address,
     startsAt: configuration.startsAt,
     endsAt: configuration.endsAt,
     salesStartsAt: configuration.salesStartsAt,
     salesEndsAt: configuration.salesEndsAt,
+    categories: configuration.categories,
     seats,
     ...(map
       ? { seatMap: { ...map, seats: map.seats.filter(({ seatId }) => seatIds.has(seatId)) } }
@@ -69,12 +82,9 @@ export function checkPublication(
   });
   const json = JSON.stringify(snapshot);
   return {
-    problems,
-    sale: {
-      // Il messaggio viaggia come JSON: i campi facoltativi non valorizzati spariscono.
-      data: JSON.parse(json) as EventEnvelope['data'],
-      snapshotHash: createHash('sha256').update(json).digest('hex'),
-      listing: listingFields(event.configuration, seats),
-    },
+    // Il messaggio viaggia come JSON: i campi facoltativi non valorizzati spariscono.
+    data: JSON.parse(json) as EventEnvelope['data'],
+    snapshotHash: createHash('sha256').update(json).digest('hex'),
+    listing: listingFields(splitConfiguration(configuration).stored, seats),
   };
 }

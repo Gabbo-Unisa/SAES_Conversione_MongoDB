@@ -1,12 +1,17 @@
 'use client';
 import { useCallback, useState } from 'react';
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query';
-import { liveQueryPollInterval, createApiClient, unwrap } from '@eventflow/api-client';
+import {
+  liveQueryPollInterval,
+  createApiClient,
+  unwrap,
+  type Schemas,
+} from '@eventflow/api-client';
 import { Alert, Button } from '@eventflow/ui';
 import { SeatPicker } from './booking/seat-picker';
 import { StaleNotice } from './booking/client';
 import { useLiveUpdates } from './booking/use-live-updates';
-import { formatEventDateTime, formatPrice } from './format';
+import { categoryNote, formatEventDateTime, formatPrice } from './format';
 
 const MIN_SALE_BOUNDARY_POLL_INTERVAL_MS = 100;
 const SALE_BOUNDARY_CLOCK_MARGIN_MS = 50;
@@ -17,7 +22,13 @@ const labels = {
   PAUSED: 'Vendita sospesa',
   CLOSED: 'Vendita chiusa',
 };
-function SaleDetails({ id, timeZone }: { id: string; timeZone: string }) {
+type Props = {
+  id: string;
+  /** Data e luogo scritti nella pagina dell'evento. */
+  seen: Schemas['EventFacts'];
+};
+
+function SaleDetails({ id, seen }: Props) {
   const [api] = useState(createApiClient);
   const cache = useQueryClient();
   const refresh = useCallback(async () => {
@@ -45,24 +56,13 @@ function SaleDetails({ id, timeZone }: { id: string; timeZone: string }) {
       const snapshot = query.state.data;
       const normal = liveQueryPollInterval(live);
       if (!snapshot) return normal;
-      const boundary =
-        snapshot.data.state === 'SCHEDULED'
-          ? snapshot.data.salesStartsAt
-          : snapshot.data.state === 'CLOSED'
-            ? null
-            : snapshot.data.salesEndsAt;
-      return boundary
-        ? Math.max(
-            MIN_SALE_BOUNDARY_POLL_INTERVAL_MS,
-            Math.min(
-              normal,
-              Date.parse(boundary) -
-                Date.parse(snapshot.data.serverNow) -
-                (performance.now() - snapshot.observedAt) +
-                SALE_BOUNDARY_CLOCK_MARGIN_MS,
-            ),
-          )
-        : normal;
+      // Il prossimo momento in cui apre o chiude la vendita, di tutto l'evento o di una categoria.
+      const now = Date.parse(snapshot.data.serverNow) + performance.now() - snapshot.observedAt;
+      const next = [snapshot.data, ...snapshot.data.categories]
+        .flatMap(({ salesStartsAt, salesEndsAt }) => [salesStartsAt, salesEndsAt])
+        .map((instant) => Date.parse(instant) - now + SALE_BOUNDARY_CLOCK_MARGIN_MS)
+        .filter((delay) => delay > 0);
+      return Math.max(MIN_SALE_BOUNDARY_POLL_INTERVAL_MS, Math.min(normal, ...next));
     },
   });
   if (sale.isPending)
@@ -81,20 +81,12 @@ function SaleDetails({ id, timeZone }: { id: string; timeZone: string }) {
       </Alert>
     );
   const data = sale.data.data;
-  const categories = new Map<
-    string,
-    { name: string; price: number; seats: number; free: number }
-  >();
+  const seats = new Map<string, { total: number; free: number }>();
   for (const seat of data.seats) {
-    const category = categories.get(seat.categoryId) ?? {
-      name: seat.categoryName,
-      price: seat.priceMinor,
-      seats: 0,
-      free: 0,
-    };
-    category.seats++;
-    if (seat.state === 'LIBERO') category.free++;
-    categories.set(seat.categoryId, category);
+    const count = seats.get(seat.categoryId) ?? { total: 0, free: 0 };
+    count.total++;
+    if (seat.state === 'LIBERO') count.free++;
+    seats.set(seat.categoryId, count);
   }
   return (
     <div>
@@ -102,24 +94,29 @@ function SaleDetails({ id, timeZone }: { id: string; timeZone: string }) {
         {labels[data.state]}
       </p>
       {data.state === 'SCHEDULED' && (
-        <p>Inizio vendita: {formatEventDateTime(data.salesStartsAt, timeZone)}</p>
+        <p>Inizio vendita: {formatEventDateTime(data.salesStartsAt, data.event.timeZone)}</p>
       )}
       <ul className="price-list">
-        {[...categories.entries()].map(([key, category]) => (
-          <li key={key}>
-            <span>
-              {category.name}
-              <small>
-                {category.free
-                  ? `Posti liberi: ${category.free} su ${category.seats}`
-                  : 'Posti esauriti'}
-              </small>
-            </span>
-            <strong>{formatPrice(category.price)}</strong>
-          </li>
-        ))}
+        {data.categories.map((category) => {
+          const { total, free } = seats.get(category.id) ?? { total: 0, free: 0 };
+          return (
+            <li key={category.id}>
+              <span>
+                {category.name}
+                {category.description && <small>{category.description}</small>}
+                <small>
+                  {free ? `Posti liberi: ${free} su ${total}` : 'Posti esauriti'}
+                  {data.state === 'OPEN' &&
+                    category.state !== 'OPEN' &&
+                    ` · ${categoryNote(category, data.event.timeZone)}`}
+                </small>
+              </span>
+              <strong>{formatPrice(category.priceMinor)}</strong>
+            </li>
+          );
+        })}
       </ul>
-      <SeatPicker sale={data} live={live} />
+      <SeatPicker sale={data} seen={seen} live={live} />
       <p className="muted" data-live={live ? 'true' : 'false'}>
         I posti liberi si aggiornano da soli.
       </p>
@@ -127,7 +124,7 @@ function SaleDetails({ id, timeZone }: { id: string; timeZone: string }) {
     </div>
   );
 }
-export function SalePanel(props: { id: string; timeZone: string }) {
+export function SalePanel(props: Props) {
   const [client] = useState(
     () => new QueryClient({ defaultOptions: { queries: { retry: false } } }),
   );

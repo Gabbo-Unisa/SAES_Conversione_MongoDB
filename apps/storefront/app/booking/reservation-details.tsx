@@ -1,7 +1,7 @@
 'use client';
 import { useEffect } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { ApiRequestError, unwrap } from '@eventflow/api-client';
+import { ApiRequestError, unwrap, type Schemas } from '@eventflow/api-client';
 import { Alert, Button } from '@eventflow/ui';
 import {
   BookingProvider,
@@ -12,6 +12,7 @@ import {
   type BuyerApi,
 } from './client';
 import { Countdown } from './countdown';
+import { ChangeList, confirmedEvent, factChanges } from './event-changes';
 import { EventFacts, useEvent } from './event-facts';
 import { PurchaseItems } from './purchase-items';
 
@@ -29,9 +30,15 @@ const orderKey = (buyer: string, reservationId: string) =>
 /**
  * Invia la richiesta con la stessa chiave finché non arriva una risposta: ricaricare la pagina o
  * premere due volte non crea un secondo ordine. Con la risposta la chiave si butta, così dopo un
- * pagamento rifiutato si può riprovare con un ordine nuovo.
+ * pagamento rifiutato si può riprovare con un ordine nuovo. `event` è quello che il cliente ha
+ * davanti: se nel frattempo è cambiato, l'ordine non parte (UC-ACQ-03, 4b).
  */
-async function startOrder(api: BuyerApi, buyer: string, reservationId: string) {
+async function startOrder(
+  api: BuyerApi,
+  buyer: string,
+  reservationId: string,
+  event: Schemas['EventFacts'],
+) {
   const storageKey = orderKey(buyer, reservationId);
   const saved = sessionStorage.getItem(storageKey);
   const key = saved && /^[a-f0-9-]{36}$/.test(saved) ? saved : crypto.randomUUID();
@@ -40,7 +47,7 @@ async function startOrder(api: BuyerApi, buyer: string, reservationId: string) {
     const order = unwrap(
       await api.client.POST('/api/v1/orders', {
         params: { header: { 'Idempotency-Key': key } },
-        body: { reservationId },
+        body: { reservationId, event: confirmedEvent(event) },
       }),
     );
     sessionStorage.removeItem(storageKey);
@@ -52,8 +59,11 @@ async function startOrder(api: BuyerApi, buyer: string, reservationId: string) {
   }
 }
 
-function Facts({ api, eventId }: { api: BuyerApi; eventId: string }) {
-  return <EventFacts event={useEvent(api, eventId).data} />;
+/** Data e luogo attuali; per gli eventi pubblicati prima che Reservation avesse il luogo, da Event. */
+function Facts({ api, reservation }: { api: BuyerApi; reservation: Schemas['Reservation'] }) {
+  const known = reservation.event.venueName !== '';
+  const event = useEvent(api, reservation.eventId, !known).data;
+  return <EventFacts event={known ? reservation.event : event} />;
 }
 
 function Details({ id, api, buyer }: { id: string; api: BuyerApi; buyer: string }) {
@@ -79,7 +89,7 @@ function Details({ id, api, buyer }: { id: string; api: BuyerApi; buyer: string 
     if (orderId) sessionStorage.removeItem(orderKey(buyer, id));
   }, [orderId, buyer, id]);
   const pay = useMutation({
-    mutationFn: () => startOrder(api, buyer, id),
+    mutationFn: (event: Schemas['EventFacts']) => startOrder(api, buyer, id, event),
     onSuccess: (order) => location.assign(`/orders/${order.id}`),
     onError: refresh,
   });
@@ -102,6 +112,7 @@ function Details({ id, api, buyer }: { id: string; api: BuyerApi; buyer: string 
     );
   const { data, startedAt } = reservation.data;
   const error = pay.error ?? cancel.error;
+  const changes = data.confirmed ? factChanges(data.confirmed, data.event) : [];
   const busy = pay.isPending || pay.isSuccess || cancel.isPending;
   return (
     <article className="order-card order-details">
@@ -110,7 +121,7 @@ function Details({ id, api, buyer }: { id: string; api: BuyerApi; buyer: string 
         <p className="order-state" data-state={data.state} role="status">
           {reservationLabels[data.state]}
         </p>
-        <Facts api={api} eventId={data.eventId} />
+        <Facts api={api} reservation={data} />
       </header>
       <StaleNotice query={reservation} />
       {data.state === 'ATTIVA' && (
@@ -125,14 +136,27 @@ function Details({ id, api, buyer }: { id: string; api: BuyerApi; buyer: string 
         </div>
       )}
       <PurchaseItems items={data.items} totalMinor={data.totalMinor} />
+      {data.state === 'ATTIVA' && changes.length > 0 && (
+        <div className="change-notice" role="alert">
+          <p>
+            <strong>L’organizzatore ha cambiato l’evento dopo la tua prenotazione.</strong> Se i
+            nuovi dati vanno bene confermali, altrimenti annulla la prenotazione.
+          </p>
+          <ChangeList changes={changes} />
+        </div>
+      )}
       {data.state === 'ATTIVA' ? (
         <div className="reservation-actions">
-          <Button disabled={busy} onClick={() => pay.mutate()}>
+          <Button disabled={busy} onClick={() => pay.mutate(data.event)}>
             {pay.isPending || pay.isSuccess
               ? 'Preparazione…'
-              : pay.isError
-                ? 'Riprova ad andare al pagamento'
-                : 'Vai al pagamento'}
+              : changes.length
+                ? 'Confermo i nuovi dati e continuo'
+                : data.totalMinor === 0
+                  ? 'Conferma i biglietti gratuiti'
+                  : pay.isError
+                    ? 'Riprova ad andare al pagamento'
+                    : 'Vai al pagamento'}
           </Button>
           <Button variant="secondary" disabled={busy} onClick={() => cancel.mutate()}>
             {cancel.isPending ? 'Annullamento…' : 'Annulla la prenotazione'}

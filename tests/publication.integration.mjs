@@ -101,7 +101,7 @@ test('messaggi ripetuti non duplicano i posti e non cambiano i prezzi già in ve
     eventId: rejectedId,
     data: {
       ...envelope.data,
-      seats: envelope.data.seats.map((seat) => ({ ...seat, priceMinor: 1 })),
+      categories: envelope.data.categories.map((item) => ({ ...item, priceMinor: 1 })),
     },
   });
   const { envelope: rejection } = await replies.findOne({ 'envelope.causationId': rejectedId });
@@ -289,4 +289,44 @@ test('le vendite aprono all’ora di inizio (compresa) e chiudono a quella di fi
   assert.equal(result.state, 'CLOSED');
   assert.equal(result.paused, false);
   assert.ok(Math.abs(Date.now() - Date.parse(result.serverNow)) < 5000);
+});
+
+test('una modifica dopo la pubblicazione attraversa i due servizi, e i posti venduti la fermano', async () => {
+  const now = Date.now();
+  const at = (days) => new Date(now + days * 86_400_000).toISOString();
+  const dates = { startsAt: at(9), endsAt: at(10), salesStartsAt: at(-1), salesEndsAt: at(8) };
+  draft = await events.readyDraft(owner, { config: dates });
+  assert.equal((await publish()).status, 201);
+  await eventually(publication, (value) => value?.state === 'PUBLISHED');
+  const save = async (changes) => {
+    const { revision } = await events.ok(draft.path, owner.auth);
+    const { body } = await events.request(`${draft.path}/configuration`, owner.auth, 'PUT', {
+      revision,
+      configuration: configuration({ ...dates, ...changes }),
+    });
+    const { version } = body.saleChange;
+    return eventually(
+      async () => (await events.ok(draft.path, owner.auth)).saleChange,
+      (change) => change.version === version && change.state !== 'PENDING',
+    );
+  };
+  const shown = () => events.ok(`/api/v1/events/${draft.id}`);
+  const cheaper = configuration().categories.map((item) => ({ ...item, priceMinor: 900 }));
+  assert.equal((await save({ city: 'Napoli', categories: cheaper })).state, 'APPLIED');
+  assert.deepEqual([(await shown()).city, (await shown()).minPriceMinor], ['Napoli', 900]);
+  assert.equal(await priceOf('r1-s1'), 900);
+  assert.equal((await saleView()).event.city, 'Napoli');
+
+  const reserved = await reservations.reserve(await reservations.buyer(), draft.id, ['r1-s1']);
+  assert.equal(reserved.status, 201, JSON.stringify(reserved.body));
+  // Il posto prenotato è in prima fila: passarlo in platea non si può, e nulla cambia.
+  const { layout } = configuration();
+  const refusal = await save({ city: 'Roma', layout: { ...layout, overrides: [] } });
+  assert.equal(refusal.state, 'REFUSED');
+  assert.deepEqual(
+    refusal.refusal.seats.map(({ seatId, state }) => [seatId, state]),
+    [['r1-s1', 'RISERVATO']],
+  );
+  assert.equal((await shown()).city, 'Napoli');
+  assert.equal((await saleView()).event.city, 'Napoli');
 });

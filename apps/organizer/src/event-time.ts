@@ -36,7 +36,7 @@ export function parsePrice(value: string) {
     throw new Error('Indica il prezzo in euro, con al massimo due decimali.');
   const [whole, fraction = ''] = normalized.split('.');
   const price = Number(whole) * 100 + Number(fraction.padEnd(2, '0'));
-  if (!Number.isSafeInteger(price) || price <= 0 || price > 100_000_000)
-    throw new Error('Controlla il prezzo: serve un importo positivo entro i limiti ammessi.');
+  if (!Number.isSafeInteger(price) || price > 100_000_000)
+    throw new Error('Controlla il prezzo: supera il limite ammesso.');
   return price;
 }

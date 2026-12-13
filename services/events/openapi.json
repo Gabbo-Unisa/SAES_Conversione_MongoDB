@@ -330,7 +330,7 @@
     "/api/v1/organizations/{id}/events/{eventId}/configuration": {
       "put": {
         "operationId": "configureEvent",
-        "description": "Luogo, date, categorie di biglietto e posti.",
+        "description": "Luogo, date, categorie di biglietto e posti. Se l’evento è in vendita la modifica resta in attesa (saleChange) finché Reservation non la applica o la rifiuta.",
         "parameters": [
           {
             "name": "id",
@@ -1671,8 +1671,22 @@
                 },
                 "priceMinor": {
                   "type": "integer",
-                  "minimum": 1,
+                  "minimum": 0,
                   "maximum": 100000000
+                },
+                "description": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 300
+                },
+                "salesStartsAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "Facoltativo: senza vale il periodo dell’evento."
+                },
+                "salesEndsAt": {
+                  "type": "string",
+                  "format": "date-time"
                 }
               },
               "required": ["id", "name", "priceMinor"],
@@ -2281,8 +2295,22 @@
                 },
                 "priceMinor": {
                   "type": "integer",
-                  "minimum": 1,
+                  "minimum": 0,
                   "maximum": 100000000
+                },
+                "description": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 300
+                },
+                "salesStartsAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "Facoltativo: senza vale il periodo dell’evento."
+                },
+                "salesEndsAt": {
+                  "type": "string",
+                  "format": "date-time"
                 }
               },
               "required": ["id", "name", "priceMinor"],
@@ -2403,6 +2431,16 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "saleChange": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SaleChange"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -2417,7 +2455,8 @@
           "revision",
           "configuration",
           "publication",
-          "createdAt"
+          "createdAt",
+          "saleChange"
         ],
         "additionalProperties": false
       },
@@ -2501,6 +2540,16 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "saleChange": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SaleChange"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -2515,7 +2564,8 @@
           "revision",
           "configuration",
           "publication",
-          "createdAt"
+          "createdAt",
+          "saleChange"
         ],
         "additionalProperties": false
       },
@@ -2577,12 +2627,26 @@
           },
           "priceMinor": {
             "type": "integer",
-            "minimum": 1,
+            "minimum": 0,
             "maximum": 100000000
           },
           "seats": {
             "type": "integer",
             "minimum": 0
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "salesStartsAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Facoltativo: senza vale il periodo dell’evento."
+          },
+          "salesEndsAt": {
+            "type": "string",
+            "format": "date-time"
           }
         },
         "required": ["id", "name", "priceMinor", "seats"],
@@ -3146,6 +3210,94 @@
         },
         "required": ["events", "total", "page", "pageSize", "pages", "facets"],
         "additionalProperties": false
+      },
+      "SaleChange": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "state": {
+            "type": "string",
+            "enum": ["PENDING", "APPLIED", "REFUSED"]
+          },
+          "requestedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "refusal": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "enum": ["SEATS_IN_USE", "INVALID_SNAPSHOT", "EVENT_STARTED"]
+                  },
+                  "seatCount": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "seats": {
+                    "type": "array",
+                    "maxItems": 50,
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "seatId": {
+                          "type": "string"
+                        },
+                        "sectorName": {
+                          "type": "string"
+                        },
+                        "row": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "number": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "categoryName": {
+                          "type": "string"
+                        },
+                        "state": {
+                          "type": "string",
+                          "enum": ["RISERVATO", "VENDUTO"]
+                        }
+                      },
+                      "required": [
+                        "seatId",
+                        "sectorName",
+                        "row",
+                        "number",
+                        "categoryName",
+                        "state"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "categories": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Categorie eliminate che hanno ancora biglietti riservati o venduti."
+                  }
+                },
+                "required": ["code", "seatCount", "seats", "categories"],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": ["version", "state", "requestedAt", "refusal"],
+        "additionalProperties": false,
+        "description": "L’ultima modifica fatta dopo la pubblicazione: vale quando Reservation l’ha applicata."
       }
     },
     "securitySchemes": {

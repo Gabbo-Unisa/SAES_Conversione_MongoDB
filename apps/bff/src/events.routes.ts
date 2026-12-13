@@ -27,18 +27,25 @@ const routes: [string[], RegExp][] = [
   [['GET'], /^\/api\/v1\/events$/],
   [['GET'], new RegExp(`^/api/v1/events/${uuid}$`)],
 ];
-export function isEventRoute(method: string, path: string) {
-  return routes.some(([methods, pattern]) => methods.includes(method) && pattern.test(path));
-}
-// Gli ordini dell'organizzatore (UC-REP-01) sono di Order.
-export function isOrganizerOrderRoute(method: string, path: string) {
-  return method === 'GET' && new RegExp(`^${org}/events/${uuid}/orders$`).test(path);
-}
-// Lo staff di un evento (UC-STF-02) è di Ticket dal passo 4a.
-export function isEventStaffRoute(method: string, path: string) {
-  return (
-    (method === 'GET' && new RegExp(`^${org}/events/${uuid}/staff$`).test(path)) ||
-    (['PUT', 'DELETE'].includes(method) &&
-      new RegExp(`^${org}/events/${uuid}/staff/${member}$`).test(path))
-  );
+type Service = 'EVENTS' | 'ORDERS' | 'TICKETS' | 'RESERVATIONS';
+const event = `${org}/events/${uuid}`;
+// Dati di altri servizi nelle stesse pagine di gestori e amministratore.
+const elsewhere: [Service, string[], RegExp][] = [
+  // Gli ordini dell'organizzatore (UC-REP-01) e la commissione della piattaforma (UC-ADM-03).
+  ['ORDERS', ['GET'], new RegExp(`^${event}/orders$`)],
+  ['ORDERS', ['GET', 'POST'], /^\/api\/v1\/admin\/commission$/],
+  // Lo staff di un evento (UC-STF-02) e i biglietti emessi (UC-REP-01, flusso 1a).
+  ['TICKETS', ['GET'], new RegExp(`^${event}/(?:staff|tickets)$`)],
+  ['TICKETS', ['PUT', 'DELETE'], new RegExp(`^${event}/staff/${member}$`)],
+  // Quanti biglietti di ogni categoria sono venduti e riservati (UC-EVT-03).
+  ['RESERVATIONS', ['GET'], new RegExp(`^${event}/ticket-categories$`)],
+];
+
+/** Il servizio che risponde a una richiesta; undefined se la rotta non esiste. */
+export function managementService(method: string, path: string): Service | undefined {
+  if (routes.some(([methods, pattern]) => methods.includes(method) && pattern.test(path)))
+    return 'EVENTS';
+  return elsewhere.find(
+    ([, methods, pattern]) => methods.includes(method) && pattern.test(path),
+  )?.[0];
 }

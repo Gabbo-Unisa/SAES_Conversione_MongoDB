@@ -16,7 +16,7 @@ import { applyMongoSchema } from '../../services/orders/dist/mongo-schema.js';
 import { StaleOrders } from '../../services/orders/dist/purchase/stale-orders.js';
 import { jsonRequest } from './identity.mjs';
 import { mongoDatabase } from './mongo-database.mjs';
-import { customer, reservationsService } from './reservations-service.mjs';
+import { customer, reservationsService, seenEvent } from './reservations-service.mjs';
 
 /** Finto Payment: apre un tentativo per ordine, oppure risponde come vuole il test. */
 async function fakePayments() {
@@ -119,8 +119,19 @@ export async function ordersService({
         assert.equal(status, 201, JSON.stringify(body));
         return { sale, reservation: body };
       },
-      start: (token, reservationId, key = randomUUID(), target = origin) =>
-        jsonRequest(target, '/api/v1/orders', token, 'POST', { reservationId }, key),
+      /** «Vai al pagamento», confermando la data e il luogo che la pagina mostra adesso. */
+      async start(token, reservationId, key = randomUUID(), target = origin, event) {
+        const reservation = await reservations.stored(reservationId);
+        const seen = event ?? (await reservations.event(reservation?.eventId));
+        return jsonRequest(
+          target,
+          '/api/v1/orders',
+          token,
+          'POST',
+          { reservationId, event: seenEvent(seen) },
+          key,
+        );
+      },
       stored: (id) => data.orders.findOne({ _id: id }),
       deliver: (event) => messages.handle(event),
       /** L'esito come lo pubblica Payment, per un ordine già avviato. */

@@ -3,6 +3,7 @@ import {
   reservationOutcomeSchema,
   reservationPaymentSchema,
   startPaymentSchema,
+  type ConfirmedEvent,
   type ReservationOutcome,
   type startPaymentInput,
 } from '@eventflow/event-contracts';
@@ -57,10 +58,15 @@ export class ReservationsClient {
     private readonly credentials: ClientCredentials,
   ) {}
 
-  startPayment(reservationId: string, orderId: string, buyerSubject: string) {
+  startPayment(
+    reservationId: string,
+    orderId: string,
+    buyerSubject: string,
+    event: ConfirmedEvent,
+  ) {
     return this.post(
       `/internal/reservations/${reservationId}/payment`,
-      { orderId, buyerSubject },
+      { orderId, buyerSubject, event },
       reservationPaymentSchema,
     );
   }

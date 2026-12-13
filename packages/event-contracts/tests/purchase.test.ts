@@ -10,6 +10,7 @@ import {
   paymentOutcomeSchema,
   provisionSchema,
   reservationOutcomeInput,
+  saleChangeSchema,
   startPaymentInput,
   TICKETS_PER_RESERVATION_LIMIT,
 } from '../src/index';
@@ -136,18 +137,33 @@ test('l’esito positivo dice quando è stato verificato, quello negativo no', (
   expect(paymentOutcomeSchema.safeParse({ ...outcome, card: '4242' }).success).toBe(false);
 });
 
-test('sale snapshots validate seat codes and prices', () => {
-  expect(provisionSchema.parse({ ...sale, seats: [seat] }).seats).toEqual([seat]);
-  expect(
-    provisionSchema.safeParse({ ...sale, seats: [{ ...seat, seatId: 'r050-s050' }] }).success,
-  ).toBe(false);
-  expect(
-    provisionSchema.safeParse({
-      ...sale,
-      seats: [{ ...seat, priceMinor: MAX_SEAT_PRICE_MINOR + 1 }],
-    }).success,
-  ).toBe(false);
-  expect(provisionSchema.safeParse({ ...sale, currency: 'USD', seats: [seat] }).success).toBe(
-    false,
-  );
+test('la vendita controlla codici dei posti, prezzi, valuta e luogo', () => {
+  const place = { seatId: 'r50-s50', row: 50, number: 50, categoryId: 'floor' };
+  const snapshot = {
+    ...sale,
+    venueName: 'Arena',
+    city: 'Salerno',
+    address: 'Via del Mare 1',
+    categories: [{ id: 'floor', name: 'Platea', priceMinor: MAX_SEAT_PRICE_MINOR }],
+    seats: [place],
+  };
+  const valid = (changes: object) => provisionSchema.safeParse({ ...snapshot, ...changes }).success;
+  const priced = (priceMinor: number) => ({
+    categories: [{ ...snapshot.categories[0], priceMinor }],
+  });
+  expect(provisionSchema.parse(snapshot)).toEqual(snapshot);
+  // Una modifica porta gli stessi dati, con il suo numero.
+  const change = { ...snapshot, changeVersion: 3 };
+  expect(saleChangeSchema.parse(change)).toEqual(change);
+  // I biglietti gratuiti sono ammessi.
+  expect(valid(priced(0))).toBe(true);
+  for (const wrong of [
+    priced(-1),
+    priced(MAX_SEAT_PRICE_MINOR + 1),
+    { seats: [{ ...place, seatId: 'r050-s050' }] },
+    { currency: 'USD' },
+    { venueName: '' },
+    { categories: [] },
+  ])
+    expect(valid(wrong)).toBe(false);
 });

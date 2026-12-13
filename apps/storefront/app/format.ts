@@ -31,6 +31,16 @@ export function formatPlace({ venueName, city }: Pick<Place, 'venueName' | 'city
   return `${venueName}, ${city}`;
 }
 
+/** Perché una categoria di biglietto adesso non si può comprare (UC-EVT-03). */
+export function categoryNote(
+  category: { state: string; salesStartsAt: string } | undefined,
+  timeZone: string,
+) {
+  return category?.state === 'SCHEDULED'
+    ? `in vendita da ${formatEventDateTime(category.salesStartsAt, timeZone)}`
+    : 'vendite chiuse';
+}
+
 export function formatPrice(minor: number) {
   return formatMoney(minor, EVENT_CURRENCY);
 }

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Db, MongoClient } from 'mongodb';
 import { z } from 'zod';
-import type { ReservationPayment } from '@eventflow/event-contracts';
+import { confirmedEventSchema, type ReservationPayment } from '@eventflow/event-contracts';
 import { runTransaction } from '@eventflow/mongo';
 import { ApiError, parseInput, type UserIdentity } from '@eventflow/service-runtime';
 import { uuidInput, uuidParam } from '../access';
@@ -11,7 +11,11 @@ import type { PaymentsClient, ReservationsClient } from './clients';
 import { abandon } from './abandon';
 import { markCancelled } from './transitions';
 
-const startInput = z.strictObject({ reservationId: uuidInput });
+const startInput = z.strictObject({
+  reservationId: uuidInput,
+  /** Data e luogo che il cliente ha appena confermato (UC-ACQ-03, passi 3 e 4). */
+  event: confirmedEventSchema,
+});
 
 /**
  * Si può pagare fino a poco prima che Reservation liberi i posti. In questo margine Payment chiude
@@ -41,7 +45,7 @@ export class StartPurchase {
 
   async run(user: UserIdentity, keyInput: unknown, body: unknown): Promise<OrderDocument> {
     const requestKey = uuidParam(keyInput);
-    const { reservationId } = parseInput(startInput, body);
+    const { reservationId, event } = parseInput(startInput, body);
     const known = await this.c.orders.findOne({ buyerSubject: user.subject, requestKey });
     if (known && known.reservationId !== reservationId)
       throw new ApiError(
@@ -56,6 +60,7 @@ export class StartPurchase {
       reservationId,
       known?._id ?? randomUUID(),
       user.subject,
+      event,
     );
     const order = await this.save(payment, user, requestKey);
     if (order.state === 'ANNULLATO') {

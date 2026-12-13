@@ -10,6 +10,8 @@ import {
 } from '@eventflow/service-runtime';
 import type { Db, MongoClient } from 'mongodb';
 import type { OrdersConfig } from './config';
+import { CommissionController } from './commission/controller';
+import { CommissionRates } from './commission/rates';
 import { ContactVault } from './contact';
 import {
   InternalOrdersController,
@@ -45,7 +47,12 @@ export class AppModule {
       controllers:
         config.EVENTFLOW_WORKLOAD === 'worker'
           ? []
-          : [OrderController, OrganizerOrdersController, InternalOrdersController],
+          : [
+              OrderController,
+              OrganizerOrdersController,
+              CommissionController,
+              InternalOrdersController,
+            ],
       providers: [
         OrdersReadiness,
         {
@@ -95,10 +102,19 @@ export class AppModule {
             new StaleOrders(db, client, reservations, config.EVENTFLOW_WORKLOAD !== 'http'),
         },
         {
+          provide: CommissionRates,
+          inject: [MONGO_DATABASE],
+          useFactory: (db: Db) => new CommissionRates(db, config.COMMISSION_PERCENT),
+        },
+        {
           provide: OrderMessages,
-          inject: [MONGO_DATABASE, MONGO_CLIENT, ReservationsClient],
-          useFactory: (db: Db, client: MongoClient, reservations: ReservationsClient) =>
-            new OrderMessages(db, client, reservations, config.COMMISSION_PERCENT),
+          inject: [MONGO_DATABASE, MONGO_CLIENT, ReservationsClient, CommissionRates],
+          useFactory: (
+            db: Db,
+            client: MongoClient,
+            reservations: ReservationsClient,
+            commission: CommissionRates,
+          ) => new OrderMessages(db, client, reservations, commission),
         },
         {
           provide: OrderReader,

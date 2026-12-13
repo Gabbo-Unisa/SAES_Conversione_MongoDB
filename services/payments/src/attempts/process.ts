@@ -1,11 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Db, MongoClient } from 'mongodb';
-import {
-  message,
-  PAYMENT_EVENTS,
-  paymentOutcomeSchema,
-  realtimeInvalidation,
-} from '@eventflow/event-contracts';
+import { realtimeInvalidation } from '@eventflow/event-contracts';
 import { enqueue, runTransaction } from '@eventflow/mongo';
 import {
   currentTelemetry,
@@ -22,6 +17,7 @@ import {
   type Collections,
 } from '../collections';
 import { PROCESSING_LEASE_MS, recheckAt, resendWindowExpired, retryAt } from '../processing-policy';
+import { announceOutcome } from './outcome';
 import {
   ProviderMismatch,
   type PaymentProvider,
@@ -186,26 +182,12 @@ export class ProcessAttempt {
       // Nel frattempo il tentativo è stato svegliato o ripreso da un'altra copia: decide lei.
       if (!matchedCount) return;
       if (state === 'ACCETTATO' || state === 'RIFIUTATO')
-        await enqueue(
+        await announceOutcome(
           this.db,
           session,
-          message(
-            'payments',
-            PAYMENT_EVENTS.outcome,
-            attempt.orderId,
-            1,
-            paymentOutcomeSchema.parse({
-              orderId: attempt.orderId,
-              attemptId: attempt._id,
-              outcome: state,
-              provider: attempt.provider,
-              providerPaymentId: payment.id,
-              buyerSubject: attempt.buyerSubject,
-              amountMinor: attempt.amountMinor,
-              currency: attempt.currency,
-              verifiedAt: now.toISOString(),
-            }),
-          ),
+          { ...attempt, providerPaymentId: payment.id },
+          state,
+          now,
         );
       if (state !== attempt.state)
         await enqueue(this.db, session, realtimeInvalidation('payments', attempt.orderId));

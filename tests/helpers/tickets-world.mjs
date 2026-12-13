@@ -75,8 +75,8 @@ export function paidOrder(orderId, { seats = 1, priceMinor = 2500, ...changes } 
   });
 }
 
-export function world({ db, client }) {
-  const qr = new QrCredentials(`v1:${randomBytes(32).toString('hex')}`);
+export function world({ db, client }, keys = `v1:${randomBytes(32).toString('hex')}`) {
+  const qr = new QrCredentials(keys);
   const projections = new Projections(db, client);
   const issue = new IssueTickets(db, client, qr);
   const events = new Map();

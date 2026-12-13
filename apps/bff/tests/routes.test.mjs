@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { isEventRoute, isEventStaffRoute, isOrganizerOrderRoute } from '../dist/events.routes.js';
+import { managementService } from '../dist/events.routes.js';
 import { orderRoute } from '../dist/orders.routes.js';
 import { isIdentityRoute } from '../dist/identity.routes.js';
 
@@ -15,7 +15,7 @@ test('public Event contract is covered by the allowlist', () => {
       .replaceAll('{user}', 'subject')
       .replace(/\{[^}]+\}/g, 'b8efbbd7-a6bf-42e1-93cb-e252d05e98b1');
     for (const method of Object.keys(operations))
-      assert.ok(isEventRoute(method.toUpperCase(), example), `${method} ${path}`);
+      assert.equal(managementService(method.toUpperCase(), example), 'EVENTS', `${method} ${path}`);
   }
 });
 test('Identity contract (organizzatori e staff) is covered by its allowlist, and only that', () => {
@@ -47,45 +47,46 @@ test('internal policy, arbitrary proxies and unsupported verbs are never forward
     '/api/v1/organizations/http://evil.test',
     '/api/v1/auth/session',
   ]) {
-    assert.equal(isEventRoute('POST', path), false);
+    assert.equal(managementService('POST', path), undefined);
   }
-  assert.equal(isEventRoute('DELETE', '/api/v1/organizations'), false);
+  assert.equal(managementService('DELETE', '/api/v1/organizations'), undefined);
 });
 
-test('organizer orders expose only the list: refunds are gone (passo 4a)', () => {
+test('area del gestore: ogni servizio riceve solo le rotte del suo contratto', () => {
   const id = 'b8efbbd7-a6bf-42e1-93cb-e252d05e98b1';
-  const path = `/api/v1/organizations/${id}/events/${id}/orders`;
-  assert.ok(isOrganizerOrderRoute('GET', path));
-  for (const [method, suffix] of [
-    ['POST', ''],
-    ['POST', `/${id}/refund`],
-    ['DELETE', `/${id}/refund`],
-    ['GET', `/${id}/refund`],
-  ])
-    assert.equal(isOrganizerOrderRoute(method, path + suffix), false);
-});
-
-test('UC-STF-02: lo staff di un evento va a Ticket, solo con i suoi metodi', () => {
-  const id = 'b8efbbd7-a6bf-42e1-93cb-e252d05e98b1';
-  const path = `/api/v1/organizations/${id}/events/${id}/staff`;
-  const contract = JSON.parse(
-    readFileSync(new URL('../../../services/tickets/openapi.json', import.meta.url), 'utf8'),
-  );
-  for (const [route, operations] of Object.entries(contract.paths)) {
-    if (!route.startsWith('/api/v1/organizations/')) continue;
-    const example = route.replace('{userId}', '65f0a1b2c3d4e5f60718293a').replace(/\{[^}]+\}/g, id);
-    for (const method of Object.keys(operations))
-      assert.ok(isEventStaffRoute(method.toUpperCase(), example), `${method} ${route}`);
+  for (const [folder, service] of [
+    ['orders', 'ORDERS'],
+    ['tickets', 'TICKETS'],
+    ['reservations', 'RESERVATIONS'],
+  ]) {
+    const contract = JSON.parse(
+      readFileSync(new URL(`../../../services/${folder}/openapi.json`, import.meta.url), 'utf8'),
+    );
+    const managed = Object.entries(contract.paths).filter(([path]) =>
+      /^\/api\/v1\/(?:organizations|admin)\//.test(path),
+    );
+    assert.ok(managed.length, folder);
+    for (const [route, operations] of managed) {
+      const example = route
+        .replace('{userId}', '65f0a1b2c3d4e5f60718293a')
+        .replace(/\{[^}]+\}/g, id);
+      for (const method of ['get', 'post', 'put', 'patch', 'delete'])
+        assert.equal(
+          managementService(method.toUpperCase(), example),
+          operations[method] ? service : undefined,
+          `${method} ${route}`,
+        );
+    }
   }
-  for (const [method, suffix] of [
-    ['POST', ''],
-    ['DELETE', ''],
-    ['PUT', ''],
-    ['PATCH', '/65f0a1b2c3d4e5f60718293a'],
-    ['PUT', '/../../orders'],
+  const event = `/api/v1/organizations/${id}/events/${id}`;
+  for (const [method, path] of [
+    ['GET', `${event}/orders/${id}/refund`],
+    ['GET', `${event}/tickets/${id}/qr`],
+    ['PATCH', `${event}/staff/65f0a1b2c3d4e5f60718293a`],
+    ['PUT', `${event}/staff/../../orders`],
+    ['DELETE', '/api/v1/admin/commission/1'],
   ])
-    assert.equal(isEventStaffRoute(method, path + suffix), false, `${method} ${suffix}`);
-  assert.equal(isEventRoute('GET', path), false);
+    assert.equal(managementService(method, path), undefined, `${method} ${path}`);
 });
 
 test('percorso d’acquisto: passano solo queste rotte, ognuna verso il suo servizio', () => {

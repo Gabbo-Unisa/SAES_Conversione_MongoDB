@@ -361,3 +361,24 @@ I percorsi `services/booking/...` scritti nelle tabelle qui sopra non esistono p
 | `tests/reservations/*`, `tests/orders/*`, `tests/purchase/*`, `tests/helpers/{reservations,orders,payments}-service.mjs` | nostri; alcuni casi da `tests/booking/*` di EventFlow | Regole della traccia, concorrenza, percorso completo |
 | `tests/payments/{attempt,stripe-contract}.integration.mjs`, `tests/helpers/stripe-contract.mjs` | EventFlow, riscritti | Un tentativo per ordine, contratto con un finto Stripe |
 | `services/booking/*`, `prisma/` di Payments, rimborsi e console (`refunds.ts`, `refund-panel.tsx`, `tests/booking/*`, parte di `tests/payments/*`), `scripts/{migrate,reconcile-payment}.mjs`, `database-metrics.ts`, `database-policy.ts`, `operation-version.ts` | EventFlow, tolti | Esclusi dalla traccia o sostituiti da MongoDB |
+
+### Passo 4c, parte 3: commissione, ricerca degli ordini, modifiche dopo la pubblicazione
+
+| File | Origine | Note |
+|---|---|---|
+| `packages/event-contracts/src/{sales,purchase,orders,reservations}.ts` | nostri ed EventFlow, modificati | Messaggi `SaleChangeRequested`, `SaleChanged`, `SaleChangeRefused`; dati dell'evento confermati dal cliente; prezzo 0 |
+| `packages/event-contracts/src/seat-states.ts` | nostro | Stati del posto condivisi tra servizi e sito |
+| `services/events/src/publication/{change,stale-changes}.ts` | nostri | Richiesta di modifica a Reservation, una alla volta, ripetuta se la risposta si perde (UC-EVT-02, UC-EVT-03) |
+| `services/events/src/publication/confirmations.ts`, `events/{draft.service,configuration,view}.ts` | EventFlow, modificati | Modifica applicata o rifiutata; campi bloccati secondo lo stato dell'evento |
+| `services/reservations/src/sales/{change,state}.ts` | nostri | Modifica dei posti in vendita tutto o niente; stato della vendita per categoria |
+| `services/reservations/src/reservations/{reserve,lifecycle}.ts` | EventFlow e nostri, modificati | Data, luogo e totale confermati dal cliente (UC-ACQ-01 5d, UC-ACQ-03 4b) |
+| `services/orders/src/commission/{rates,controller}.ts` | nostri | Aliquota in vigore e storico (UC-ADM-03) |
+| `services/orders/src/reading/*` | EventFlow, riscritti nel passo 4c, modificati | Ricerca per codice, nome o email (UC-REP-01) |
+| `services/payments/src/attempts/outcome.ts` | nostro | Esito di un tentativo; ordini gratuiti accettati senza provider |
+| `services/tickets/src/event-tickets.controller.ts` | nostro | Biglietti emessi visti dall'organizzatore (UC-REP-01, 1a) |
+| `apps/bff/src/events.{routes,controller}.ts` | EventFlow, modificati | Scelta del servizio per le rotte del gestore; rotta della commissione |
+| `apps/organizer/src/{admin-commission,event-tickets,sale-change}.tsx`, `percent.ts` | nostri | Pagina della commissione, biglietti emessi, esito di una modifica |
+| `apps/organizer/src/{event-configuration,event-form,event-schedule,organizer-orders}.tsx` | EventFlow e nostri, modificati | Modifica di un evento in vendita con conferma, conteggi per categoria, ricerca degli ordini |
+| `apps/storefront/app/booking/event-changes.tsx` | nostro | Prima e adesso, per i dati cambiati dopo la scelta del cliente |
+| `apps/storefront/app/booking/{seat-picker,reservation-details,payment-panel}.tsx` | EventFlow e nostri, modificati | Conferma delle variazioni, biglietti gratuiti |
+| `tests/{reservations/change,events/changes,orders/commission,tickets/event-tickets}.integration.mjs` | nostri | Un file per ogni funzione nuova |

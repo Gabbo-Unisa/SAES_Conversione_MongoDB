@@ -1,4 +1,5 @@
 import type { ClientSession, Db } from 'mongodb';
+import type { SaleChangeRefusal } from '@eventflow/event-contracts';
 import type { EventConfiguration } from './events/configuration';
 
 /** Copia locale degli organizzatori, aggiornata dai messaggi organizzatore.* di Identity. */
@@ -21,7 +22,18 @@ export type CategoryDocument = {
   touchedAt: Date;
 };
 
-export type TicketCategory = { id: string; name: string; priceMinor: number };
+/**
+ * Una categoria di biglietto (UC-EVT-03). Senza un periodo di vendita proprio vale quello
+ * dell'evento.
+ */
+export type TicketCategory = {
+  id: string;
+  name: string;
+  description?: string;
+  priceMinor: number;
+  salesStartsAt?: Date;
+  salesEndsAt?: Date;
+};
 
 /**
  * Luogo, date e categorie di biglietto, senza la disposizione dei posti: quella può avere 20.000
@@ -64,7 +76,24 @@ export type ListingFields = {
   minPriceMinor: number;
   capacity: number;
   /** Posti in vendita per ogni categoria di biglietto. */
-  ticketCategories: (TicketCategory & { seats: number })[];
+  ticketCategories: { id: string; name: string; priceMinor: number; seats: number }[];
+};
+
+/**
+ * Modifica di un evento già in vendita (UC-EVT-02, UC-EVT-03). Vale solo quando Reservation, che
+ * conosce i posti prenotati e venduti, l'ha applicata: fino ad allora l'evento resta com'è.
+ */
+export type SaleChange = {
+  /** Cresce a ogni richiesta: la risposta di Reservation porta lo stesso numero. */
+  version: number;
+  state: 'PENDING' | 'APPLIED' | 'REFUSED';
+  requestedAt: Date;
+  /** L'ultima volta che la domanda è stata ripetuta, perché la risposta non arrivava. */
+  resentAt?: Date;
+  /** I dati nuovi, solo durante l'attesa; la disposizione dei posti sta in «pending_layouts». */
+  next: { title: string; configuration: StoredConfiguration; listing: ListingFields } | null;
+  /** Perché la modifica è stata rifiutata, con i posti che la impediscono. */
+  refusal: SaleChangeRefusal | null;
 };
 
 export type EventDocument = {
@@ -81,6 +110,8 @@ export type EventDocument = {
   announcedVersion: number;
   publication: PublicationFields | null;
   listing: ListingFields | null;
+  /** Manca finché l'evento non è mai stato modificato dopo la pubblicazione. */
+  saleChange?: SaleChange;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -125,6 +156,7 @@ export function collections(db: Db) {
     categories: db.collection<CategoryDocument>('categories'),
     events: db.collection<EventDocument>('events'),
     layouts: db.collection<LayoutDocument>('layouts'),
+    pendingLayouts: db.collection<LayoutDocument>('pending_layouts'),
     covers: db.collection<CoverDocument>('covers'),
     retries: db.collection<PublicationRetryDocument>('publication_retries'),
     completedOrders: db.collection<CompletedOrderDocument>('completed_orders'),

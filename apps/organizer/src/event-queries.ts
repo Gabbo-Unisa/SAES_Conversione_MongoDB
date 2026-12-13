@@ -16,11 +16,11 @@ export function eventListOptions(organizationId: string) {
         }),
       ),
     refetchInterval: ({ state }) =>
-      state.data?.events.some(({ publication }) =>
-        publication
-          ? publication.state === 'PROVISIONING' ||
-            publication.commandVersion > publication.acknowledgedVersion
-          : false,
+      state.data?.events.some(
+        ({ publication, saleChange }) =>
+          saleChange?.state === 'PENDING' ||
+          publication?.state === 'PROVISIONING' ||
+          (publication && publication.commandVersion > publication.acknowledgedVersion),
       )
         ? PUBLICATION_POLL_INTERVAL_MS
         : false,
@@ -43,6 +43,20 @@ export function eventDetailOptions(organizationId: string, eventId: string) {
     // modificato la bozza, il salvataggio risponde DRAFT_CHANGED.
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
+  });
+}
+
+/** Biglietti venduti e riservati di ogni categoria: li conosce Reservation (UC-EVT-03). */
+export function categoryCountsOptions(organizerId: string, eventId: string) {
+  return queryOptions({
+    queryKey: ['ticket-categories', organizerId, eventId] as const,
+    queryFn: async () =>
+      unwrap(
+        await api.client.GET(
+          '/api/v1/organizations/{organizerId}/events/{eventId}/ticket-categories',
+          { params: { path: { organizerId, eventId } } },
+        ),
+      ),
   });
 }
 

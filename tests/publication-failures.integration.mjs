@@ -47,7 +47,7 @@ test('un conflitto è registrato e l’evento resta privato, senza toccare i pos
     eventId: randomUUID(),
     data: {
       ...original.data,
-      seats: original.data.seats.map((seat) => ({ ...seat, priceMinor: 1 })),
+      categories: original.data.categories.map((item) => ({ ...item, priceMinor: 1 })),
     },
   });
   worker.start();

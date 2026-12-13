@@ -12,23 +12,28 @@ import {
   useBuyer,
   type BuyerApi,
 } from './client';
+import { EventTitle } from './event-facts';
 import { formatPrice } from '../format';
 
 const OPEN_PURCHASES_POLL_INTERVAL_MS = 5_000;
 
 function Summary({
+  api,
   href,
   label,
   item,
 }: {
+  api: BuyerApi;
   href: string;
   label: string;
-  item: Pick<Schemas['Order'], 'title' | 'totalMinor' | 'items'> & { state: string };
+  item: Pick<Schemas['Order'], 'eventId' | 'title' | 'totalMinor' | 'items'> & { state: string };
 }) {
   return (
     <a className="order-summary" href={href}>
       <span className="order-summary-main">
-        <strong>{item.title}</strong>
+        <strong>
+          <EventTitle api={api} item={item} />
+        </strong>
         <span className="order-state" data-state={item.state}>
           {label}
         </span>
@@ -68,6 +73,7 @@ function Reservations({ api, buyer }: { api: BuyerApi; buyer: string }) {
         {active.map((item) => (
           <Summary
             key={item.id}
+            api={api}
             href={`/reservations/${item.id}`}
             label={reservationLabels[item.state]}
             item={item}
@@ -109,6 +115,7 @@ function Orders({ api, buyer }: { api: BuyerApi; buyer: string }) {
         {orders.data.items.map((order) => (
           <Summary
             key={order.id}
+            api={api}
             href={`/orders/${order.id}`}
             label={orderLabels[order.state]}
             item={order}

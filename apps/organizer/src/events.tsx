@@ -8,6 +8,7 @@ import { categoryProblem, EventForm } from './event-form';
 import { eventListOptions } from './event-queries';
 import { EventPublication, type EventSection } from './event-publication';
 import { placeText } from './event-summary';
+import { SaleChangeNote } from './sale-change';
 import { formatInZone } from './zone-time';
 const EventConfiguration = lazy(() =>
   import('./event-configuration').then((module) => ({ default: module.EventConfiguration })),
@@ -71,7 +72,7 @@ export function Events({ id, onOpenTeam }: { id: string; onOpenTeam: () => void 
           details?.state === 'IN_CORSO'
             ? 'L’evento è in corso: puoi cambiare solo la descrizione e la locandina.'
             : published
-              ? 'Le modifiche si vedono subito nella pagina pubblica. Il nome è fissato alla pubblicazione.'
+              ? 'Le modifiche si vedono subito nella pagina pubblica.'
               : 'La bozza è visibile solo a te. Puoi salvarla anche incompleta.'
         }
       >
@@ -128,7 +129,11 @@ export function Events({ id, onOpenTeam }: { id: string; onOpenTeam: () => void 
         open={sales !== null}
         onOpenChange={onOpenChange}
         title="Impostazioni di vendita"
-        description="Compila luogo, date, prezzi e mappa dei posti. Le impostazioni restano nella bozza."
+        description={
+          sales?.publication?.state === 'PUBLISHED'
+            ? 'L’evento è in vendita: i posti già riservati o venduti non si toccano.'
+            : 'Compila luogo, date, prezzi e mappa dei posti. Le impostazioni restano nella bozza.'
+        }
       >
         {sales && (
           <Suspense fallback={<Loading />}>
@@ -151,7 +156,6 @@ function EventCard({
 }) {
   const { configuration } = event;
   const problem = categoryProblem(event);
-  const frozen = !!event.publication && event.publication.state !== 'FAILED';
   return (
     <article className="event-card">
       {event.coverId && (
@@ -163,6 +167,7 @@ function EventCard({
         />
       )}
       <EventPublication id={id} event={event} onFix={onOpen} />
+      {event.state !== 'CONCLUSO' && <SaleChangeNote change={event.saleChange} />}
       <h3>{event.title}</h3>
       {event.category && <p>{event.category.name}</p>}
       {problem && <p className="notice">{problem}</p>}
@@ -186,9 +191,15 @@ function EventCard({
           <Button variant="secondary" onClick={() => onOpen('cover')}>
             Locandina
           </Button>
-          {!frozen && (
-            <Button variant="secondary" onClick={() => onOpen('sales')}>
-              Configura la vendita
+          {event.publication?.state !== 'PROVISIONING' && (
+            <Button
+              variant="secondary"
+              disabled={event.saleChange?.state === 'PENDING'}
+              onClick={() => onOpen('sales')}
+            >
+              {event.publication?.state === 'PUBLISHED'
+                ? 'Date, luogo e biglietti'
+                : 'Configura la vendita'}
             </Button>
           )}
           <Button variant="secondary" onClick={() => onOpen('details')}>

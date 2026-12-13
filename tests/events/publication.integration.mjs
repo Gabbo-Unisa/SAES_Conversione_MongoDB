@@ -157,7 +157,7 @@ test('dopo un rifiuto l’evento si corregge e si ripete, con una chiave per ten
   );
   assert.equal(await requests(draft.id), 2);
   assert.ok(
-    (await events.provisionRequest(draft.id)).data.seats.every((s) => s.priceMinor === 1900),
+    (await events.provisionRequest(draft.id)).data.categories.every((c) => c.priceMinor === 1900),
   );
   // La stessa chiave non vale per un altro tentativo; un rifiuto vecchio non chiude quello nuovo.
   assert.equal((await retry(key, 2)).status, 409);

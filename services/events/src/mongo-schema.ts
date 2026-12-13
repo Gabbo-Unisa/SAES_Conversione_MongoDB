@@ -11,16 +11,49 @@ const date = { bsonType: 'date' };
 const optionalDate = { bsonType: ['date', 'null'] };
 const integer = (minimum: number) => ({ bsonType: 'int', minimum });
 const hash = { bsonType: 'string', pattern: '^[0-9a-f]{64}$' };
-const ticketCategory = { id: text(32), name: text(60), priceMinor: integer(1) };
+const ticketCategory = { id: text(32), name: text(60), priceMinor: integer(0) };
 
-/** Oggetto con tutti e soli i campi elencati. */
-const exact = (properties: Record<string, object>) => ({
+/** Oggetto con i soli campi elencati: tutti obbligatori, tranne quelli di `optional`. */
+const exact = (properties: Record<string, object>, optional: Record<string, object> = {}) => ({
   bsonType: 'object',
   required: Object.keys(properties),
   additionalProperties: false,
-  properties,
+  properties: { ...properties, ...optional },
 });
 const nullable = (schema: object) => ({ oneOf: [{ bsonType: 'null' }, schema] });
+
+const configuration = exact({
+  venueName: text(100),
+  city: text(100),
+  address: text(250),
+  timeZone: text(100),
+  startsAt: date,
+  endsAt: date,
+  salesStartsAt: date,
+  salesEndsAt: date,
+  currency: { enum: ['EUR'] },
+  categories: {
+    bsonType: 'array',
+    minItems: 1,
+    maxItems: 20,
+    items: exact(ticketCategory, {
+      description: text(300),
+      salesStartsAt: date,
+      salesEndsAt: date,
+    }),
+  },
+});
+const listing = exact({
+  localDate: { bsonType: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' },
+  minPriceMinor: integer(0),
+  capacity: integer(1),
+  ticketCategories: {
+    bsonType: 'array',
+    minItems: 1,
+    maxItems: 20,
+    items: exact({ ...ticketCategory, seats: integer(0) }),
+  },
+});
 
 /**
  * Raccolte di Event, con le regole (validatori) e gli indici. Le applica lo script di
@@ -52,68 +85,62 @@ export const eventsSchema: SchemaDefinition = {
   },
   events: {
     validator: {
-      $jsonSchema: exact({
-        _id: uuid,
-        organizerId: uuid,
-        title: text(160),
-        description: text(5000, 0),
-        categoryId: optionalUuid,
-        coverId: optionalUuid,
-        configuration: nullable(
-          exact({
-            venueName: text(100),
-            city: text(100),
-            address: text(250),
-            timeZone: text(100),
-            startsAt: date,
-            endsAt: date,
-            salesStartsAt: date,
-            salesEndsAt: date,
-            currency: { enum: ['EUR'] },
-            categories: {
-              bsonType: 'array',
-              minItems: 1,
-              maxItems: 20,
-              items: exact(ticketCategory),
+      $jsonSchema: exact(
+        {
+          _id: uuid,
+          organizerId: uuid,
+          title: text(160),
+          description: text(5000, 0),
+          categoryId: optionalUuid,
+          coverId: optionalUuid,
+          configuration: nullable(configuration),
+          revision: integer(0),
+          announcedVersion: integer(0),
+          publication: nullable(
+            exact({
+              state: { enum: ['PROVISIONING', 'PUBLISHED', 'FAILED'] },
+              version: integer(1),
+              attempt: integer(1),
+              requestId: uuid,
+              failureCode: { bsonType: ['string', 'null'], maxLength: 32 },
+              snapshotHash: hash,
+              requestedAt: date,
+              publishedAt: optionalDate,
+              desiredPaused: { bsonType: 'bool' },
+              acknowledgedPaused: { bsonType: 'bool' },
+              commandVersion: integer(0),
+              acknowledgedVersion: integer(0),
+            }),
+          ),
+          listing: nullable(listing),
+          createdAt: date,
+          updatedAt: date,
+        },
+        {
+          saleChange: exact(
+            {
+              version: integer(1),
+              state: { enum: ['PENDING', 'APPLIED', 'REFUSED'] },
+              requestedAt: date,
+              next: nullable(exact({ title: text(160), configuration, listing })),
+              refusal: { bsonType: ['object', 'null'] },
             },
-          }),
-        ),
-        revision: integer(0),
-        announcedVersion: integer(0),
-        publication: nullable(
-          exact({
-            state: { enum: ['PROVISIONING', 'PUBLISHED', 'FAILED'] },
-            version: integer(1),
-            attempt: integer(1),
-            requestId: uuid,
-            failureCode: { bsonType: ['string', 'null'], maxLength: 32 },
-            snapshotHash: hash,
-            requestedAt: date,
-            publishedAt: optionalDate,
-            desiredPaused: { bsonType: 'bool' },
-            acknowledgedPaused: { bsonType: 'bool' },
-            commandVersion: integer(0),
-            acknowledgedVersion: integer(0),
-          }),
-        ),
-        listing: nullable(
-          exact({
-            localDate: { bsonType: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' },
-            minPriceMinor: integer(1),
-            capacity: integer(1),
-            ticketCategories: {
-              bsonType: 'array',
-              minItems: 1,
-              maxItems: 20,
-              items: exact({ ...ticketCategory, seats: integer(0) }),
-            },
-          }),
-        ),
-        createdAt: date,
-        updatedAt: date,
-      }),
+            { resentAt: date },
+          ),
+        },
+      ),
       $expr: {
         $and: [
+          // I dati nuovi ci sono solo mentre si aspetta Reservation, il motivo solo se rifiuta.
+          {
+            $eq: [{ $eq: ['$saleChange.state', 'PENDING'] }, { $gt: ['$saleChange.next', null] }],
+          },
+          {
+            $eq: [
+              { $eq: ['$saleChange.state', 'REFUSED'] },
+              { $gt: ['$saleChange.refusal', null] },
+            ],
+          },
           // Le date sono coerenti: vendita prima dell'inizio, inizio prima della fine.
           {
             $or: [
@@ -154,9 +181,20 @@ export const eventsSchema: SchemaDefinition = {
       },
       // Quanti eventi pubblicati usano una categoria (UC-ADM-02).
       { name: 'events_category', key: { categoryId: 1, 'publication.state': 1 } },
+      // Le modifiche che aspettano ancora la risposta di Reservation (StaleChanges).
+      {
+        name: 'events_pending_changes',
+        key: { 'saleChange.requestedAt': 1 },
+        options: { partialFilterExpression: { 'saleChange.state': 'PENDING' } },
+      },
     ],
   },
   layouts: {
+    validator: { $jsonSchema: exact({ _id: uuid, layout: { bsonType: 'object' } }) },
+    indexes: [],
+  },
+  // Le disposizioni nuove che aspettano la risposta di Reservation.
+  pending_layouts: {
     validator: { $jsonSchema: exact({ _id: uuid, layout: { bsonType: 'object' } }) },
     indexes: [],
   },
@@ -190,7 +228,7 @@ export const eventsSchema: SchemaDefinition = {
         organizerId: uuid,
         ticketCount: integer(1),
         currency: { enum: ['EUR'] },
-        totalMinor: integer(1),
+        totalMinor: integer(0),
         commissionMinor: integer(0),
         netMinor: integer(0),
         paidAt: date,

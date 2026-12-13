@@ -1,11 +1,19 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
-import { seatIdSchema, seatSector } from '@eventflow/event-contracts';
+import {
+  confirmedEventSchema,
+  orderTotalSchema,
+  seatIdSchema,
+  seatSector,
+} from '@eventflow/event-contracts';
 import { uuidInput } from '../access';
 
 /** Solo per non leggere richieste enormi: il limite vero è MAX_TICKETS_PER_RESERVATION. */
 const MAX_REQUEST_ITEMS = 100;
 const distinct = <T>(values: readonly T[]) => new Set(values).size === values.length;
+
+/** Data, luogo e totale che il cliente ha visto e confermato (UC-ACQ-01, passi 4 e 5). */
+const confirmation = { event: confirmedEventSchema, totalMinor: orderTotalSchema };
 
 /**
  * Che cosa si prenota: i posti scelti sulla mappa (UC-ACQ-02), oppure quanti biglietti di ogni
@@ -19,6 +27,7 @@ export const reserveInput = z.union([
       .min(1)
       .max(MAX_REQUEST_ITEMS)
       .refine(distinct, 'Scegli posti diversi.'),
+    ...confirmation,
   }),
   z.strictObject({
     eventId: uuidInput,
@@ -34,6 +43,7 @@ export const reserveInput = z.union([
       .refine((list) => distinct(list.map(({ categoryId }) => categoryId)), {
         message: 'Indica ogni categoria una volta sola.',
       }),
+    ...confirmation,
   }),
 ]);
 export type ReserveInput = z.infer<typeof reserveInput>;

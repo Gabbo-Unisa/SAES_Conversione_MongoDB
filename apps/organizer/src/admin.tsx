@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Button } from '@eventflow/ui';
 import { AdminCategories } from './admin-categories';
+import { AdminCommission } from './admin-commission';
 import { AdminEvents } from './admin-events';
 import { AdminOrganizers } from './admin-organizers';
 
@@ -8,9 +9,10 @@ const sections = [
   { key: 'organizers', label: 'Organizzatori', content: <AdminOrganizers /> },
   { key: 'events', label: 'Eventi', content: <AdminEvents /> },
   { key: 'categories', label: 'Categorie di evento', content: <AdminCategories /> },
+  { key: 'commission', label: 'Commissione', content: <AdminCommission /> },
 ] as const;
 
-/** Web Amministratore: organizzatori, eventi della piattaforma e categorie di evento. */
+/** Web Amministratore: organizzatori, eventi della piattaforma, categorie di evento e commissione. */
 export default function AdminPage() {
   const [active, setActive] = useState<(typeof sections)[number]['key']>('organizers');
   return (

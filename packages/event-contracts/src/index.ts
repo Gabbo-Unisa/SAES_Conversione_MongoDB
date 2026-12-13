@@ -22,6 +22,7 @@ export type EventEnvelope = z.infer<typeof eventEnvelopeSchema>;
 export * from './sales.js';
 export * from './event-content.js';
 export * from './purchase.js';
+export * from './seat-states.js';
 export * from './reservations.js';
 export * from './orders.js';
 export * from './tickets.js';

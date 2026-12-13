@@ -210,8 +210,8 @@ function PublicationCheck({ id, event, onFix, onPublished }: Props & { onPublish
         </p>
       )}
       <p>
-        <strong>L’evento pubblicato non torna in Bozza.</strong> Titolo, luogo, date, prezzi e posti
-        restano fissati; potrai cambiare descrizione, categoria e locandina.
+        <strong>L’evento pubblicato non torna in Bozza.</strong> Potrai ancora modificarlo, ma i
+        posti già riservati o venduti dovranno restare come sono.
       </p>
       <ErrorMessage error={publish.error} />
       <div className="dialog-actions">

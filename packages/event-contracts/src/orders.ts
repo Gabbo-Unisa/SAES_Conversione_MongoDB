@@ -33,6 +33,9 @@ export const ORDER_EVENTS = {
 export const BASIS_POINTS = 10_000;
 export const MAX_COMMISSION_BASIS_POINTS = 9_900;
 
+/** Aliquota della commissione: da 0% a 99%, con al massimo due decimali (UC-ADM-03). */
+export const commissionRateSchema = z.number().int().min(0).max(MAX_COMMISSION_BASIS_POINTS);
+
 /** Commissione arrotondata al centesimo più vicino; il resto va all'organizzatore. */
 export function commissionOf(totalMinor: number, basisPoints: number) {
   const commissionMinor = Math.round((totalMinor * basisPoints) / BASIS_POINTS);
@@ -43,7 +46,7 @@ const amounts = {
   currency: eventCurrencySchema,
   /** Importo lordo, aliquota applicata, commissione e ricavo netto dell'organizzatore. */
   totalMinor: orderTotalSchema,
-  commissionBasisPoints: z.number().int().min(0).max(MAX_COMMISSION_BASIS_POINTS),
+  commissionBasisPoints: commissionRateSchema,
   commissionMinor: z.number().int().min(0),
   netMinor: z.number().int().min(0),
 };

@@ -64,12 +64,27 @@ export type LatePaymentDocument = {
   recordedAt: Date;
 };
 
+/**
+ * Una voce dello storico della commissione (UC-ADM-03). Si aggiungono soltanto: l'ultima è
+ * l'aliquota in vigore, e nessuna si modifica o si cancella.
+ */
+export type CommissionRateDocument = {
+  /** 1 per l'aliquota iniziale, poi 2, 3… Due modifiche insieme non possono avere lo stesso numero. */
+  _id: number;
+  basisPoints: number;
+  previousBasisPoints: number | null;
+  /** L'amministratore che l'ha decisa; null per l'aliquota iniziale. */
+  changedBy: { id: string; name: string } | null;
+  at: Date;
+};
+
 /** Lavori da fare una volta sola all'installazione: un documento per ognuno già fatto. */
 export type BackfillDocument = { _id: string; doneAt: Date; count: number };
 
 export function collections(db: Db) {
   return {
     orders: db.collection<OrderDocument>('orders'),
+    commissionRates: db.collection<CommissionRateDocument>('commission_rates'),
     latePayments: db.collection<LatePaymentDocument>('late_payments'),
     backfills: db.collection<BackfillDocument>('backfills'),
   };

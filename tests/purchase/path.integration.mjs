@@ -104,6 +104,36 @@ test('prenotazione, pagamento, biglietti: l’ordine arriva da solo a Completato
   assert.equal((await orders.messages(order.orderId, 'ordine.completato')).length, 1);
 });
 
+test('biglietti gratuiti: l’ordine si completa senza pagare nulla', async () => {
+  const sale = await reservations.sale({
+    categories: [{ id: 'free', name: 'Ingresso libero', priceMinor: 0 }],
+  });
+  const buyer = await customer();
+  const { status, body: reservation } = await buyer.reserve(sale, ['r1-s1']);
+  assert.deepEqual([status, reservation.totalMinor], [201, 0]);
+  const { body } = await orders.start(buyer.token, reservation.id);
+  const completed = await reach(buyer, { orderId: body.id }, 'COMPLETATO');
+  assert.equal(completed.totalMinor, 0);
+  assert.equal((await ticketsOf({ orderId: body.id })).length, 1);
+});
+
+test('data cambiata dopo la prenotazione: si paga solo dopo averla confermata (4b)', async () => {
+  const sale = await reservations.sale();
+  const buyer = await customer();
+  const { body: reservation } = await buyer.reserve(sale, ['r1-s1']);
+  const seen = await reservations.event(sale.id);
+  const endsAt = new Date(Date.parse(sale.snapshot.endsAt) + 86_400_000).toISOString();
+  const startsAt = new Date(Date.parse(sale.snapshot.startsAt) + 86_400_000).toISOString();
+  await reservations.change(sale.id, { ...sale.snapshot, startsAt, endsAt });
+  const stale = await orders.start(buyer.token, reservation.id, undefined, undefined, seen);
+  assert.deepEqual([stale.status, stale.body.code], [409, 'EVENT_CHANGED']);
+  assert.equal((await buyer.reservation(reservation.id)).state, 'ATTIVA');
+  assert.equal(await orders.data.orders.countDocuments({ reservationId: reservation.id }), 0);
+  const order = await buyer.checkout(reservation.id);
+  await buyer.choose(order, 'success');
+  await reach(buyer, order, 'COMPLETATO');
+});
+
 test('pagamento rifiutato: i posti restano del cliente, che riprova con un ordine nuovo', async () => {
   const sale = await reservations.sale();
   const buyer = await customer();

@@ -14,10 +14,13 @@ export type Schedule = Record<DateField, LocalDate>;
 export function EventSchedule({
   zone,
   schedule,
+  locked = false,
   onChange,
 }: {
   zone: string;
   schedule: Schedule;
+  /** Evento in corso: inizio e fine non si cambiano più. */
+  locked?: boolean;
   onChange: (field: DateField, value: LocalDate) => void;
 }) {
   return (
@@ -28,6 +31,8 @@ export function EventSchedule({
           label={dateLabels[field]}
           date={schedule[field]}
           zone={zone}
+          required
+          disabled={locked && (field === 'startsAt' || field === 'endsAt')}
           onChange={(date) => onChange(field, date)}
         />
       ))}
@@ -35,15 +40,19 @@ export function EventSchedule({
   );
 }
 
-function LocalDateField({
+export function LocalDateField({
   label,
   date,
   zone,
+  required = false,
+  disabled = false,
   onChange,
 }: {
   label: string;
   date: LocalDate;
   zone: string;
+  required?: boolean;
+  disabled?: boolean;
   onChange: (value: LocalDate) => void;
 }) {
   let choices: ReturnType<typeof localTimeChoices> = [];
@@ -60,7 +69,8 @@ function LocalDateField({
       <Field
         label={label}
         type="datetime-local"
-        required
+        required={required}
+        disabled={disabled}
         value={date.value}
         error={error}
         onChange={(event) => onChange({ value: event.target.value, offset: '' })}

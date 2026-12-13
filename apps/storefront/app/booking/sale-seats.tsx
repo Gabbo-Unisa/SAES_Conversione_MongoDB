@@ -14,6 +14,23 @@ type SeatProps = {
 };
 
 /**
+ * Posti liberi che adesso non si possono scegliere: la loro categoria non è in vendita, oppure il
+ * cliente ha già raggiunto il massimo.
+ */
+function unavailableSeats(sale: Schemas['PublicSale'], selectedIds: string[]) {
+  const onSale = new Set(
+    sale.categories.filter(({ state }) => state === 'OPEN').map(({ id }) => id),
+  );
+  const full = selectedIds.length >= sale.maxTickets;
+  return sale.seats
+    .filter(
+      ({ seatId, categoryId }) =>
+        !onSale.has(categoryId) || (full && !selectedIds.includes(seatId)),
+    )
+    .map(({ seatId }) => seatId);
+}
+
+/**
  * Sala con i settori: prima la mappa generale, dove si sceglie il settore (la sua forma si
  * illumina al passaggio del mouse); poi la griglia dei posti di quel settore. I posti scelti
  * restano anche cambiando settore.
@@ -32,11 +49,7 @@ function SectorSeats({
     () => (focus ? sale.seats.filter((seat) => seatSector(seat.seatId) === focus) : []),
     [sale.seats, focus],
   );
-  // Raggiunto il massimo, gli altri posti del settore non si possono più scegliere.
-  const unavailable =
-    selectedIds.length >= sale.maxTickets
-      ? sectorSeats.filter((s) => !selectedIds.includes(s.seatId)).map((s) => s.seatId)
-      : [];
+  const unavailable = unavailableSeats({ ...sale, seats: sectorSeats }, selectedIds);
   const chosen = sale.seats.filter((seat) => selectedIds.includes(seat.seatId));
   const free = sectorSeats.filter((seat) => seat.state === 'LIBERO').length;
   return (
@@ -105,10 +118,7 @@ export function SaleSeats({ sale, selectedIds, disabled, onSelect }: SeatProps) 
         onSelect={onSelect}
       />
     );
-  const unavailable =
-    selectedIds.length >= sale.maxTickets
-      ? sale.seats.filter((s) => !selectedIds.includes(s.seatId)).map((s) => s.seatId)
-      : [];
+  const unavailable = unavailableSeats(sale, selectedIds);
   if (sale.seatMap)
     return (
       <div className="buyer-venue-map">

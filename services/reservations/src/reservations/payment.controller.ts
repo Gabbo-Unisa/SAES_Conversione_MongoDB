@@ -23,8 +23,8 @@ export class ReservationPaymentController {
     @Body() body: unknown,
   ) {
     await this.requireOrder(auth);
-    const { orderId, buyerSubject } = parseInput(reservationPaymentInput, body);
-    return this.lifecycle.startPayment(uuidParam(id), orderId, buyerSubject);
+    const { orderId, buyerSubject, event } = parseInput(reservationPaymentInput, body);
+    return this.lifecycle.startPayment(uuidParam(id), orderId, buyerSubject, event);
   }
 
   @Post(':id/payment-outcome')
