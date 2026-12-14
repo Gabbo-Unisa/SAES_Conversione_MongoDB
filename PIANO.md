@@ -1,6 +1,6 @@
 # Piano della migrazione a MongoDB
 
-Aggiornato al 13/12/2026. Ramo `migrazione-mongodb`, nessun push.
+Aggiornato al 14/12/2026. Ramo `migrazione-mongodb`, nessun push.
 
 Obiettivo: tutto il sistema su MongoDB, con l'accesso gestito da Better Auth. Ogni servizio si
 riscrive una volta sola: passaggio a MongoDB e allineamento alla traccia insieme.
@@ -119,7 +119,7 @@ credenziali vere.
 ## Da sistemare lungo la strada
 
 - [x] **Stampa del biglietto (UC-ACQ-05, 4a).** Pagina di stampa per ogni biglietto: dati, QR e codice
-      in chiaro. Da provare a mano l'anteprima di stampa vera del browser.
+      in chiaro. Stampa vera provata a mano il 14/12: funziona.
 - [x] **Sezione «I miei biglietti» (UC-ACQ-05).** Elenco di tutti i biglietti del cliente, dettaglio e
       stampa.
 
