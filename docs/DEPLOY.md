@@ -211,7 +211,7 @@ docker compose run --rm --no-deps secrets cat /config/demo-users.json
    settore, e sceglie da 1 a 4 posti. I posti restano riservati per 10 minuti; nel frattempo
    nessun altro può prenderli.
 5. Il cliente paga con il pagamento simulato. L'ordine diventa confermato e arrivano i biglietti
-   con il QR (anche per email, visibile in `/mail/`).
+   con il QR. Arriva anche l'email di conferma con il link all'ordine, visibile in `/mail/`.
 6. Il gestore, nella scheda "Staff", crea l'account di un addetto (codice e password temporanea,
    mostrati una volta sola). Poi, sulla scheda dell'evento, apre "Staff dell'evento" e lo assegna.
 7. L'addetto entra, sceglie la sua password e trova l'evento in "I tuoi eventi". Da 120 minuti
