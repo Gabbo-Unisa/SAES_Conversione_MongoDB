@@ -1,6 +1,7 @@
 import { eventState, type EventState } from '@eventflow/event-contracts';
 import type {
   CategoryDocument,
+  ChangeAlert,
   EventDocument,
   PublicationFields,
   SaleChange,
@@ -47,6 +48,15 @@ const saleChangeView = ({ version, state, requestedAt, refusal }: SaleChange) =>
   refusal,
 });
 
+/** Com'è andato l'avviso ai clienti dell'ultimo cambio di data, ora o luogo. */
+const changeAlertView = ({ version, changedAt, outcome, recipients, sent }: ChangeAlert) => ({
+  version,
+  changedAt: changedAt.toISOString(),
+  outcome,
+  recipients,
+  sent,
+});
+
 /**
  * L'evento come lo vede il suo organizzatore. La categoria può non esistere più (eliminata) o
  * essere disattivata: in quel caso la bozza lo segnala (UC-EVT-02, passo 2).
@@ -69,6 +79,7 @@ export function eventView(
     configuration: event.configuration && storedView(event.configuration),
     publication: event.publication && publicationView(event.publication),
     saleChange: event.saleChange ? saleChangeView(event.saleChange) : null,
+    changeAlert: event.changeAlert ? changeAlertView(event.changeAlert) : null,
     createdAt: event.createdAt.toISOString(),
   };
 }

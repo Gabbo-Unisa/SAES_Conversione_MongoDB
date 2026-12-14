@@ -17,7 +17,7 @@ gestore dell'organizzazione, addetto). Tutti i testi sono in italiano.
 | Account dello staff | UC-STF-01 | Il gestore crea gli addetti (codice `ADD-` univoco e immutabile, password temporanea mostrata una volta), ne cambia nome e cognome, li disattiva (niente accesso, sessioni chiuse, via dagli eventi non conclusi) e li riattiva. L'addetto vede il suo codice nell'area organizzatori |
 | Accesso con Google | UC-ACC-03 | Pulsante «Accedi con Google» quando chi installa ha registrato il sito presso Google, una volta sola (`docs/GOOGLE.md`). Provato solo fino alla pagina di Google, con credenziali finte |
 | Evento: luogo, date, categorie di biglietto, mappa dei posti, locandina | UC-EVT-01, UC-EVT-03 | La bozza si salva anche incompleta. Il luogo ha un nome e si può riusare uno già inserito. La categoria di evento si sceglie tra quelle attive |
-| Modifica dell'evento | UC-EVT-02 | Bozza e Pubblicato: tutto. Se cambiano data o luogo di un evento pubblicato si vede il prima e il dopo e si conferma. In corso: titolo, date e luogo sono bloccati. Concluso: solo consultazione. Gli avvisi per email arrivano con Notification |
+| Modifica dell'evento | UC-EVT-02 | Bozza e Pubblicato: tutto. Se cambiano data o luogo di un evento pubblicato si vede il prima e il dopo e si conferma. In corso: titolo, date e luogo sono bloccati. Concluso: solo consultazione. Se cambiano data, ora o luogo, chi ha prenotato o comprato riceve un'email e l'organizzatore vede com'è andato l'invio |
 | Categorie di biglietto dopo la pubblicazione | UC-EVT-03 | Per ogni categoria: posti in vendita, venduti e riservati; descrizione e periodo di vendita facoltativi; «Chiudi le vendite di questa categoria adesso». Il prezzo nuovo vale per le prenotazioni successive. Una categoria con biglietti riservati o venduti non si elimina. Se intanto un cliente prenota un posto che la modifica toccherebbe, la modifica è rifiutata per intero e si legge quali posti la impediscono |
 | Conferma delle variazioni | UC-ACQ-01 (5d), UC-ACQ-03 (4b) | Se data, luogo o prezzo cambiano mentre il cliente sceglie o prima che paghi, vede il prima e l'adesso e deve confermare. Chi ha già prenotato paga il prezzo che ha visto, e la prenotazione mantiene la sua scadenza |
 | Pubblicazione | UC-EVT-04 | Elenco di tutto quello che manca, con il punto dove correggerlo; riepilogo; avviso se nessun addetto è assegnato; conferma. Se intanto la bozza è cambiata si ripete. Event avvisa Reservation con RabbitMQ e l'evento diventa Pubblicato quando i posti sono pronti |
@@ -69,7 +69,7 @@ Test automatici di concorrenza superati contro MongoDB e RabbitMQ dei container
   di un ingresso.
 
 Gli altri test di Ticket (staff degli eventi, emissione dei biglietti, API con i token) si lanciano
-con `docker compose run --rm test-tickets`. Quelli di Analytics con `test-analytics`, quelli di Event con `test-events`, quelli di Event e
+con `docker compose run --rm test-tickets`. Quelli delle email con `test-notification`, quelli di Analytics con `test-analytics`, quelli di Event con `test-events`, quelli di Event e
 Reservation insieme con `test-pubblicazione`, quelli di prenotazioni, ordini e pagamenti con
 `test-acquisto`.
 
@@ -77,8 +77,7 @@ Reservation insieme con `test-pubblicazione`, quelli di prenotazioni, ordini e p
 
 | Cosa | Oggi (EventFlow) | Quando |
 |---|---|---|
-| Avvisi per email quando cambiano data o luogo (UC-EVT-02), Should | Il cliente vede le variazioni sul sito; nessuna email | Con Notification, passo 6b |
-| Notification e Review come servizi separati | Email dentro Ticket, recensioni assenti | Passi 6b e 7 |
+| Review come servizio separato | Recensioni assenti | Passo 7 |
 
 Le parti di EventFlow escluse dalla traccia sono tutte tolte: rimborsi, verifica senza connessione,
 console "operatore", inviti.

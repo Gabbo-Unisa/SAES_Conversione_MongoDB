@@ -76,10 +76,9 @@ const smokeNamespace = `eventflow-test-${randomUUID()}`;
 try {
   for (const [name, group] of [
     ['bff', 'apps'],
-    ...['events', 'reservations', 'orders', 'payments', 'tickets', 'analytics'].map((name) => [
-      name,
-      'services',
-    ]),
+    ...['events', 'reservations', 'orders', 'payments', 'tickets', 'analytics', 'notification'].map(
+      (name) => [name, 'services'],
+    ),
   ]) {
     await checkProcess(
       name,

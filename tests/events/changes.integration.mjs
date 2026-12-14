@@ -4,7 +4,7 @@
  */
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
-import { message } from '../../packages/event-contracts/dist/index.js';
+import { announcedEventSchema, message } from '../../packages/event-contracts/dist/index.js';
 import { StaleChanges } from '../../services/events/dist/publication/stale-changes.js';
 import { configuration, daysFromNow, eventsService } from '../helpers/events-service.mjs';
 
@@ -199,4 +199,72 @@ test('se la risposta di Reservation si perde, dopo 15 minuti la domanda si ripet
   assert.equal((await detail(live)).configuration.venueName, 'Arena del Mare');
   await changes.sweep(inMinutes(60));
   assert.equal((await requests()).length, 2, 'la risposta è arrivata');
+});
+
+/** L'esito degli avvisi come lo pubblica Notification. */
+const alertOutcome = (event, changeVersion, outcome, recipients, delivered, organizer = owner) =>
+  message('notification', 'avvisi.esito', event.id, changeVersion, {
+    eventId: event.id,
+    organizerId: organizer.id,
+    changeVersion,
+    outcome,
+    recipients,
+    sent: delivered,
+  });
+const lastUpdate = async (event) =>
+  announcedEventSchema.parse((await sent(event, 'evento.modificato')).at(-1).data);
+
+test('data o luogo nuovi: il messaggio porta prima e dopo, e si vede com’è andato l’avviso (3a, 8a)', async () => {
+  const live = await events.published(owner);
+  assert.equal((await detail(live)).changeAlert, null);
+  await configure(live, moved);
+  await applied(live);
+  const { change } = await lastUpdate(live);
+  assert.equal(change.version, 1);
+  assert.deepEqual(
+    [change.previous.venueName, change.previous.startsAt],
+    ['Teatro Verdi', '2035-06-01T18:00:00.000Z'],
+  );
+  assert.deepEqual(
+    [change.current.venueName, change.current.startsAt],
+    ['Arena del Mare', '2035-07-02T18:00:00.000Z'],
+  );
+  const waiting = await detail(live);
+  assert.deepEqual(
+    [waiting.changeAlert.version, waiting.changeAlert.outcome],
+    [1, null],
+    'l’avviso è in invio',
+  );
+  // I dati sull'avviso sono dell'organizzatore: il catalogo non li mostra.
+  assert.equal((await publicView(live)).changeAlert, undefined);
+
+  // Un esito di un altro organizzatore non si registra.
+  await events.messages.handle(alertOutcome(live, 1, 'FALLITO', 1, 0, await events.organizer()));
+  assert.equal((await detail(live)).changeAlert.outcome, null);
+  const partial = alertOutcome(live, 1, 'PARZIALE', 3, 2);
+  await events.messages.handle(partial);
+  await events.messages.handle(partial);
+  const told = await detail(live);
+  assert.deepEqual(
+    [told.changeAlert.outcome, told.changeAlert.recipients, told.changeAlert.sent],
+    ['PARZIALE', 3, 2],
+  );
+  // L'esito non è una modifica dell'evento: chi sta compilando non deve ricaricare.
+  assert.equal(told.revision, waiting.revision);
+  assert.equal(told.configuration.venueName, 'Arena del Mare', 'la modifica resta salvata');
+
+  // Prezzi e titolo non si avvisano: resta l'esito di prima.
+  const prices = moved.categories.map((item) => ({ ...item, priceMinor: 100 }));
+  await configure(live, { ...moved, categories: prices });
+  await applied(live, 2);
+  assert.equal((await lastUpdate(live)).change, undefined);
+  assert.equal((await detail(live)).changeAlert.version, 1);
+
+  // Un cambio successivo fa ripartire l'avviso; l'esito vecchio non lo riguarda più.
+  await configure(live, { ...moved, categories: prices, city: 'Napoli' });
+  await applied(live, 3);
+  assert.equal((await lastUpdate(live)).change.version, 3);
+  await events.messages.handle(alertOutcome(live, 1, 'FALLITO', 3, 0));
+  const next = await detail(live);
+  assert.deepEqual([next.changeAlert.version, next.changeAlert.outcome], [3, null]);
 });

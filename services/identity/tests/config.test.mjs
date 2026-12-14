@@ -12,7 +12,7 @@ const env = {
   AMQP_URL: 'amqp://eventflow:x@rabbitmq:5672',
   BETTER_AUTH_SECRET: secret('a'),
   ORDERS_CLIENT_SECRET: secret('c'),
-  TICKET_DELIVERY_CLIENT_SECRET: secret('e'),
+  NOTIFICATION_CLIENT_SECRET: secret('e'),
 };
 
 test('la configurazione richiede segreti lunghi e HTTPS fuori da localhost', () => {
@@ -40,10 +40,10 @@ test('ogni servizio ha solo i permessi che gli servono e il suo segreto', () => 
       roles: ['reservations-payment', 'payments-start'],
       audience: ['eventflow-reservations', 'eventflow-payments'],
     },
-    'eventflow-ticket-delivery': {
+    'eventflow-notification': {
       secret: secret('e'),
-      roles: ['orders-delivery'],
-      audience: ['eventflow-orders'],
+      roles: ['orders-delivery', 'event-holders', 'users-contacts'],
+      audience: ['eventflow-orders', 'eventflow-reservations', 'eventflow-identity'],
     },
   });
 });

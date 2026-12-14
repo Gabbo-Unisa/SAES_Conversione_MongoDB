@@ -2156,6 +2156,16 @@
                 "type": "null"
               }
             ]
+          },
+          "changeAlert": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChangeAlert"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -2171,7 +2181,8 @@
           "configuration",
           "publication",
           "createdAt",
-          "saleChange"
+          "saleChange",
+          "changeAlert"
         ],
         "additionalProperties": false
       },
@@ -2265,6 +2276,16 @@
                 "type": "null"
               }
             ]
+          },
+          "changeAlert": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChangeAlert"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -2280,7 +2301,8 @@
           "configuration",
           "publication",
           "createdAt",
-          "saleChange"
+          "saleChange",
+          "changeAlert"
         ],
         "additionalProperties": false
       },
@@ -3013,6 +3035,33 @@
         "required": ["version", "state", "requestedAt", "refusal"],
         "additionalProperties": false,
         "description": "L’ultima modifica fatta dopo la pubblicazione: vale quando Reservation l’ha applicata."
+      },
+      "ChangeAlert": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "changedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "outcome": {
+            "type": ["string", "null"],
+            "enum": ["INVIATO", "PARZIALE", "FALLITO", null]
+          },
+          "recipients": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "sent": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": ["version", "changedAt", "outcome", "recipients", "sent"],
+        "additionalProperties": false
       }
     },
     "securitySchemes": {

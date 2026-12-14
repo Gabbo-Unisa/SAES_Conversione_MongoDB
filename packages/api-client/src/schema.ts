@@ -1217,6 +1217,7 @@ export interface components {
       /** Format: date-time */
       createdAt: string;
       saleChange: components['schemas']['SaleChange'] | null;
+      changeAlert: components['schemas']['ChangeAlert'] | null;
     };
     OrganizerEventDetail: {
       /** Format: uuid */
@@ -1235,6 +1236,7 @@ export interface components {
       /** Format: date-time */
       createdAt: string;
       saleChange: components['schemas']['SaleChange'] | null;
+      changeAlert: components['schemas']['ChangeAlert'] | null;
     };
     EventInput: {
       title: string;
@@ -1431,6 +1433,15 @@ export interface components {
         /** @description Categorie eliminate che hanno ancora biglietti riservati o venduti. */
         categories: string[];
       } | null;
+    };
+    ChangeAlert: {
+      version: number;
+      /** Format: date-time */
+      changedAt: string;
+      /** @enum {string|null} */
+      outcome: 'INVIATO' | 'PARZIALE' | 'FALLITO' | null;
+      recipients: number;
+      sent: number;
     };
     PublicSale: {
       /** Format: uuid */

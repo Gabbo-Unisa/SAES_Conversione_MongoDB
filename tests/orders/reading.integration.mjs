@@ -115,13 +115,13 @@ test('il gestore cerca un ordine per codice, nome o email', async () => {
   assert.deepEqual(await search('  '), [anna.id, bruno.id].sort());
 });
 
-test('Ticket può chiedere l’email di un ordine pagato; gli altri no', async () => {
+test('Notification può chiedere l’email di un ordine pagato; gli altri no', async () => {
   const sale = await service.reservations.sale();
   const paid = await purchase('consegna', sale, ['r1-s1'], 'PAGATO');
   const waiting = await purchase('consegna-2', sale, ['r1-s2'], 'IN_ATTESA');
-  const delivery = await service.identity.token('eventflow-ticket-delivery', {
+  const delivery = await service.identity.token('eventflow-notification', {
     aud: 'eventflow-orders',
-    azp: 'eventflow-ticket-delivery',
+    azp: 'eventflow-notification',
     roles: ['orders-delivery'],
   });
   const path = (id) => `/internal/orders/${id}/delivery-context`;

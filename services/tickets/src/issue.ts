@@ -11,14 +11,13 @@ import {
 } from '@eventflow/event-contracts';
 import { PermanentMessageError } from '@eventflow/messaging';
 import { enqueue, firstDelivery, runTransaction } from '@eventflow/mongo';
-import { currentTraceparent } from '@eventflow/telemetry';
 import { collections, type TicketDocument } from './collections';
 import type { QrCredentials } from './qr-credentials';
 
 /**
  * Emette i biglietti di un ordine pagato (messaggio ordine.pagato): uno per posto, con il suo QR.
- * Tutto in una transazione: biglietti, email da inviare, annuncio a Order, che così porta l'ordine
- * a Completato, e avviso in tempo reale al cliente.
+ * Tutto in una transazione: biglietti, annuncio a Order, che così porta l'ordine a Completato (e
+ * Notification manda l'email), e avviso in tempo reale al cliente.
  */
 export class IssueTickets {
   constructor(
@@ -41,7 +40,7 @@ export class IssueTickets {
     if (new Set(items.map(({ seatId }) => seatId)).size !== items.length)
       throw new PermanentMessageError('Posti ripetuti nell’ordine');
 
-    const { tickets, deliveries } = collections(this.db);
+    const { tickets } = collections(this.db);
     await runTransaction(this.client, async (session) => {
       if (!(await firstDelivery(this.db, session, event.eventId))) return;
       // Lo stesso ordine arrivato con un altro messaggio tiene i biglietti già emessi.
@@ -69,18 +68,6 @@ export class IssueTickets {
             entry: null,
           };
         }),
-        { session },
-      );
-      await deliveries.insertOne(
-        {
-          _id: orderId,
-          state: 'PENDING',
-          attempts: 0,
-          nextRunAt: issuedAt,
-          lease: null,
-          traceparent: currentTraceparent() ?? event.traceparent ?? null,
-          createdAt: issuedAt,
-        },
         { session },
       );
       await enqueue(

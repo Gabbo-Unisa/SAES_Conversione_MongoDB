@@ -3,6 +3,7 @@ import { MONGO_CLIENT, MONGO_DATABASE, MongoModule, pingMongo } from '@eventflow
 import { HealthModule, probeIdentity, Readiness, TokenVerifier } from '@eventflow/service-runtime';
 import type { Db, MongoClient } from 'mongodb';
 import type { ReservationsConfig } from './config';
+import { EventHoldersController } from './reservations/holders.controller';
 import { ReservationLifecycle } from './reservations/lifecycle';
 import { ReservationPaymentController } from './reservations/payment.controller';
 import { ReservationController } from './reservations/reservation.controller';
@@ -41,6 +42,7 @@ export class AppModule {
               SaleCountsController,
               ReservationController,
               ReservationPaymentController,
+              EventHoldersController,
             ],
       providers: [
         ReservationsReadiness,

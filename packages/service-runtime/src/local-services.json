@@ -11,6 +11,7 @@
     "tickets": 4004,
     "identity": 4005,
     "orders": 4006,
-    "analytics": 4007
+    "analytics": 4007,
+    "notification": 4008
   }
 }

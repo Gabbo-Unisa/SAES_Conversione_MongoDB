@@ -222,6 +222,8 @@ services:
         node --env-file=/config/.env services/payments/dist/import-payments.js &&
         node --env-file=/config/.env services/analytics/dist/declare-queue.js &&
         node --env-file=/config/.env scripts/analytics-backfill.mjs &&
+        node --env-file=/config/.env services/notification/dist/declare-queue.js &&
+        node --env-file=/config/.env scripts/notification-backfill.mjs &&
         node --env-file=/config/.env services/identity/dist/seed.js
     environment:
       # Aliquota per gli ordini trasferiti da Booking, che non avevano una commissione.
@@ -233,7 +235,7 @@ services:
       mongo1: { condition: service_healthy }
       mongo2: { condition: service_healthy }
       mongo3: { condition: service_healthy }
-      # Per creare la coda di Analytics prima di copiarne i dati.
+      # Per creare le code di Analytics e Notification prima di copiarne i dati.
       rabbitmq: { condition: service_healthy }
     restart: 'no'
 
@@ -305,9 +307,7 @@ services:
     <<: *app
     working_dir: /app/services/tickets
     command: ['node', '--env-file=/config/.env', 'dist/main.js']
-    depends_on:
-      <<: *ready
-      mailpit: { condition: service_healthy }
+    depends_on: *ready
     healthcheck: *health
     environment:
       HEALTH_PORT: '4004'
@@ -322,6 +322,18 @@ services:
     healthcheck: *health
     environment:
       HEALTH_PORT: '4007'
+
+  # Notification: email di conferma d'acquisto e avvisi quando cambiano data, ora o luogo.
+  notification:
+    <<: *app
+    working_dir: /app/services/notification
+    command: ['node', '--env-file=/config/.env', 'dist/main.js']
+    depends_on:
+      <<: *ready
+      mailpit: { condition: service_healthy }
+    healthcheck: *health
+    environment:
+      HEALTH_PORT: '4008'
 
   # Identity: account, accesso e registrazione (Better Auth), token degli utenti e dei servizi.
   identity:
@@ -532,6 +544,26 @@ services:
         export MONGO_ROOT_PASSWORD="$$(node -p "require('/config/secrets.json').MONGO_ROOT_PASSWORD")" &&
         node --env-file=/config/.env --test --test-concurrency=1 --test-timeout=120000
         tests/analytics/*.integration.mjs
+
+  # Test del servizio Notification (passo 6b): conferme d'acquisto, avvisi di variazione, coda
+  # delle email, copia della coda di Ticket ed email vere in Mailpit. Non parte con `up`:
+  #   docker compose run --rm test-notification
+  # Ogni file usa database MongoDB temporanei e code RabbitMQ separate, cancellati alla fine.
+  test-notification:
+    image: ${SAES_IMAGE:-saes-ops:latest}
+    profiles: ['test']
+    init: true
+    volumes:
+      - config:/config:ro
+    depends_on:
+      <<: *ready
+      mailpit: { condition: service_healthy }
+    entrypoint: ['sh', '-c']
+    command:
+      - >-
+        export MONGO_ROOT_PASSWORD="$$(node -p "require('/config/secrets.json').MONGO_ROOT_PASSWORD")" &&
+        node --env-file=/config/.env --test --test-concurrency=1 --test-timeout=120000
+        tests/notification/*.integration.mjs
 
   # Test della messa in vendita con i servizi veri: Event e Reservation insieme, con guasti,
   # messaggi persi e ripetuti. Non parte con `up`: si lancia a mano il servizio

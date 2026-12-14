@@ -23,6 +23,7 @@ const consumers = new Set([
   'payments',
   'tickets',
   'analytics',
+  'notification',
   'realtime',
 ]);
 

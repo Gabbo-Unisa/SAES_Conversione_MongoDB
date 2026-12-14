@@ -3,6 +3,7 @@ import {
   announcedEventSchema,
   EVENT_EVENTS,
   message,
+  type AnnouncedEvent,
   type EventEnvelope,
 } from '@eventflow/event-contracts';
 import { enqueue } from '@eventflow/mongo';
@@ -22,6 +23,8 @@ export async function announceEvent(
   session: ClientSession,
   event: EventDocument,
   eventType: EventMessage,
+  /** Data, ora o luogo appena cambiati: Notification avvisa i clienti. */
+  change?: AnnouncedEvent['change'],
 ) {
   const { configuration } = event;
   const data = announcedEventSchema.parse({
@@ -37,6 +40,7 @@ export async function announceEvent(
       address: configuration.address,
     },
     ...(event.listing ? { capacity: event.listing.capacity } : {}),
+    ...(change ? { change } : {}),
   }) as EventEnvelope['data'];
   await enqueue(db, session, message('events', eventType, event._id, event.announcedVersion, data));
 }

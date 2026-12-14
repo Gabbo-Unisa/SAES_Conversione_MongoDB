@@ -414,3 +414,18 @@ I percorsi `services/booking/...` scritti nelle tabelle qui sopra non esistono p
 | `apps/organizer/src/{admin-reports.tsx,report-format.ts}` | nostri | Pagine «Cruscotto» e «Vendite», dati di vendita di un evento |
 | `apps/organizer/src/{sales-statistics,events,organizations}.tsx` | EventFlow e nostri, modificati | Colonna della quota e apertura dalla scheda dell'evento |
 | `tests/analytics/*`, `tests/helpers/analytics-service.mjs` | nostri; `statistics` riscritto dai casi di EventFlow | Conteggi, filtri, permessi, copia una tantum |
+
+### Passo 6b: Notification
+
+| File | Origine | Note |
+|---|---|---|
+| `services/notification/src/{queue,deliver}.ts` | prima in Ticket (`mail-queue.ts` nostro, con le regole della coda di EventFlow; `deliver.ts` di EventFlow, modificato), spostati e riscritti | Coda delle email, anche per gli avvisi ai clienti, e invio |
+| `services/notification/src/{messages,clients,emails}.ts` | nostri | Messaggi ricevuti, chiamate a Order, Reservation e Identity, testi delle email |
+| `services/notification/src/{main,app.module,config,collections,mongo-schema,worker-providers,declare-queue}.ts` | nostri, sul modello degli altri servizi | Avvio, raccolte, coda creata all'installazione |
+| `scripts/notification-backfill.mjs` | nostro | Copia una volta sola la coda email di Ticket |
+| `packages/event-contracts/src/notifications.ts` | nostro | Forma di `avvisi.esito` e delle risposte di Reservation e Identity |
+| `services/reservations/src/reservations/{holders,holders.controller}.ts` | nostri | Chi va avvisato di una modifica |
+| `services/identity/src/contacts/contacts.controller.ts` | nostro | Email dei clienti, solo per Notification |
+| `services/events/src/events/alert-outcomes.ts` | nostro | Salva l'esito degli avvisi |
+| `packages/service-runtime/src/{mail,mail-transport}.ts` | EventFlow, modificati | Invii di seguito quando la coda è piena; mittente di Notification |
+| `tests/notification/*`, `tests/helpers/notification-messages.mjs`, `tests/reservations/holders.integration.mjs` | nostri; il test della coda viene da quello di Ticket (EventFlow, riscritto) | Coda, servizio vero, copia una tantum, chi va avvisato |

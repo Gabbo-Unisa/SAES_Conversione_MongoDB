@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { mailConfig, messageNamespaceSchema, workloadConfig } from '@eventflow/service-runtime';
+import { messageNamespaceSchema, workloadConfig } from '@eventflow/service-runtime';
 
 /** Anticipo di apertura dei varchi rispetto all'inizio dell'evento: valore iniziale della traccia. */
 export const DEFAULT_ADMISSION_LEAD_MINUTES = 120;
@@ -8,9 +8,6 @@ export function readTicketsConfig(env: NodeJS.ProcessEnv) {
   return z
     .object({
       ...workloadConfig,
-      ...mailConfig,
-      ORDERS_URL: z.url(),
-      TICKET_DELIVERY_CLIENT_SECRET: z.string().min(32),
       TICKETS_MONGODB_URL: z.string().startsWith('mongodb'),
       IDENTITY_ISSUER: z.url(),
       AMQP_URL: z.url().startsWith('amqp'),

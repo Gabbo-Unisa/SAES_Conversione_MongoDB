@@ -8,7 +8,7 @@ import { categoryProblem, EventForm } from './event-form';
 import { eventListOptions } from './event-queries';
 import { EventPublication, type EventSection } from './event-publication';
 import { placeText } from './event-summary';
-import { SaleChangeNote } from './sale-change';
+import { ChangeAlertNote, SaleChangeNote } from './sale-change';
 import { formatInZone } from './zone-time';
 const EventConfiguration = lazy(() =>
   import('./event-configuration').then((module) => ({ default: module.EventConfiguration })),
@@ -179,6 +179,7 @@ function EventCard({
       )}
       <EventPublication id={id} event={event} onFix={onOpen} />
       {event.state !== 'CONCLUSO' && <SaleChangeNote change={event.saleChange} />}
+      {event.state !== 'CONCLUSO' && <ChangeAlertNote alert={event.changeAlert} />}
       <h3>{event.title}</h3>
       {event.category && <p>{event.category.name}</p>}
       {problem && <p className="notice">{problem}</p>}

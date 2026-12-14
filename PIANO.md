@@ -19,7 +19,7 @@ riscrive una volta sola: passaggio a MongoDB e allineamento alla traccia insieme
 | 4c, parte 3 | Commissione con storico, ricerca ordini, modifiche dopo la pubblicazione | Fatto, **da validare** | vedi `git log` |
 | 5 | Via PostgreSQL e Prisma | **Saltato per ora** (scelta del 14/12) | |
 | 6a | Analytics | Fatto, **da validare** | vedi `git log` |
-| 6b | Notification | **Prossimo** | |
+| 6b | Notification | Fatto, **da validare** | vedi `git log` |
 | 7 | Requisiti Could che mancano | Da fare | |
 | 8 | DevOps | Da fare, anche in parallelo dopo il 4c | |
 
@@ -37,6 +37,7 @@ Fuori dai passi: zoom della mappa ed eventi di esempio (`282021f`).
 | Order | MongoDB |
 | Payment | MongoDB |
 | Analytics | MongoDB |
+| Notification | MongoDB |
 
 Nessun servizio usa più PostgreSQL. Il container resta acceso perché contiene i dati vecchi, tenuti
 come copia di sicurezza (il passo 5 è saltato). Il setup li ha letti una volta sola per trasferirli.
@@ -98,8 +99,8 @@ fotografia di prima della migrazione, non un salvataggio dei dati di oggi, e
 
 ### 6. Notification e Analytics
 
-- [ ] Notification come servizio a sé: email di conferma e avvisi quando un evento cambia. Oggi le
-      email dei biglietti le manda Ticket.
+- [x] Notification come servizio a sé: email di conferma e avvisi quando cambiano data, ora o luogo
+      di un evento pubblicato (UC-EVT-02, 3a e 8a).
 - [x] Analytics come servizio a sé: cruscotti (UC-REP-02, UC-REP-03, UC-REP-04) e dati di vendita
       di un evento nella ricerca dell’amministratore (UC-ADM-04, 6a).
 
@@ -143,6 +144,12 @@ credenziali vere.
 - [ ] Cruscotti: i requisiti rimandano a un ritardo massimo «negli scenari degli attributi di
       qualità», che nei documenti non c’è ancora: va scritto nell’Architecture Document.
 - [ ] In `events` resta la vecchia raccolta `completed_orders`: non la legge più nessuno.
+- [ ] In `tickets` resta la vecchia raccolta `deliveries` (la coda email di prima del 6b): copiata in
+      Notification, non la legge più nessuno. Contiene solo numeri d'ordine e stati.
+- [ ] Avvisi di variazione: provare con l'accesso vero del gestore (modifica di data o luogo di un
+      evento con biglietti venduti, email in `/mail/`, esito sulla scheda dell'evento).
+- [ ] Diagramma dei componenti: mancano le chiamate Notification → Order, → Reservation e →
+      Identity.
 
 ## Come si chiude un passo
 

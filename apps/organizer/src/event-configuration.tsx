@@ -426,7 +426,8 @@ function ConfigurationForm({
         <div ref={scrollHere} className="notice" role="group" aria-label="Conferma di data e luogo">
           <p>
             <strong>Controlla le modifiche più importanti.</strong> Chi sta comprando dovrà
-            confermarle prima di pagare; i biglietti già emessi restano validi.
+            confermarle prima di pagare; chi ha già prenotato o comprato riceve un’email. I
+            biglietti già emessi restano validi.
           </p>
           <div className="admin-scroll">
             <table className="admin-table">

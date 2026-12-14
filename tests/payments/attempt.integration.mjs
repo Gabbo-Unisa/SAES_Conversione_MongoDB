@@ -285,9 +285,9 @@ test('ognuno vede solo il proprio pagamento, e solo Order ne può aprire uno', a
       azp: 'eventflow-orders',
       roles: [],
     }),
-    await service.identity.token('eventflow-ticket-delivery', {
+    await service.identity.token('eventflow-notification', {
       aud: 'eventflow-payments',
-      azp: 'eventflow-ticket-delivery',
+      azp: 'eventflow-notification',
       roles: ['payments-start'],
     }),
   ]) {

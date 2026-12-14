@@ -76,24 +76,12 @@ export type AssignmentDocument = {
   touchedAt: Date;
 };
 
-/** L'email con i biglietti di un ordine (Notification arriverà al passo 6). */
-export type DeliveryDocument = {
-  _id: string;
-  state: 'PENDING' | 'SENT' | 'SKIPPED' | 'DEAD';
-  attempts: number;
-  nextRunAt: Date;
-  lease: string | null;
-  traceparent: string | null;
-  createdAt: Date;
-};
-
 export function collections(db: Db) {
   return {
     tickets: db.collection<TicketDocument>('tickets'),
     events: db.collection<EventDocument>('events'),
     staff: db.collection<StaffDocument>('staff'),
     assignments: db.collection<AssignmentDocument>('assignments'),
-    deliveries: db.collection<DeliveryDocument>('deliveries'),
   };
 }
 export type Collections = ReturnType<typeof collections>;

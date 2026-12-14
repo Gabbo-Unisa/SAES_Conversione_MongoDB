@@ -212,3 +212,37 @@ test('limiti: le chiamate interne a sessione e chiavi non finiscono in un contat
     JSON.stringify(statuses),
   );
 });
+
+test('avvisi di variazione: solo Notification ottiene le email dei clienti', async () => {
+  const email = uniqueEmail('avvisato');
+  const created = await signUp({ email });
+  assert.equal(created.status, 200, JSON.stringify(created.body));
+  const subject = created.body.user.id;
+  const ask = (authorization, subjects = [subject, 'sconosciuto', '0'.repeat(24)]) =>
+    fetch(`${process.env.IDENTITY_URL}/internal/users/contacts`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        ...(authorization ? { authorization } : {}),
+      },
+      body: JSON.stringify({ subjects }),
+    });
+  const notification = await serviceToken(
+    'eventflow-notification',
+    process.env.NOTIFICATION_CLIENT_SECRET,
+  );
+  assert.equal(notification.status, 200, JSON.stringify(notification.body));
+  const allowed = await ask(bearer(notification.body.access_token));
+  assert.equal(allowed.status, 200);
+  assert.deepEqual(await allowed.json(), { contacts: [{ subject, email }] });
+  assert.equal((await ask(bearer(notification.body.access_token), [])).status, 422);
+
+  assert.equal((await ask()).status, 401);
+  const orders = await serviceToken('eventflow-orders', process.env.ORDERS_CLIENT_SECRET);
+  assert.ok([401, 403].includes((await ask(bearer(orders.body.access_token))).status));
+  const { token } = await userToken((await signIn(email, 'password-di-prova')).cookie);
+  assert.equal((await ask(bearer(token))).status, 403);
+  // Dal sito l'indirizzo interno non esiste.
+  const outside = await fetch('http://gateway:8080/internal/users/contacts', { method: 'POST' });
+  assert.equal(outside.status, 404);
+});

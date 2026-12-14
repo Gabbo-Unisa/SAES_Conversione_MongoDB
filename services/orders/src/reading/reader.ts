@@ -103,7 +103,7 @@ export class OrderReader {
     return found;
   }
 
-  /** L'email a cui Ticket manda i biglietti di un ordine pagato. */
+  /** L'email a cui Notification manda la conferma di un ordine pagato. */
   async deliveryContext(id: string) {
     const order = await this.c.orders.findOne({
       _id: id,

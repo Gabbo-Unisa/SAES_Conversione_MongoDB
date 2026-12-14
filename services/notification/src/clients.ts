@@ -1,0 +1,72 @@
+import { z } from 'zod';
+import {
+  eventHoldersSchema,
+  USER_CONTACTS_BATCH,
+  userContactsSchema,
+} from '@eventflow/event-contracts';
+import { ClientCredentials } from '@eventflow/service-runtime';
+import type { NotificationConfig } from './config';
+
+const orderContact = z.strictObject({ email: z.string().min(1).max(320).nullable() });
+const callTimeoutMs = 10_000;
+
+/** Quello che Notification chiede agli altri servizi per sapere a chi scrivere. */
+export interface Recipients {
+  /** L'email di chi ha fatto l'ordine (Order). */
+  orderEmail(orderId: string): Promise<string | null>;
+  /** I clienti da avvisare di una modifica dell'evento (Reservation). */
+  holders(eventId: string, before: Date): Promise<string[]>;
+  /** Le email dei clienti (Identity). Chi non ha più un account non compare. */
+  contacts(subjects: string[]): Promise<{ subject: string; email: string }[]>;
+}
+
+/** Chiamate interne, con il token di servizio di Notification. L'API Gateway non le inoltra. */
+export class ServiceRecipients implements Recipients {
+  private readonly identity: ClientCredentials;
+
+  constructor(private readonly config: NotificationConfig) {
+    this.identity = new ClientCredentials(
+      config.IDENTITY_ISSUER,
+      'eventflow-notification',
+      config.NOTIFICATION_CLIENT_SECRET,
+    );
+  }
+
+  async orderEmail(orderId: string) {
+    const url = new URL(`/internal/orders/${orderId}/delivery-context`, this.config.ORDERS_URL);
+    return orderContact.parse(await this.call(url)).email;
+  }
+
+  async holders(eventId: string, before: Date) {
+    const url = new URL(`/internal/events/${eventId}/holders`, this.config.RESERVATIONS_URL);
+    url.searchParams.set('before', before.toISOString());
+    return eventHoldersSchema.parse(await this.call(url)).subjects;
+  }
+
+  async contacts(subjects: string[]) {
+    const url = new URL('/internal/users/contacts', this.config.IDENTITY_URL);
+    const found: { subject: string; email: string }[] = [];
+    for (let start = 0; start < subjects.length; start += USER_CONTACTS_BATCH) {
+      const body = { subjects: subjects.slice(start, start + USER_CONTACTS_BATCH) };
+      found.push(...userContactsSchema.parse(await this.call(url, body)).contacts);
+    }
+    return found;
+  }
+
+  private async call(url: URL, body?: object): Promise<unknown> {
+    const response = await fetch(url, {
+      ...(body ? { method: 'POST', body: JSON.stringify(body) } : {}),
+      redirect: 'error',
+      signal: AbortSignal.timeout(callTimeoutMs),
+      headers: {
+        authorization: `Bearer ${await this.identity.token()}`,
+        ...(body ? { 'content-type': 'application/json' } : {}),
+      },
+    });
+    if (!response.ok) {
+      await response.body?.cancel();
+      throw new Error(`Destinatari non disponibili (${url.pathname}: ${response.status})`);
+    }
+    return response.json();
+  }
+}

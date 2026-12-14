@@ -7,7 +7,7 @@ const defaultSmtpPort = 11025;
 const smtpConnectionTimeoutMs = 3_000;
 const smtpGreetingTimeoutMs = 3_000;
 const smtpSocketTimeoutMs = 5_000;
-const messageDomain = 'eventflow.test';
+const messageDomain = 'saes-ops.test';
 
 export const mailConfig = {
   PUBLIC_ORIGIN: z.url().refine((value) => {
@@ -24,7 +24,7 @@ export class Mailpit {
 
   constructor(
     port: number,
-    private readonly source: 'tickets',
+    private readonly source: 'notification',
     host: string = defaultSmtpHost,
   ) {
     this.transport = createTransport({
@@ -40,11 +40,12 @@ export class Mailpit {
   async send(id: string, to: string, subject: string, text: string) {
     const result = await operation('mail.smtp', () =>
       this.transport.sendMail({
-        from: `EventFlow <hello@${messageDomain}>`,
+        from: `SAES-OPS <notifiche@${messageDomain}>`,
         to: { name: '', address: to },
         subject,
         text,
-        messageId: `<${this.source}-${id}@${messageDomain}>`,
+        // Nell'identificativo del messaggio non tutti i caratteri sono ammessi (RFC 5322).
+        messageId: `<${this.source}-${id.replace(/[^A-Za-z0-9-]/g, '.')}@${messageDomain}>`,
       }),
     );
     if (result.accepted.length !== 1) throw new Error('Message was not accepted');

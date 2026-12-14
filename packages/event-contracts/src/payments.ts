@@ -1,6 +1,7 @@
 import { z } from 'zod';
-import { eventEventTypes } from './events.js';
+import { EVENT_EVENTS, eventEventTypes } from './events.js';
 import { organizerEventTypes, staffEventTypes } from './identity.js';
+import { NOTIFICATION_EVENTS } from './notifications.js';
 import { ORDER_EVENTS } from './orders.js';
 import { eventCurrencySchema, orderTotalSchema } from './purchase.js';
 import { RESERVATION_EVENTS } from './reservations.js';
@@ -47,8 +48,9 @@ export type PaymentOutcome = z.infer<typeof paymentOutcomeSchema>;
  * del BFF ha una sua coda temporanea (apps/bff/src/realtime/bus.ts).
  */
 export const commerceRoutes = {
-  // Event: esito della messa in vendita (Reservation) e organizzatori (Identity).
-  events: [...saleRoutes.events, ...organizerEventTypes],
+  // Event: esito della messa in vendita (Reservation), organizzatori (Identity) ed esito degli
+  // avvisi di variazione (Notification).
+  events: [...saleRoutes.events, ...organizerEventTypes, NOTIFICATION_EVENTS.alerts],
   // Identity pubblica e basta: la sua coda resta vuota.
   identity: [],
   // Reservation: posti da mettere in vendita, vendite da sospendere o riprendere (Event).
@@ -61,4 +63,6 @@ export const commerceRoutes = {
   tickets: [ORDER_EVENTS.paid, ...staffEventTypes, ...eventEventTypes],
   // Analytics: eventi, organizzatori, ordini completati e ingressi, per i cruscotti.
   analytics: analyticsEventTypes,
+  // Notification: ordini completati (conferma d'acquisto) ed eventi modificati (avvisi).
+  notification: [ORDER_EVENTS.completed, EVENT_EVENTS.updated],
 };

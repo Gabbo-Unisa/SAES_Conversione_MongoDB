@@ -81,3 +81,35 @@ export function SaleChangeNote({ change }: { change: SaleChange | null }) {
     </div>
   );
 }
+
+const customers = (count: number) => (count === 1 ? '1 cliente' : `${count} clienti`);
+
+/** Gli avvisi ai clienti dopo un cambio di data, ora o luogo (UC-EVT-02, flussi 3a e 8a). */
+export function ChangeAlertNote({ alert }: { alert: Schemas['ChangeAlert'] | null }) {
+  if (!alert) return null;
+  const { outcome, recipients, sent } = alert;
+  if (outcome === null)
+    return (
+      <p className="muted" role="status">
+        Data, ora o luogo cambiati: l’avviso ai clienti è in invio.
+      </p>
+    );
+  if (outcome === 'INVIATO')
+    return (
+      <p className="muted">
+        {recipients === 0
+          ? 'Data, ora o luogo cambiati: non c’era nessun cliente da avvisare.'
+          : `Data, ora o luogo cambiati: avviso inviato a ${customers(recipients)}.`}
+      </p>
+    );
+  return (
+    <p className="notice" role="alert">
+      <strong>
+        {outcome === 'FALLITO'
+          ? 'Non è stato possibile avvisare i clienti.'
+          : `L’avviso è partito solo per ${customers(sent)} su ${recipients}.`}
+      </strong>{' '}
+      La modifica resta salvata e i dati nuovi si vedono nel catalogo.
+    </p>
+  );
+}

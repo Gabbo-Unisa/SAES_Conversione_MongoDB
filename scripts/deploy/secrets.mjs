@@ -37,7 +37,7 @@ const generators = {
   // Better Auth (Identity): cifra le chiavi private dei token e firma i cookie di sessione.
   BETTER_AUTH_SECRET: () => hex(32),
   ORDERS_CLIENT_SECRET: () => hex(32),
-  TICKET_DELIVERY_CLIENT_SECRET: () => hex(32),
+  NOTIFICATION_CLIENT_SECRET: () => hex(32),
   TICKET_QR_KEYS: () => `v1:${hex(32)}`,
   // Cifra nome, cognome ed email di chi compra. Se c'era Booking si riusa la sua chiave: serve per
   // leggere i contatti degli ordini già fatti.
@@ -52,6 +52,7 @@ const generators = {
   PAYMENTS_MONGO_PASSWORD: () => hex(24),
   TICKETS_MONGO_PASSWORD: () => hex(24),
   ANALYTICS_MONGO_PASSWORD: () => hex(24),
+  NOTIFICATION_MONGO_PASSWORD: () => hex(24),
   BFF_MONGO_PASSWORD: () => hex(24),
   MONGO_KEYFILE: () => randomBytes(756).toString('base64'),
 };
@@ -150,6 +151,7 @@ const services = {
   PAYMENTS_MONGODB_URL: mongo('payments'),
   TICKETS_MONGODB_URL: mongo('tickets'),
   ANALYTICS_MONGODB_URL: mongo('analytics'),
+  NOTIFICATION_MONGODB_URL: mongo('notification'),
   BFF_MONGODB_URL: mongo('bff'),
   AMQP_URL: `amqp://eventflow:${secrets.RABBITMQ_PASSWORD}@rabbitmq:5672`,
   S3_ENDPOINT: 'http://s3:8333',
@@ -159,7 +161,7 @@ const services = {
   MAILPIT_SMTP_PORT: '1025',
   BETTER_AUTH_SECRET: secrets.BETTER_AUTH_SECRET,
   ORDERS_CLIENT_SECRET: secrets.ORDERS_CLIENT_SECRET,
-  TICKET_DELIVERY_CLIENT_SECRET: secrets.TICKET_DELIVERY_CLIENT_SECRET,
+  NOTIFICATION_CLIENT_SECRET: secrets.NOTIFICATION_CLIENT_SECRET,
   TICKET_QR_KEYS: secrets.TICKET_QR_KEYS,
   ORDERS_CONTACT_KEY: secrets.ORDERS_CONTACT_KEY,
   // Facoltative, dal file .env accanto a compose.yaml: vedi docs/DEPLOY.md.

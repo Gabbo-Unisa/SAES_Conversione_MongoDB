@@ -22,11 +22,12 @@ export function serviceClients(config: IdentityConfig): Record<string, ServiceCl
       roles: ['reservations-payment', 'payments-start'],
       audience: ['eventflow-reservations', 'eventflow-payments'],
     },
-    // Ticket chiede a Order a quale email spedire i biglietti.
-    'eventflow-ticket-delivery': {
-      secret: config.TICKET_DELIVERY_CLIENT_SECRET,
-      roles: ['orders-delivery'],
-      audience: ['eventflow-orders'],
+    // Notification chiede a chi scrivere: a Order per la conferma d'acquisto, a Reservation e a
+    // Identity per gli avvisi di variazione.
+    'eventflow-notification': {
+      secret: config.NOTIFICATION_CLIENT_SECRET,
+      roles: ['orders-delivery', 'event-holders', 'users-contacts'],
+      audience: ['eventflow-orders', 'eventflow-reservations', 'eventflow-identity'],
     },
   };
 }

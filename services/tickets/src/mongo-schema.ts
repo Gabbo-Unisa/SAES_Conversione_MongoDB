@@ -202,24 +202,6 @@ export const ticketsSchema: SchemaDefinition = {
       { name: 'assignments_staff', key: { userId: 1, eventId: 1 } },
     ],
   },
-  deliveries: {
-    validator: {
-      $jsonSchema: {
-        bsonType: 'object',
-        required: ['_id', 'state', 'attempts', 'nextRunAt', 'lease', 'traceparent', 'createdAt'],
-        properties: {
-          _id: uuid,
-          state: { enum: ['PENDING', 'SENT', 'SKIPPED', 'DEAD'] },
-          attempts: { bsonType: 'int', minimum: 0 },
-          nextRunAt: date,
-          lease: { bsonType: ['string', 'null'] },
-          traceparent: { bsonType: ['string', 'null'] },
-          createdAt: date,
-        },
-      },
-    },
-    indexes: [{ name: 'deliveries_due', key: { state: 1, nextRunAt: 1, _id: 1 } }],
-  },
   // Messaggi in uscita (outbox) e già ricevuti (inbox), salvati insieme al dato.
   ...messagingSchema,
 };

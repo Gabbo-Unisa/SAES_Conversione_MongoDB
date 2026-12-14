@@ -9,7 +9,7 @@ raggiungibile dal browser, dove più persone possono entrare insieme: clienti, o
 
 ## Cosa parte
 
-Un solo comando avvia 21 container. `secrets`, `stripe-secret` e `setup` fanno il loro lavoro e si
+Un solo comando avvia 23 container. `secrets`, `stripe-secret` e `setup` fanno il loro lavoro e si
 fermano; `stripe` resta acceso solo se hai configurato Stripe (vedi la sezione 6). Solo il **gateway** ha una porta aperta verso l'esterno
 (la 8080): tutti gli altri si parlano in una rete privata di Docker.
 
@@ -28,7 +28,8 @@ fermano; `stripe` resta acceso solo se hai configurato Stripe (vedi la sezione 6
 | `reservations` | Posti in vendita, prenotazioni e scadenze |
 | `orders` | Ordini, commissione e regia dell'acquisto |
 | `payments` | Pagamento simulato, oppure Stripe in modalità test |
-| `tickets` | Biglietti con QR, staff degli eventi, ingressi ed email dei biglietti |
+| `tickets` | Biglietti con QR, staff degli eventi e ingressi |
+| `notification` | Email di conferma d'acquisto e avvisi quando cambiano data, ora o luogo di un evento |
 | `analytics` | Cruscotti di organizzatori e amministratore |
 | `bff` | L'API Gateway dell'architettura: sessioni, token, smistamento, limiti di richieste e aggiornamenti in tempo reale (contatori su MongoDB) |
 | `storefront` | Sito dei clienti (Next.js) |
@@ -165,7 +166,7 @@ Apri `SITE_URL` nel browser (per esempio `http://192.168.1.50:8080`).
 | `/organizer/` | Area di organizzatori e staff (eventi, posti, ordini, staff, varco) |
 | `/organizer/admin` | Area dell'amministratore della piattaforma (organizzatori, eventi, categorie) |
 | `/orders` | Ordini e biglietti del cliente |
-| `/mail/` | Casella delle email di prova (biglietti emessi) |
+| `/mail/` | Casella delle email di prova (conferme d'acquisto e avvisi) |
 | `/api/v1/docs` | Documentazione delle API (Swagger) |
 
 - **Clienti:** si registrano da "Accedi" → "Registrati". Basta email e password (almeno 8 caratteri).
@@ -295,6 +296,7 @@ docker compose run --rm test-analytics
 docker compose run --rm test-pubblicazione
 docker compose run --rm test-acquisto
 docker compose run --rm test-tickets
+docker compose run --rm test-notification
 docker compose run --rm test-identity
 docker compose run --rm test-realtime
 ```
@@ -309,9 +311,11 @@ docker compose run --rm test-realtime
   dei posti uguale nei due servizi.
 - `test-acquisto` controlla l'acquisto: prenotazioni e scadenze, ordini, pagamento simulato, Stripe
   (contro un finto Stripe) e il percorso completo fino ai biglietti con i servizi veri insieme.
-- `test-tickets` controlla Ticket: ingressi, staff degli eventi, emissione dei biglietti, coda
-  delle email e API con i token. Ogni file usa un database MongoDB temporaneo e code RabbitMQ
-  separate, cancellati alla fine.
+- `test-tickets` controlla Ticket: ingressi, staff degli eventi, emissione dei biglietti e API con
+  i token. Ogni file usa un database MongoDB temporaneo e code RabbitMQ separate, cancellati alla
+  fine.
+- `test-notification` controlla le email: conferme d'acquisto, avvisi di variazione, tentativi
+  ripetuti, copia della vecchia coda di Ticket e invio vero a Mailpit.
 - `test-identity` controlla Identity (registrazione, accesso, organizzatori, staff) e il login nel
   BFF, compresi i limiti di richieste contati su MongoDB.
 - `test-realtime` controlla gli aggiornamenti in tempo reale con più copie del BFF: ogni avviso
@@ -359,9 +363,10 @@ docker compose up -d --build --remove-orphans
   Il setup riapplica le migrazioni nuove.
 - `--remove-orphans` ferma e toglie i container dei servizi che non sono più in `compose.yaml`
   (per esempio `redis`, tolto nella migrazione a MongoDB). I volumi restano.
-- La prima volta che aggiorni a una versione con Analytics, prima di `up` lancia
-  `docker compose stop`, che ferma i container senza cancellare niente: così non va perso nessun
-  ingresso tra la copia dei dati e l'avvio dei servizi nuovi.
+- La prima volta che aggiorni a una versione con Analytics o con Notification, prima di `up` lancia
+  `docker compose stop`, che ferma i container senza cancellare niente. Serve perché i servizi
+  vecchi e quelli nuovi non devono lavorare insieme: andrebbero persi ingressi o messaggi, e
+  un'email potrebbe partire due volte o non partire.
 
 ```bash
 docker compose down -v

@@ -17,6 +17,17 @@ export const eventEventTypes = Object.values(EVENT_EVENTS);
 /** Stato dell'evento scritto dal servizio Event. In corso e Concluso si calcolano: eventState. */
 export const announcedEventStatus = z.enum(['BOZZA', 'PUBBLICATO']);
 
+/** Data, ora e luogo di un evento: quello che i clienti vengono a sapere se cambia. */
+export const eventWhenWhereSchema = z.strictObject({
+  startsAt: z.iso.datetime(),
+  endsAt: z.iso.datetime(),
+  timeZone: z.string().min(1).max(100),
+  venueName: z.string().min(1).max(100),
+  city: z.string().min(1).max(100),
+  address: z.string().min(1).max(250),
+});
+export type EventWhenWhere = z.infer<typeof eventWhenWhereSchema>;
+
 /**
  * Stato completo dell'evento: ogni messaggio porta tutti i dati, e la versione (aggregateVersion)
  * dice quale è il più recente se due messaggi arrivano in ordine diverso. Data, luogo e fuso orario
@@ -39,6 +50,17 @@ export const announcedEventSchema = z
       .nullable(),
     /** Posti in vendita: c'è dalla pubblicazione. Serve ai cruscotti di Analytics. */
     capacity: z.number().int().min(0).optional(),
+    /**
+     * Solo quando cambiano data, ora o luogo di un evento pubblicato (UC-EVT-02, flusso 3a):
+     * Notification avvisa i clienti. version cresce a ogni modifica.
+     */
+    change: z
+      .strictObject({
+        version: z.number().int().positive(),
+        previous: eventWhenWhereSchema,
+        current: eventWhenWhereSchema,
+      })
+      .optional(),
   })
   .refine((event) => event.status === 'BOZZA' || event.schedule !== null, {
     message: 'Un evento pubblicato ha sempre data e luogo.',

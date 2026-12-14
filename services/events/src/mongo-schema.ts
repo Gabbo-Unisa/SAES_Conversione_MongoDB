@@ -1,3 +1,4 @@
+import { ALERT_OUTCOMES } from '@eventflow/event-contracts';
 import { applySchema, messagingSchema, type SchemaDefinition } from '@eventflow/mongo';
 import type { Db } from 'mongodb';
 
@@ -127,6 +128,13 @@ export const eventsSchema: SchemaDefinition = {
             },
             { resentAt: date },
           ),
+          changeAlert: exact({
+            version: integer(1),
+            changedAt: date,
+            outcome: { enum: [...ALERT_OUTCOMES, null] },
+            recipients: integer(0),
+            sent: integer(0),
+          }),
         },
       ),
       $expr: {

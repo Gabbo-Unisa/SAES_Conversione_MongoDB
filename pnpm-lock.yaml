@@ -498,6 +498,43 @@ importers:
         specifier: 4.23.15
         version: 4.23.15
 
+  services/notification:
+    dependencies:
+      '@eventflow/event-contracts':
+        specifier: workspace:*
+        version: link:../../packages/event-contracts
+      '@eventflow/messaging':
+        specifier: workspace:*
+        version: link:../../packages/messaging
+      '@eventflow/mongo':
+        specifier: workspace:*
+        version: link:../../packages/mongo
+      '@eventflow/service-runtime':
+        specifier: workspace:*
+        version: link:../../packages/service-runtime
+      '@eventflow/telemetry':
+        specifier: workspace:*
+        version: link:../../packages/telemetry
+      '@nestjs/common':
+        specifier: 12.3.2
+        version: 12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)
+      mongodb:
+        specifier: 7.10.0
+        version: 7.10.0
+      reflect-metadata:
+        specifier: 0.2.2
+        version: 0.2.2
+      rxjs:
+        specifier: 7.8.2
+        version: 7.8.2
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+    devDependencies:
+      tsx:
+        specifier: 4.23.15
+        version: 4.23.15
+
   services/orders:
     dependencies:
       '@eventflow/event-contracts':

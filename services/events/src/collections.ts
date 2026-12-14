@@ -1,5 +1,5 @@
 import type { ClientSession, Db } from 'mongodb';
-import type { SaleChangeRefusal } from '@eventflow/event-contracts';
+import type { AlertOutcome, SaleChangeRefusal } from '@eventflow/event-contracts';
 import type { EventConfiguration } from './events/configuration';
 
 /** Copia locale degli organizzatori, aggiornata dai messaggi organizzatore.* di Identity. */
@@ -96,6 +96,19 @@ export type SaleChange = {
   refusal: SaleChangeRefusal | null;
 };
 
+/**
+ * Gli avvisi ai clienti per l'ultima modifica di data, ora o luogo (UC-EVT-02, flussi 3a e 8a).
+ * outcome è null finché Notification non ha finito di spedirli.
+ */
+export type ChangeAlert = {
+  /** Il numero della modifica (saleChange.version). */
+  version: number;
+  changedAt: Date;
+  outcome: AlertOutcome | null;
+  recipients: number;
+  sent: number;
+};
+
 export type EventDocument = {
   _id: string;
   organizerId: string;
@@ -112,6 +125,7 @@ export type EventDocument = {
   listing: ListingFields | null;
   /** Manca finché l'evento non è mai stato modificato dopo la pubblicazione. */
   saleChange?: SaleChange;
+  changeAlert?: ChangeAlert;
   createdAt: Date;
   updatedAt: Date;
 };

@@ -10,6 +10,8 @@ export type MailJob = {
   lease: string;
   attempts: number;
   traceparent: string | null;
+  /** Le attese tra i tentativi di questo invio, se diverse da quelle solite. */
+  retryDelaysMs?: readonly number[];
 };
 
 /** Tentativi e attese delle email. */
@@ -17,7 +19,7 @@ export const mailDelivery = { retryDelaysMs, maxAttempts, jobLeaseSeconds } as c
 
 /**
  * Quello che serve al MailWorker: prendere un invio da fare (claim) e chiuderlo (settle).
- * Lo fa la coda di Ticket su MongoDB (services/tickets/src/mail-queue.ts).
+ * Lo fa la coda di Notification su MongoDB (services/notification/src/queue.ts).
  */
 export interface MailJobs {
   claim(): Promise<MailJob | undefined>;
@@ -43,17 +45,20 @@ export class MailWorker {
     this.schedule();
   }
 
-  private schedule() {
+  private schedule(delayMs = workerPollIntervalMs) {
     if (!this.stopped)
       this.timer = setTimeout(() => {
         this.running = this.tick();
-      }, workerPollIntervalMs);
+      }, delayMs);
   }
 
   private async tick() {
+    // Finché c'è da spedire si va avanti senza pause: gli avvisi di un evento sono tanti.
+    let next = workerPollIntervalMs;
     try {
       const job = await this.queue.claim();
       if (!job) return;
+      next = 0;
       await observedJob(
         this.telemetry,
         'mail.delivery',
@@ -68,7 +73,7 @@ export class MailWorker {
               ? 'sent'
               : result === 'SKIPPED'
                 ? 'skipped'
-                : job.attempts >= maxAttempts
+                : job.attempts > (job.retryDelaysMs ?? retryDelaysMs).length
                   ? 'dead'
                   : 'retry',
           );
@@ -87,7 +92,7 @@ export class MailWorker {
       this.telemetry?.metrics?.delivery('queue_error');
       console.warn(JSON.stringify({ kind: 'mail_queue_unavailable' }));
     } finally {
-      this.schedule();
+      this.schedule(next);
     }
   }
 

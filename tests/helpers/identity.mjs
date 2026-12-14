@@ -9,6 +9,7 @@ const SERVICES = [
   'eventflow-payments',
   'eventflow-tickets',
   'eventflow-analytics',
+  'eventflow-identity',
 ];
 
 export async function testIdentity() {
@@ -25,7 +26,7 @@ export async function testIdentity() {
       const client = fields.clientId;
       const roles = {
         'eventflow-orders': ['reservations-payment', 'payments-start'],
-        'eventflow-ticket-delivery': ['orders-delivery'],
+        'eventflow-notification': ['orders-delivery', 'event-holders', 'users-contacts'],
       };
       if (!Object.hasOwn(roles, client) || fields.clientSecret !== serviceSecret) {
         res.writeHead(401);

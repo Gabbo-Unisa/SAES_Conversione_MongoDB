@@ -32,6 +32,7 @@
     "identity:seed": "node --env-file=.env services/identity/dist/seed.js",
     "test:identity": "node --env-file=.env --test --test-concurrency=1 --test-timeout=120000 services/identity/tests/*.integration.mjs",
     "test:analytics": "node --env-file=.env --test --test-concurrency=1 --test-timeout=120000 tests/analytics/*.integration.mjs",
+    "test:notification": "node --env-file=.env --test --test-concurrency=1 --test-timeout=120000 tests/notification/*.integration.mjs",
     "test:events": "node --env-file=.env --test --test-concurrency=1 --test-timeout=120000 tests/events/*.integration.mjs",
     "api:generate": "node scripts/generate-api.mjs",
     "check:api": "node scripts/generate-api.mjs --check",

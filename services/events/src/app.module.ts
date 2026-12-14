@@ -12,6 +12,7 @@ import type { EventsConfig } from './config';
 import { CoverController, PublicCoverController } from './covers/cover.controller';
 import { CoverService } from './covers/cover.service';
 import { CoverStorage } from './covers/storage';
+import { AlertOutcomes } from './events/alert-outcomes';
 import { DraftController } from './events/draft.controller';
 import { DraftService } from './events/draft.service';
 import { EventMessages } from './messages';
@@ -75,6 +76,7 @@ export class AppModule {
         withDatabase(CategoryService),
         withDatabase(PublicationService),
         withDatabase(SaleConfirmations),
+        withDatabase(AlertOutcomes),
         {
           provide: StaleChanges,
           inject: [MONGO_DATABASE, MONGO_CLIENT],
@@ -106,9 +108,12 @@ export class AppModule {
         },
         {
           provide: EventMessages,
-          inject: [Organizers, SaleConfirmations],
-          useFactory: (organizers: Organizers, confirmations: SaleConfirmations) =>
-            new EventMessages(organizers, confirmations),
+          inject: [Organizers, SaleConfirmations, AlertOutcomes],
+          useFactory: (
+            organizers: Organizers,
+            confirmations: SaleConfirmations,
+            alerts: AlertOutcomes,
+          ) => new EventMessages(organizers, confirmations, alerts),
         },
         ...(config.EVENTFLOW_WORKLOAD !== 'http' ? eventsWorkerProviders(config) : []),
         ...(config.EVENTFLOW_WORKLOAD === 'worker' ? [eventsBrokerReadiness] : []),

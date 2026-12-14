@@ -207,7 +207,7 @@ test('richieste non valide, senza accesso o senza il ruolo giusto non toccano i 
   for (const bad of [
     undefined,
     await service.buyer('x', { aud: 'eventflow-events' }),
-    await service.buyer('x', { azp: 'eventflow-ticket-delivery' }),
+    await service.buyer('x', { azp: 'eventflow-notification' }),
   ])
     assert.equal((await service.reserve(bad, sale.id, ['r1-s1'])).status, 401);
   for (const roles of [[], ['organizer'], ['staff'], ['admin']])

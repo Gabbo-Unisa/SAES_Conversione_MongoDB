@@ -21,7 +21,7 @@ export function readIdentityConfig(env: NodeJS.ProcessEnv) {
       GOOGLE_CLIENT_ID: z.string().min(1).optional(),
       GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
       ORDERS_CLIENT_SECRET: secret,
-      TICKET_DELIVERY_CLIENT_SECRET: secret,
+      NOTIFICATION_CLIENT_SECRET: secret,
     })
     .parse(env);
   const origin = new URL(values.PUBLIC_ORIGIN);

@@ -74,10 +74,10 @@ export class InternalOrdersController {
     @Inject(OrderReader) private readonly reader: OrderReader,
   ) {}
 
-  /** Ticket chiede a chi spedire i biglietti. */
+  /** Notification chiede a chi mandare la conferma d'acquisto. */
   @Get('orders/:id/delivery-context')
   async delivery(@Headers('authorization') auth: string | undefined, @Param('id') id: string) {
-    await this.verifier.service(auth, 'eventflow-ticket-delivery', 'orders-delivery');
+    await this.verifier.service(auth, 'eventflow-notification', 'orders-delivery');
     return this.reader.deliveryContext(uuidParam(id));
   }
 

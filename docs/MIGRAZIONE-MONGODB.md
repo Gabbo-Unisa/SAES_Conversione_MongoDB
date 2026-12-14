@@ -778,13 +778,47 @@ Ticket di prima non annuncia gli ingressi: quelli registrati dopo la copia andre
 riavvio il container `secrets` aggiunge le chiavi nuove; il setup crea il database e la coda di
 Analytics e poi copia i dati. La vecchia coda `statistics` la tolgono Event e Analytics.
 
+## Passo 6b: Notification (fatto)
+
+Le email stanno in un servizio a sé, `notification`, con il suo database. Ticket non spedisce più.
+
+**Conferma d'acquisto** (UC-ACQ-03, 9a). Parte da `ordine.completato`, cioè quando i biglietti sono
+già emessi. Prima partiva da Ticket, all'emissione. Notification chiede a Order l'email di chi ha
+comprato.
+
+**Avvisi di variazione** (UC-EVT-02, 3a e 8a). Valgono solo per data, ora e luogo di un evento
+pubblicato. Titolo, descrizione, prezzi e posti non si avvisano.
+
+1. Event applica la modifica (dopo il controllo dei posti di Reservation) e mette in
+   `evento.modificato` i valori di prima e quelli nuovi.
+2. Notification chiede a Reservation chi ha una prenotazione attiva, un pagamento in corso o un
+   biglietto, e a Identity le loro email.
+3. Spedisce un'email per cliente, con tre ripetizioni se la posta non risponde. Se non rispondono
+   Reservation o Identity insiste per circa 40 minuti. Un avviso che parte in ritardo riporta
+   sempre i dati più recenti.
+4. Pubblica `avvisi.esito` (tutti, solo in parte, nessuno). Event lo salva e l'organizzatore lo vede
+   sulla scheda dell'evento. La modifica resta salvata in ogni caso.
+
+**Chiamate nuove tra servizi**, da aggiungere al diagramma: Notification → Order, → Reservation,
+→ Identity. Usano un gettone di servizio; il gateway non le inoltra. Sono chiamate e non messaggi
+perché le email dei clienti non devono girare su RabbitMQ né restare copiate in più database: in
+Notification l'indirizzo resta scritto solo finché l'avviso è da spedire.
+
+**Dati di prima.** Il setup, una volta sola (`scripts/notification-backfill.mjs`), copia la coda
+email di Ticket in Notification: quelle sospese partono, quelle già spedite non si ripetono. Gli
+altri ordini già completati si segnano come gestiti: non ricevono una seconda conferma. La coda di
+Notification si crea nel setup, prima che partano i servizi.
+
+**Aggiornare un sito già acceso.** `docker compose stop` e poi
+`docker compose up -d --build --remove-orphans`. Il container `secrets` aggiunge le chiavi nuove.
+
 ## Prossimi passi
 
 Ogni servizio si riscrive una volta sola: passaggio a MongoDB e allineamento alla traccia insieme.
 
 - **5.** Via PostgreSQL e Prisma: saltato per ora.
-- **6b.** Notification. **7.** Le Could che mancano. **8.** DevOps (Dockerfile per servizio,
-  Kubernetes, Jenkinsfile), anche in parallelo dopo il 4c.
+- **7.** Le Could che mancano. **8.** DevOps (Dockerfile per servizio, Kubernetes, Jenkinsfile),
+  anche in parallelo dopo il 4c.
 
 ## Da controllare
 

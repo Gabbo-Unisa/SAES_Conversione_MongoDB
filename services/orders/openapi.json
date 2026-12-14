@@ -225,7 +225,7 @@
     "/internal/orders/{id}/delivery-context": {
       "get": {
         "operationId": "getOrderDeliveryContext",
-        "description": "Solo per Ticket (eventflow-ticket-delivery, ruolo orders-delivery). L’API Gateway non la inoltra.",
+        "description": "Solo per Notification (eventflow-notification, ruolo orders-delivery). L’API Gateway non la inoltra.",
         "parameters": [
           {
             "name": "id",

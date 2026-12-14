@@ -13,6 +13,7 @@ import type { Db, MongoClient } from 'mongodb';
 import { createAuth, type Auth } from './auth';
 import type { IdentityConfig } from './config';
 import { AdminGuard, ManagerGuard } from './access';
+import { UserContactsController } from './contacts/contacts.controller';
 import { OrganizersController } from './organizers/organizers.controller';
 import { OrganizersService } from './organizers/organizers.service';
 import { StaffController } from './staff/staff.controller';
@@ -42,7 +43,7 @@ export class AppModule {
         HealthModule.forService('identity'),
         MongoModule.forService({ url: config.IDENTITY_MONGODB_URL, appName: 'identity' }),
       ],
-      controllers: [OrganizersController, StaffController],
+      controllers: [OrganizersController, StaffController, UserContactsController],
       providers: [
         IdentityReadiness,
         {

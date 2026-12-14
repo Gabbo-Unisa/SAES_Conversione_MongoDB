@@ -189,9 +189,9 @@ test('le chiamate interne sono solo di Order, e solo per il cliente giusto', asy
   const body = { orderId: randomUUID(), buyerSubject: made.subject };
   assert.equal((await service.request(path, undefined, 'POST', body)).status, 401);
   assert.equal((await service.request(path, made.token, 'POST', body)).status, 403);
-  const delivery = await service.identity.token('eventflow-ticket-delivery', {
+  const delivery = await service.identity.token('eventflow-notification', {
     aud: 'eventflow-reservations',
-    azp: 'eventflow-ticket-delivery',
+    azp: 'eventflow-notification',
     roles: ['orders-delivery'],
   });
   assert.equal((await service.request(path, delivery, 'POST', body)).status, 403);

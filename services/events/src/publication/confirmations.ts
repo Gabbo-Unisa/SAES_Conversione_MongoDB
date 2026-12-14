@@ -10,8 +10,34 @@ import {
 } from '@eventflow/event-contracts';
 import { PermanentMessageError } from '@eventflow/messaging';
 import { firstDelivery, runTransaction } from '@eventflow/mongo';
-import { collections, type EventDocument, type PublicationFields } from '../collections';
+import {
+  collections,
+  type EventDocument,
+  type PublicationFields,
+  type StoredConfiguration,
+} from '../collections';
 import { announceEvent } from '../events/announce';
+
+const whenWhere = (configuration: StoredConfiguration) => ({
+  startsAt: configuration.startsAt.toISOString(),
+  endsAt: configuration.endsAt.toISOString(),
+  timeZone: configuration.timeZone,
+  venueName: configuration.venueName,
+  city: configuration.city,
+  address: configuration.address,
+});
+
+/**
+ * UC-EVT-02, flusso 3a: data, ora e luogo di prima e di adesso, se ne è cambiato almeno uno. Titolo,
+ * descrizione, prezzi e posti non si avvisano.
+ */
+function changedWhenWhere(before: StoredConfiguration | null, after: StoredConfiguration) {
+  if (!before) return null;
+  const previous = whenWhere(before);
+  const current = whenWhere(after);
+  const fields = Object.keys(current) as (keyof typeof current)[];
+  return fields.some((field) => previous[field] !== current[field]) ? { previous, current } : null;
+}
 
 /**
  * Le risposte di Reservation alla messa in vendita di un evento: posti creati, posti rifiutati,
@@ -131,6 +157,7 @@ export class SaleConfirmations {
       const pending = await pendingLayouts.findOneAndDelete({ _id: event._id }, { session });
       if (!pending) throw new PermanentMessageError('Manca la disposizione dei posti da applicare');
       await layouts.replaceOne({ _id: event._id }, { layout: pending.layout }, { session });
+      const moved = changedWhenWhere(event.configuration, change.next.configuration);
       const updated = await events.findOneAndUpdate(
         { _id: event._id },
         {
@@ -138,13 +165,31 @@ export class SaleConfirmations {
             ...change.next,
             saleChange: { ...change, state: 'APPLIED', next: null },
             updatedAt: new Date(),
+            // Data, ora o luogo nuovi: partono gli avvisi, e l'esito di prima non vale più.
+            ...(moved
+              ? {
+                  changeAlert: {
+                    version: change.version,
+                    changedAt: new Date(),
+                    outcome: null,
+                    recipients: 0,
+                    sent: 0,
+                  },
+                }
+              : {}),
           },
           $inc: { revision: 1, announcedVersion: 1 },
         },
         { session, returnDocument: 'after' },
       );
       if (!updated) throw new PermanentMessageError('Evento sconosciuto');
-      await announceEvent(this.db, session, updated, EVENT_EVENTS.updated);
+      await announceEvent(
+        this.db,
+        session,
+        updated,
+        EVENT_EVENTS.updated,
+        moved ? { version: change.version, ...moved } : undefined,
+      );
     });
   }
 

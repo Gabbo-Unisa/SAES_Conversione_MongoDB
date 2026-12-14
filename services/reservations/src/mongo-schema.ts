@@ -190,6 +190,8 @@ export const reservationsSchema: SchemaDefinition = {
         key: { buyerSubject: 1, requestKey: 1 },
         options: { unique: true },
       },
+      // Gli avvisi di variazione (UC-EVT-02): chi ha prenotato o comprato un evento.
+      { name: 'reservations_holders', key: { eventId: 1, state: 1, createdAt: 1 } },
       // Il Timer: prenotazioni Attive scadute e pagamenti senza esito.
       { name: 'reservations_expiry', key: { state: 1, expiresAt: 1 } },
       { name: 'reservations_payment_deadline', key: { state: 1, 'payment.deadline': 1 } },

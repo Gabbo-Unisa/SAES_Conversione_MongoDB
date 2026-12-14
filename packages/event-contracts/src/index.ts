@@ -14,7 +14,15 @@ export const eventEnvelopeSchema = z.strictObject({
     .string()
     .regex(/^00-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$/)
     .optional(),
-  producer: z.enum(['events', 'reservations', 'orders', 'payments', 'tickets', 'identity']),
+  producer: z.enum([
+    'events',
+    'reservations',
+    'orders',
+    'payments',
+    'tickets',
+    'identity',
+    'notification',
+  ]),
   data: z.record(z.string(), z.json()),
 });
 
@@ -35,3 +43,4 @@ export * from './seat-map.js';
 export * from './cover.js';
 export * from './identity.js';
 export * from './events.js';
+export * from './notifications.js';
