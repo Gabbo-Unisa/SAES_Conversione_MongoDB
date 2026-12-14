@@ -22,7 +22,15 @@ type OrganizerEvent = Schemas['OrganizerEvent'];
 type Open = { section: EventSection | 'created'; event: OrganizerEvent } | { section: 'new' };
 
 /** Gli eventi dell'organizzatore, gestiti dal suo account (UC-EVT-01, 02, 03 e 04). */
-export function Events({ id, onOpenTeam }: { id: string; onOpenTeam: () => void }) {
+export function Events({
+  id,
+  onOpenTeam,
+  onOpenSales,
+}: {
+  id: string;
+  onOpenTeam: () => void;
+  onOpenSales: (eventId: string) => void;
+}) {
   const events = useQuery(eventListOptions(id));
   const [open, setOpen] = useState<Open | null>(null);
   const close = () => setOpen(null);
@@ -61,6 +69,7 @@ export function Events({ id, onOpenTeam }: { id: string; onOpenTeam: () => void 
             id={id}
             event={event}
             onOpen={(section) => setOpen({ section, event })}
+            onOpenSales={() => onOpenSales(event.id)}
           />
         ))}
       </div>
@@ -149,10 +158,12 @@ function EventCard({
   id,
   event,
   onOpen,
+  onOpenSales,
 }: {
   id: string;
   event: OrganizerEvent;
   onOpen: (section: EventSection) => void;
+  onOpenSales: () => void;
 }) {
   const { configuration } = event;
   const problem = categoryProblem(event);
@@ -186,6 +197,11 @@ function EventCard({
       <Button variant="secondary" onClick={() => onOpen('staff')}>
         Staff dell’evento
       </Button>
+      {event.publication?.state === 'PUBLISHED' && (
+        <Button variant="secondary" onClick={onOpenSales}>
+          Dati di vendita
+        </Button>
+      )}
       {event.state !== 'CONCLUSO' && (
         <>
           <Button variant="secondary" onClick={() => onOpen('cover')}>

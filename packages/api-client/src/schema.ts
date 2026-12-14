@@ -164,22 +164,6 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  '/api/v1/organizations/{id}/statistics': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get: operations['getSalesStatistics'];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
   '/api/v1/event-categories': {
     parameters: {
       query?: never;
@@ -875,6 +859,70 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/organizations/{id}/statistics': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['getSalesStatistics'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/admin/reports/platform': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['getPlatformReport'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/admin/reports/sales': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['getPlatformSales'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/admin/reports/events/{id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['getEventSales'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/admin/organizers': {
     parameters: {
       query?: never;
@@ -1050,57 +1098,6 @@ export interface components {
       attempt: number;
       /** @enum {string|null} */
       failureCode: 'SNAPSHOT_CONFLICT' | 'INVALID_SNAPSHOT' | 'INTERRUPTED' | null;
-    };
-    SalesMetrics: {
-      capacity: number;
-      soldSeats: number;
-      availableSeats: number;
-      orders: number;
-      tickets: number;
-      revenueMinor: number;
-      commissionMinor: number;
-      netMinor: number;
-    };
-    SalesEventStatistics: {
-      /** Format: uuid */
-      id: string;
-      title: string;
-      /** Format: date-time */
-      startsAt: string;
-      /** Format: date-time */
-      updatedAt: string | null;
-      capacity: number;
-      soldSeats: number;
-      availableSeats: number;
-      orders: number;
-      tickets: number;
-      revenueMinor: number;
-      commissionMinor: number;
-      netMinor: number;
-    };
-    SalesStatistics: {
-      /** @enum {string} */
-      currency: 'EUR';
-      /** Format: date */
-      from: string;
-      /** Format: date */
-      to: string;
-      /** Format: date-time */
-      asOf: string;
-      /** Format: date-time */
-      lastUpdatedAt: string | null;
-      totals: components['schemas']['SalesMetrics'];
-      events: components['schemas']['SalesEventStatistics'][];
-      series: {
-        /** Format: date */
-        date: string;
-        orders: number;
-        revenueMinor: number;
-      }[];
-      total: number;
-      page: number;
-      pageSize: number;
-      pages: number;
     };
     VenueMap: {
       /** @constant */
@@ -1915,6 +1912,148 @@ export interface components {
       page: number;
       pageSize: number;
     };
+    SalesMetrics: {
+      capacity: number;
+      soldSeats: number;
+      availableSeats: number;
+      orders: number;
+      tickets: number;
+      revenueMinor: number;
+      commissionMinor: number;
+      netMinor: number;
+    };
+    SalesEventStatistics: {
+      /** Format: uuid */
+      id: string;
+      title: string;
+      /** Format: date-time */
+      startsAt: string;
+      /** Format: date-time */
+      updatedAt: string | null;
+      capacity: number;
+      soldSeats: number;
+      availableSeats: number;
+      orders: number;
+      tickets: number;
+      revenueMinor: number;
+      commissionMinor: number;
+      netMinor: number;
+      share: number | null;
+    };
+    SalesStatistics: {
+      /** @enum {string} */
+      currency: 'EUR';
+      /** Format: date */
+      from: string;
+      /** Format: date */
+      to: string;
+      /** Format: date-time */
+      asOf: string;
+      /** Format: date-time */
+      lastUpdatedAt: string | null;
+      totals: components['schemas']['SalesMetrics'];
+      events: components['schemas']['SalesEventStatistics'][];
+      series: {
+        /** Format: date */
+        date: string;
+        orders: number;
+        revenueMinor: number;
+      }[];
+      total: number;
+      page: number;
+      pageSize: number;
+      pages: number;
+    };
+    PlatformCounts: {
+      events: number;
+      eventsByState: {
+        PUBBLICATO: number;
+        IN_CORSO: number;
+        CONCLUSO: number;
+      };
+      tickets: number;
+      entries: number;
+    };
+    PlatformOrganizer: {
+      /** Format: uuid */
+      id: string;
+      name: string;
+      events: number;
+      eventsByState: {
+        PUBBLICATO: number;
+        IN_CORSO: number;
+        CONCLUSO: number;
+      };
+      tickets: number;
+      entries: number;
+    };
+    PlatformEvent: {
+      /** Format: uuid */
+      id: string;
+      title: string;
+      /** Format: date-time */
+      startsAt: string;
+      /** @enum {string} */
+      state: 'PUBBLICATO' | 'IN_CORSO' | 'CONCLUSO';
+      tickets: number;
+      entries: number;
+    };
+    PlatformReport: {
+      /** Format: date-time */
+      asOf: string;
+      totals: components['schemas']['PlatformCounts'];
+      organizers: components['schemas']['PlatformOrganizer'][];
+      events: components['schemas']['PlatformEvent'][] | null;
+    };
+    PlatformMoney: {
+      orders: number;
+      tickets: number;
+      revenueMinor: number;
+      commissionMinor: number;
+      netMinor: number;
+    };
+    PlatformSalesOrganizer: {
+      /** Format: uuid */
+      id: string;
+      name: string;
+      orders: number;
+      tickets: number;
+      revenueMinor: number;
+      commissionMinor: number;
+      netMinor: number;
+    };
+    PlatformSalesEvent: {
+      /** Format: uuid */
+      id: string;
+      title: string;
+      share: number | null;
+      orders: number;
+      tickets: number;
+      revenueMinor: number;
+      commissionMinor: number;
+      netMinor: number;
+    };
+    PlatformSales: {
+      /** @enum {string} */
+      currency: 'EUR';
+      /** Format: date-time */
+      asOf: string;
+      totals: components['schemas']['PlatformMoney'];
+      organizers: components['schemas']['PlatformSalesOrganizer'][];
+      events: components['schemas']['PlatformSalesEvent'][] | null;
+    };
+    EventSales: {
+      /** @enum {string} */
+      currency: 'EUR';
+      /** Format: uuid */
+      eventId: string;
+      entries: number;
+      orders: number;
+      tickets: number;
+      revenueMinor: number;
+      commissionMinor: number;
+      netMinor: number;
+    };
     /** @description Credenziali temporanee, mostrate una sola volta. */
     TemporaryCredentials: {
       /** Format: email */
@@ -2475,43 +2614,6 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['Publication'];
-        };
-      };
-      /** @description Request failed */
-      default: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['ApiError'];
-        };
-      };
-    };
-  };
-  getSalesStatistics: {
-    parameters: {
-      query?: {
-        eventId?: string;
-        from?: string;
-        to?: string;
-        page?: number;
-        pageSize?: number;
-      };
-      header?: never;
-      path: {
-        id: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Success */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['SalesStatistics'];
         };
       };
       /** @description Request failed */
@@ -4102,6 +4204,141 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['EventTicketList'];
+        };
+      };
+      /** @description Request failed */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+    };
+  };
+  getSalesStatistics: {
+    parameters: {
+      query?: {
+        eventId?: string;
+        from?: string;
+        to?: string;
+        page?: number;
+        pageSize?: number;
+      };
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Success */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SalesStatistics'];
+        };
+      };
+      /** @description Request failed */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+    };
+  };
+  getPlatformReport: {
+    parameters: {
+      query?: {
+        organizerId?: string;
+        state?: ('PUBBLICATO' | 'IN_CORSO' | 'CONCLUSO')[];
+        from?: string;
+        to?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Success */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PlatformReport'];
+        };
+      };
+      /** @description Request failed */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+    };
+  };
+  getPlatformSales: {
+    parameters: {
+      query?: {
+        organizerId?: string;
+        from?: string;
+        to?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Success */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PlatformSales'];
+        };
+      };
+      /** @description Request failed */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+    };
+  };
+  getEventSales: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Success */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['EventSales'];
         };
       };
       /** @description Request failed */

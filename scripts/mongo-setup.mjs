@@ -27,6 +27,7 @@ const folders = {
   orders: 'services/orders',
   payments: 'services/payments',
   tickets: 'services/tickets',
+  analytics: 'services/analytics',
   bff: 'apps/bff',
 };
 const services = Object.keys(folders);

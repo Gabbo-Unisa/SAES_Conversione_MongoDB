@@ -13,11 +13,13 @@ const UNAVAILABLE = {
   ORDERS: 'Gli ordini non sono disponibili al momento. Riprova più tardi.',
   TICKETS: 'Staff e biglietti non sono disponibili al momento. Riprova più tardi.',
   RESERVATIONS: 'I posti venduti non sono disponibili al momento. Riprova più tardi.',
+  ANALYTICS: 'I cruscotti non sono disponibili al momento. Riprova più tardi.',
 };
 
 /**
  * Area di gestori e amministratore: eventi, categorie di evento e ricerca (Event), staff e
- * biglietti degli eventi (Ticket), ordini e commissione (Order), posti venduti (Reservation).
+ * biglietti degli eventi (Ticket), ordini e commissione (Order), posti venduti (Reservation),
+ * cruscotti (Analytics).
  * Passano solo le rotte di events.routes.ts.
  */
 @Controller('api/v1')
@@ -33,6 +35,7 @@ export class EventsController {
     'admin/events/{*path}',
     'admin/published-events',
     'admin/commission',
+    'admin/reports/{*path}',
   ])
   async forward(@Req() request: Request, @Res() response: Response) {
     const service = managementService(request.method, request.path);

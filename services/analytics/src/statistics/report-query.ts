@@ -13,6 +13,9 @@ export type StatisticsMetrics = {
   commissionMinor: number;
   netMinor: number;
 };
+/** La parte di un evento sulle vendite lorde del periodo; null se il totale è zero. */
+export const shareOf = (part: number, total: number) =>
+  total ? Math.round((part * 10_000) / total) / 100 : null;
 type StatisticsScope = {
   organizerId: string;
   eventId: string | undefined;
@@ -41,7 +44,7 @@ const latest = (dates: (Date | null | undefined)[]) =>
   dates.reduce<Date | null>((max, date) => (date && (!max || date > max) ? date : max), null);
 
 /**
- * Le tre letture usano una sessione «snapshot»: vedono tutte lo stesso istante del database, quindi
+ * Gli eventi sono quelli pubblicati. Le tre letture usano una sessione «snapshot»: vedono tutte lo stesso istante del database, quindi
  * i totali e il grafico giornaliero coincidono anche se nel frattempo arrivano nuovi ordini.
  */
 export async function readStatistics(db: Db, client: MongoClient, scope: StatisticsScope) {
@@ -49,18 +52,8 @@ export async function readStatistics(db: Db, client: MongoClient, scope: Statist
     const { organizerId, eventId, start, until, page, pageSize } = scope;
     const { events, completedOrders } = collections(db);
     const published = await events
-      .find(
-        {
-          organizerId,
-          'publication.state': 'PUBLISHED',
-          ...(eventId ? { _id: eventId } : {}),
-        },
-        {
-          session,
-          projection: { title: 1, 'configuration.startsAt': 1, 'listing.capacity': 1 },
-        },
-      )
-      .sort({ 'configuration.startsAt': -1, _id: 1 })
+      .find({ organizerId, ...(eventId ? { _id: eventId } : {}) }, { session })
+      .sort({ startsAt: -1, _id: 1 })
       .toArray();
     const ofOrganizer = { organizerId, ...(eventId ? { eventId } : {}) };
     const within = { $and: [{ $gte: ['$paidAt', start] }, { $lt: ['$paidAt', until] }] };
@@ -88,7 +81,14 @@ export async function readStatistics(db: Db, client: MongoClient, scope: Statist
     const daily = await completedOrders
       .aggregate<{ date: string; orders: number; revenueMinor: number }>(
         [
-          { $match: { ...ofOrganizer, paidAt: { $gte: start, $lt: until } } },
+          {
+            $match: {
+              organizerId,
+              // Solo gli eventi dei totali: il grafico e le somme dicono la stessa cosa.
+              eventId: { $in: published.map((event) => event._id) },
+              paidAt: { $gte: start, $lt: until },
+            },
+          },
           {
             $group: {
               _id: { $dateToString: { date: '$paidAt', format: '%Y-%m-%d' } },
@@ -105,15 +105,13 @@ export async function readStatistics(db: Db, client: MongoClient, scope: Statist
 
     const salesOf = new Map(sales.map((row) => [row._id, row]));
     const rows = published.map((event) => {
-      if (!event.configuration || !event.listing)
-        throw new Error(`Evento pubblicato senza dati: ${event._id}`);
       const sold = salesOf.get(event._id);
-      const { capacity } = event.listing;
+      const { capacity } = event;
       const soldSeats = sold?.soldSeats ?? 0;
       return {
         id: event._id,
         title: event.title,
-        startsAt: event.configuration.startsAt,
+        startsAt: event.startsAt,
         capacity,
         soldSeats,
         availableSeats: Math.max(0, capacity - soldSeats),
@@ -134,7 +132,9 @@ export async function readStatistics(db: Db, client: MongoClient, scope: Statist
         total: rows.length,
         updatedAt: latest(rows.map((row) => row.updatedAt)),
       },
-      rows: rows.slice((page - 1) * pageSize, page * pageSize),
+      rows: rows
+        .slice((page - 1) * pageSize, page * pageSize)
+        .map((row) => ({ ...row, share: shareOf(row.revenueMinor, totals.revenueMinor) })),
       daily,
     };
   });

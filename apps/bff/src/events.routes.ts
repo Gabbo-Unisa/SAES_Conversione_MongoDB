@@ -7,7 +7,6 @@ const routes: [string[], RegExp][] = [
   [['GET'], /^\/api\/v1\/organizations$/],
   [['GET'], new RegExp(`^${org}$`)],
   [['GET'], new RegExp(`^${org}/venues$`)],
-  [['GET'], new RegExp(`^${org}/statistics$`)],
   // Categorie di evento: elenco per i gestori e gestione per l'amministratore (UC-ADM-02).
   [['GET'], /^\/api\/v1\/event-categories$/],
   [['GET', 'POST'], /^\/api\/v1\/admin\/categories$/],
@@ -27,10 +26,15 @@ const routes: [string[], RegExp][] = [
   [['GET'], /^\/api\/v1\/events$/],
   [['GET'], new RegExp(`^/api/v1/events/${uuid}$`)],
 ];
-type Service = 'EVENTS' | 'ORDERS' | 'TICKETS' | 'RESERVATIONS';
+type Service = 'EVENTS' | 'ORDERS' | 'TICKETS' | 'RESERVATIONS' | 'ANALYTICS';
 const event = `${org}/events/${uuid}`;
 // Dati di altri servizi nelle stesse pagine di gestori e amministratore.
 const elsewhere: [Service, string[], RegExp][] = [
+  // I cruscotti: dell'organizzatore (UC-REP-02) e dell'amministratore (UC-REP-03, UC-REP-04,
+  // UC-ADM-04 flusso 6a).
+  ['ANALYTICS', ['GET'], new RegExp(`^${org}/statistics$`)],
+  ['ANALYTICS', ['GET'], /^\/api\/v1\/admin\/reports\/(?:platform|sales)$/],
+  ['ANALYTICS', ['GET'], new RegExp(`^/api/v1/admin/reports/events/${uuid}$`)],
   // Gli ordini dell'organizzatore (UC-REP-01) e la commissione della piattaforma (UC-ADM-03).
   ['ORDERS', ['GET'], new RegExp(`^${event}/orders$`)],
   ['ORDERS', ['GET', 'POST'], /^\/api\/v1\/admin\/commission$/],

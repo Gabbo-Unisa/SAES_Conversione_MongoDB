@@ -4,15 +4,18 @@ import { AdminCategories } from './admin-categories';
 import { AdminCommission } from './admin-commission';
 import { AdminEvents } from './admin-events';
 import { AdminOrganizers } from './admin-organizers';
+import { AdminPlatformReport, AdminSales } from './admin-reports';
 
 const sections = [
   { key: 'organizers', label: 'Organizzatori', content: <AdminOrganizers /> },
   { key: 'events', label: 'Eventi', content: <AdminEvents /> },
   { key: 'categories', label: 'Categorie di evento', content: <AdminCategories /> },
   { key: 'commission', label: 'Commissione', content: <AdminCommission /> },
+  { key: 'platform', label: 'Cruscotto', content: <AdminPlatformReport /> },
+  { key: 'sales', label: 'Vendite', content: <AdminSales /> },
 ] as const;
 
-/** Web Amministratore: organizzatori, eventi della piattaforma, categorie di evento e commissione. */
+/** Web Amministratore: organizzatori, eventi, categorie di evento, commissione e cruscotti. */
 export default function AdminPage() {
   const [active, setActive] = useState<(typeof sections)[number]['key']>('organizers');
   return (

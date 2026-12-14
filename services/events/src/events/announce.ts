@@ -36,6 +36,7 @@ export async function announceEvent(
       city: configuration.city,
       address: configuration.address,
     },
+    ...(event.listing ? { capacity: event.listing.capacity } : {}),
   }) as EventEnvelope['data'];
   await enqueue(db, session, message('events', eventType, event._id, event.announcedVersion, data));
 }

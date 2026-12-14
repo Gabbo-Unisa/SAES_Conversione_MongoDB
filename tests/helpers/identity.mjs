@@ -8,6 +8,7 @@ const SERVICES = [
   'eventflow-orders',
   'eventflow-payments',
   'eventflow-tickets',
+  'eventflow-analytics',
 ];
 
 export async function testIdentity() {

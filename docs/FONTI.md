@@ -15,7 +15,8 @@ questo file dice cosa è nostro e cosa è adattato da progetti open source.
 | `apps/bff` | `apps/bff` | API Gateway dell'architettura (BFF: backend for frontend) |
 | `apps/storefront` | `apps/storefront` | Sito dei clienti, Next.js |
 | `apps/organizer` | `apps/organizer` | Area organizzatori e staff, React + Vite |
-| `services/events` | `services/catalog` | Servizio Event (dal passo 4b; contiene ancora le statistiche, che andranno in Analytics) |
+| `services/events` | `services/catalog` | Servizio Event (dal passo 4b) |
+| `services/analytics` | `services/catalog/src/statistics` | Servizio Analytics (dal passo 6a). Non è l’`analytics` di EventFlow, tolto in Fase 0 |
 | `services/reservations`, `services/orders` | `services/booking` | Servizi Reservation e Order (dal passo 4c: Booking diviso in due) |
 | `services/payments` | `services/payments` | Servizio Payment (dal passo 4c su MongoDB, senza rimborsi) |
 | `services/tickets` | `services/tickets` | Diventerà ticket-service (più notification) |
@@ -400,3 +401,16 @@ I percorsi `services/booking/...` scritti nelle tabelle qui sopra non esistono p
 | `apps/storefront/app/tickets/*`, `booking/{ticket-list,my-ticket,ticket-status}.tsx` | nostri | Elenco dei biglietti e stato di ogni biglietto |
 | `apps/storefront/app/account.tsx` | EventFlow, modificato | Voce di menu «I miei biglietti» |
 | `apps/storefront/tests/my-ticket.test.mjs` | nostro | Riga dell'elenco: collegamento al dettaglio, mai il QR |
+
+### Passo 6a: Analytics
+
+| File | Origine | Note |
+|---|---|---|
+| `services/analytics/src/{consumer.ts,statistics/*}` | EventFlow (`catalog/src/statistics`), spostati da Event e modificati | Cruscotto del gestore, con la quota di ogni evento; ora ascolta anche eventi e ingressi |
+| `services/analytics/src/platform/*` | nostri | Cruscotti dell'amministratore (UC-REP-03, UC-REP-04, UC-ADM-04 6a) |
+| `services/analytics/src/{main,app.module,config,access,collections,mongo-schema,worker-providers}.ts` | nostri, sul modello degli altri servizi | Avvio, permessi, raccolte |
+| `scripts/analytics-backfill.mjs`, `services/analytics/src/declare-queue.ts` | nostri | Crea la coda di Analytics e copia una volta sola i dati di prima del passo 6a |
+| `packages/messaging/src/broker.ts` | EventFlow, modificato | `declare()` crea le code senza leggerle |
+| `apps/organizer/src/{admin-reports.tsx,report-format.ts}` | nostri | Pagine «Cruscotto» e «Vendite», dati di vendita di un evento |
+| `apps/organizer/src/{sales-statistics,events,organizations}.tsx` | EventFlow e nostri, modificati | Colonna della quota e apertura dalla scheda dell'evento |
+| `tests/analytics/*`, `tests/helpers/analytics-service.mjs` | nostri; `statistics` riscritto dai casi di EventFlow | Conteggi, filtri, permessi, copia una tantum |

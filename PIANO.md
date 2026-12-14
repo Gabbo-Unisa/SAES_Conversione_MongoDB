@@ -17,8 +17,9 @@ riscrive una volta sola: passaggio a MongoDB e allineamento alla traccia insieme
 | 4b | Event | Fatto, **da validare** | `a63717c` |
 | 4c, parti 1 e 2 | Reservation, Order e Payment su MongoDB | Fatto, **da validare** | `7119949` |
 | 4c, parte 3 | Commissione con storico, ricerca ordini, modifiche dopo la pubblicazione | Fatto, **da validare** | vedi `git log` |
-| 5 | Via PostgreSQL e Prisma | **Prossimo** | |
-| 6 | Notification e Analytics | Da fare | |
+| 5 | Via PostgreSQL e Prisma | **Saltato per ora** (scelta del 14/12) | |
+| 6a | Analytics | Fatto, **da validare** | vedi `git log` |
+| 6b | Notification | **Prossimo** | |
 | 7 | Requisiti Could che mancano | Da fare | |
 | 8 | DevOps | Da fare, anche in parallelo dopo il 4c | |
 
@@ -35,9 +36,10 @@ Fuori dai passi: zoom della mappa ed eventi di esempio (`282021f`).
 | Reservation | MongoDB |
 | Order | MongoDB |
 | Payment | MongoDB |
+| Analytics | MongoDB |
 
-Nessun servizio usa più PostgreSQL. Il container resta acceso fino al passo 5 perché contiene i dati
-vecchi, che il setup legge una volta sola per trasferirli.
+Nessun servizio usa più PostgreSQL. Il container resta acceso perché contiene i dati vecchi, tenuti
+come copia di sicurezza (il passo 5 è saltato). Il setup li ha letti una volta sola per trasferirli.
 
 ## Passi da fare
 
@@ -86,6 +88,10 @@ Parte 3, funzioni nuove:
 
 ### 5. Via PostgreSQL e Prisma
 
+Saltato per scelta del 14/12/2026: i dati vecchi restano come copia di sicurezza. Attenzione: è la
+fotografia di prima della migrazione, non un salvataggio dei dati di oggi, e
+`docker compose down -v` la cancella insieme a MongoDB. Si può fare più avanti.
+
 - [ ] Via il container di PostgreSQL e il suo volume, con tutti i vecchi database.
 - [ ] Via i trasferimenti una tantum (`import-catalog.ts` di Event, `import-booking.ts` di Reservation e
       Order, `import-payments.ts` di Payment) e le variabili `*_DATABASE_URL`. Prisma è già tolto.
@@ -94,8 +100,8 @@ Parte 3, funzioni nuove:
 
 - [ ] Notification come servizio a sé: email di conferma e avvisi quando un evento cambia. Oggi le
       email dei biglietti le manda Ticket.
-- [ ] Analytics come servizio a sé: cruscotti (UC-REP-02, UC-REP-03, UC-REP-04). Oggi le
-      statistiche stanno in Event.
+- [x] Analytics come servizio a sé: cruscotti (UC-REP-02, UC-REP-03, UC-REP-04) e dati di vendita
+      di un evento nella ricerca dell’amministratore (UC-ADM-04, 6a).
 
 ### 7. Requisiti Could che mancano
 
@@ -132,6 +138,11 @@ credenziali vere.
       solo database vuoti. Lo stesso vale per le raccolte `sales_*` di Event.
 - [ ] Prova con due account sullo stesso posto, da rifare sul sito nuovo.
 - [ ] Prova di Stripe con le chiavi di test vere.
+- [ ] Cruscotti: provare con l’accesso vero del gestore e dell’amministratore (le pagine sono state
+      guardate nel browser solo con dati inventati).
+- [ ] Cruscotti: i requisiti rimandano a un ritardo massimo «negli scenari degli attributi di
+      qualità», che nei documenti non c’è ancora: va scritto nell’Architecture Document.
+- [ ] In `events` resta la vecchia raccolta `completed_orders`: non la legge più nessuno.
 
 ## Come si chiude un passo
 

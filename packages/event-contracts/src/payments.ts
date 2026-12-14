@@ -5,7 +5,7 @@ import { ORDER_EVENTS } from './orders.js';
 import { eventCurrencySchema, orderTotalSchema } from './purchase.js';
 import { RESERVATION_EVENTS } from './reservations.js';
 import { saleRoutes } from './sales.js';
-import { statisticsEventTypes } from './statistics.js';
+import { analyticsEventTypes } from './statistics.js';
 import { TICKET_EVENTS } from './tickets.js';
 
 const subject = z.string().min(1).max(255);
@@ -59,5 +59,6 @@ export const commerceRoutes = {
   payments: [ORDER_EVENTS.cancelled],
   // Ticket: ordini da trasformare in biglietti, addetti (Identity) ed eventi (servizio Event).
   tickets: [ORDER_EVENTS.paid, ...staffEventTypes, ...eventEventTypes],
-  statistics: statisticsEventTypes,
+  // Analytics: eventi, organizzatori, ordini completati e ingressi, per i cruscotti.
+  analytics: analyticsEventTypes,
 };

@@ -1,8 +1,18 @@
 import { expect, test } from 'vitest';
 import { commerceRoutes } from '../src/index';
 
-test('i cruscotti ricevono solo gli ordini completati', () => {
-  expect(commerceRoutes.statistics).toEqual(['ordine.completato']);
+test('i cruscotti ricevono eventi, organizzatori, ordini completati e ingressi', () => {
+  expect(commerceRoutes.analytics).toEqual([
+    'evento.creato',
+    'evento.modificato',
+    'evento.pubblicato',
+    'organizzatore.registrato',
+    'organizzatore.modificato',
+    'ordine.completato',
+    'ingresso.registrato',
+  ]);
+  // Degli ordini contano solo quelli completati (traccia).
+  expect(commerceRoutes.analytics).not.toContain('ordine.pagato');
 });
 
 test('ogni messaggio dell’acquisto arriva al servizio che lo aspetta', () => {

@@ -58,6 +58,7 @@ test('area del gestore: ogni servizio riceve solo le rotte del suo contratto', (
     ['orders', 'ORDERS'],
     ['tickets', 'TICKETS'],
     ['reservations', 'RESERVATIONS'],
+    ['analytics', 'ANALYTICS'],
   ]) {
     const contract = JSON.parse(
       readFileSync(new URL(`../../../services/${folder}/openapi.json`, import.meta.url), 'utf8'),

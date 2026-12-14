@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Badge, Button, Dialog, EmptyState, Field, Loading, Select } from '@eventflow/ui';
 import type { paths } from '@eventflow/api-client';
+import { EventSales } from './admin-reports';
 import { api, unwrap } from './api';
 import { EventFacts, placeText } from './event-summary';
 import { ErrorMessage } from './feedback';
@@ -203,6 +204,7 @@ function PlatformEvent({ id }: { id: string }) {
       <EventFacts
         event={{ ...data, organizerName: data.organizer.name, categoryName: data.category.name }}
       />
+      <EventSales key={id} id={id} />
     </>
   );
 }

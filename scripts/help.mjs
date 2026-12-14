@@ -26,5 +26,5 @@ Runtime: Node.js 24.22.1, pnpm 10.34.9
 Storefront: http://127.0.0.1:18000
 Organizer: http://127.0.0.1:18000/organizer/
 Local demo credentials: work/local/demo-users.json (never committed)
-Backend health: http://127.0.0.1:4000/health/ready (services: 4001–4006)
+Backend health: http://127.0.0.1:4000/health/ready (services: 4001–4007)
 `);

@@ -10,6 +10,7 @@
     "payments": 4003,
     "tickets": 4004,
     "identity": 4005,
-    "orders": 4006
+    "orders": 4006,
+    "analytics": 4007
   }
 }

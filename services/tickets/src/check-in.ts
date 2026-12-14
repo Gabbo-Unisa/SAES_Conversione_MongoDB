@@ -1,7 +1,9 @@
 import { createHash } from 'node:crypto';
 import type { ClientSession, Db, MongoClient } from 'mongodb';
 import {
+  message,
   realtimeInvalidation,
+  TICKET_EVENTS,
   type CheckInInput,
   type CheckInResult,
   type TicketVerificationInput,
@@ -160,6 +162,17 @@ export class CheckIn {
       if (matchedCount !== 1) throw new Error('Il biglietto è cambiato durante la registrazione');
       // Il cliente vede subito il biglietto «Utilizzato».
       await enqueue(this.db, session, realtimeInvalidation('tickets', outcome.ticket.orderId));
+      // Per i cruscotti (Analytics): una volta sola, nella stessa transazione dell'ingresso.
+      await enqueue(
+        this.db,
+        session,
+        message('tickets', TICKET_EVENTS.entered, outcome.ticket._id, 1, {
+          ticketId: outcome.ticket._id,
+          eventId: outcome.ticket.eventId,
+          organizerId: outcome.ticket.organizerId,
+          enteredAt: now.toISOString(),
+        }),
+      );
       return reply('ADMITTED', now, {
         ticket: ticketView(outcome.ticket),
         entry: entryView(entry),

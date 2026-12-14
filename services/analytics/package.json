@@ -1,0 +1,26 @@
+{
+  "name": "@eventflow/analytics",
+  "version": "0.1.0-alpha.0",
+  "private": true,
+  "type": "commonjs",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "dev": "tsx watch src/main.ts",
+    "start": "node dist/main.js"
+  },
+  "dependencies": {
+    "@eventflow/event-contracts": "workspace:*",
+    "@eventflow/messaging": "workspace:*",
+    "@eventflow/mongo": "workspace:*",
+    "@eventflow/service-runtime": "workspace:*",
+    "@nestjs/common": "12.3.2",
+    "mongodb": "7.10.0",
+    "reflect-metadata": "0.2.2",
+    "rxjs": "7.8.2",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "tsx": "4.23.15"
+  }
+}

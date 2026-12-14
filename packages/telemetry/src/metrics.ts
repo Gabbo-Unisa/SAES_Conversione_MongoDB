@@ -22,7 +22,7 @@ const consumers = new Set([
   'orders',
   'payments',
   'tickets',
-  'statistics',
+  'analytics',
   'realtime',
 ]);
 

@@ -21,8 +21,6 @@ import { SaleConfirmations } from './publication/confirmations';
 import { PublicationController } from './publication/publication.controller';
 import { PublicationService } from './publication/publication.service';
 import { StaleChanges } from './publication/stale-changes';
-import { StatisticsController } from './statistics/controller';
-import { StatisticsReport } from './statistics/report';
 import { UserGuard } from './user.guard';
 import { eventsBrokerReadiness, eventsWorkerProviders } from './worker-providers';
 
@@ -61,7 +59,6 @@ export class AppModule {
               CoverController,
               PublicCoverController,
               PublicationController,
-              StatisticsController,
               CategoryController,
               AdminCategoryController,
               PlatformEventsController,
@@ -78,7 +75,6 @@ export class AppModule {
         withDatabase(CategoryService),
         withDatabase(PublicationService),
         withDatabase(SaleConfirmations),
-        withDatabase(StatisticsReport),
         {
           provide: StaleChanges,
           inject: [MONGO_DATABASE, MONGO_CLIENT],

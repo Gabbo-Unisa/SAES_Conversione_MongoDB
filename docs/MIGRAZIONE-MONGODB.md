@@ -754,13 +754,37 @@ prenotare e prima di pagare; biglietto gratuito. Sul sito `http://localhost:8081
 messo in vendita prima di questo passo.
 **Da provare:** Stripe con le chiavi di test vere.
 
+## Passo 6a: Analytics (fatto)
+
+I cruscotti stanno in un servizio a sé, `analytics`, con il suo database. Event non calcola più le
+statistiche. Il passo 5 è saltato: PostgreSQL resta come copia di sicurezza.
+
+**Da dove arrivano i dati.** Analytics non legge i database degli altri: ascolta i messaggi e tiene
+la sua copia. `evento.creato`, `evento.modificato` e `evento.pubblicato` (salva solo gli eventi
+pubblicati; `evento.*` ora porta anche la capienza), `organizzatore.registrato` e
+`organizzatore.modificato`, `ordine.completato`, `ingresso.registrato`. Quest'ultimo è nuovo: Ticket
+lo pubblica nella stessa transazione dell'ingresso, una volta sola per biglietto.
+
+**Indirizzi.** `GET /api/v1/organizations/{id}/statistics` passa da Event ad Analytics. Nuovi, solo
+per l'amministratore: `GET /api/v1/admin/reports/platform`, `/sales` ed `/events/{id}`.
+
+**Dati di prima.** Il setup, una volta sola (`scripts/analytics-backfill.mjs`), copia in Analytics
+organizzatori, eventi pubblicati, ordini completati e ingressi. È l'unico punto che legge i database
+di più servizi: gira all'installazione con la password di amministrazione, non fa parte dei servizi.
+
+**Aggiornare un sito già acceso.** Prima si ferma, poi si riavvia:
+`docker compose stop` e `docker compose up -d --build --remove-orphans`. Va fermato perché il
+Ticket di prima non annuncia gli ingressi: quelli registrati dopo la copia andrebbero persi. Al
+riavvio il container `secrets` aggiunge le chiavi nuove; il setup crea il database e la coda di
+Analytics e poi copia i dati. La vecchia coda `statistics` la tolgono Event e Analytics.
+
 ## Prossimi passi
 
 Ogni servizio si riscrive una volta sola: passaggio a MongoDB e allineamento alla traccia insieme.
 
-- **5.** Via PostgreSQL e Prisma.
-- **6.** Notification e Analytics. **7.** Le Could che mancano. **8.** DevOps (Dockerfile per
-  servizio, Kubernetes, Jenkinsfile), anche in parallelo dopo il 4c.
+- **5.** Via PostgreSQL e Prisma: saltato per ora.
+- **6b.** Notification. **7.** Le Could che mancano. **8.** DevOps (Dockerfile per servizio,
+  Kubernetes, Jenkinsfile), anche in parallelo dopo il 4c.
 
 ## Da controllare
 

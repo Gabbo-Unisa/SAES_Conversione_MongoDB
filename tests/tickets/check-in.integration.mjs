@@ -72,8 +72,21 @@ test('otto addetti sullo stesso biglietto: un solo ingresso, gli altri vedono qu
     'envelope.data.id': orderId,
   });
   assert.equal(hints, 2);
+  // Un solo annuncio per Analytics, con i dati del biglietto entrato e senza il suo codice.
+  assert.deepEqual(await announced(ticket.id), [
+    { ticketId: ticket.id, eventId, organizerId, enteredAt: results[winner].entry.at },
+  ]);
   assert.ok(!JSON.stringify(stored).includes(ticket.credential));
 });
+
+/** Gli annunci ingresso.registrato di un biglietto, come li legge Analytics. */
+async function announced(ticketId) {
+  const rows = await fixture.db
+    .collection('outbox')
+    .find({ 'envelope.eventType': 'ingresso.registrato', 'envelope.aggregateId': ticketId })
+    .toArray();
+  return rows.map((row) => row.envelope.data);
+}
 
 test('la stessa richiesta ripetuta riceve l’esito originale, segnalato come recuperato', async () => {
   const { eventId, person, ticket, organizerId } = await scene();
@@ -91,6 +104,8 @@ test('la stessa richiesta ripetuta riceve l’esito originale, segnalato come re
   assert.deepEqual(again.ticket, results[0].ticket);
   assert.deepEqual(again.entry, results[0].entry);
   assert.equal((await tickets().findOne({ _id: ticket.id })).entry.requestId, first.requestId);
+  // Le risposte «recuperate» non annunciano un secondo ingresso.
+  assert.equal((await announced(ticket.id)).length, 1);
 
   // Lo stesso codice di richiesta non vale per un altro addetto né per un altro biglietto.
   const other = await w.staff(organizerId);

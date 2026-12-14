@@ -667,3 +667,17 @@ footer {
 .order-search .ef-field {
   margin-bottom: 0;
 }
+
+/* UC-REP-03: la scelta degli stati nei filtri del cruscotto. */
+.state-filter {
+  display: grid;
+  gap: 6px;
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.state-filter label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}

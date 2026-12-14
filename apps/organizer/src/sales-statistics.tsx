@@ -5,6 +5,7 @@ import { DISPLAY_LOCALE, formatMoney } from '@eventflow/ui/format';
 import { api, unwrap, type Schemas } from './api';
 import { eventListOptions } from './event-queries';
 import { ErrorMessage } from './feedback';
+import { formatShare } from './report-format';
 
 const SALES_REPORT_POLL_INTERVAL_MS = 30_000;
 
@@ -71,8 +72,9 @@ function SalesChart({ series, currency }: Pick<Report, 'series' | 'currency'>) {
   );
 }
 
-export function SalesStatistics({ id }: { id: string }) {
-  const [draft, setDraft] = useState({ from: '', to: '', eventId: '' });
+export function SalesStatistics({ id, eventId = '' }: { id: string; eventId?: string }) {
+  // UC-REP-02, flusso 1a: aperto dalla scheda di un evento, il filtro parte da quell’evento.
+  const [draft, setDraft] = useState({ from: '', to: '', eventId });
   const [filters, setFilters] = useState({ ...draft, page: 1 });
   const events = useQuery(eventListOptions(id));
   const report = useQuery({
@@ -194,6 +196,9 @@ export function SalesStatistics({ id }: { id: string }) {
                 </div>
               ))}
             </dl>
+            {data.totals.orders === 0 && (
+              <p className="notice">Non risultano ordini completati per i filtri impostati.</p>
+            )}
             <SalesChart series={data.series} currency={data.currency} />
             {data.total === 0 ? (
               <EmptyState title="Ancora nessun evento pubblicato">
@@ -217,6 +222,7 @@ export function SalesStatistics({ id }: { id: string }) {
                       <th scope="col">Vendite lorde</th>
                       <th scope="col">Commissioni</th>
                       <th scope="col">Ricavo netto</th>
+                      <th scope="col">Quota delle vendite</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -229,6 +235,7 @@ export function SalesStatistics({ id }: { id: string }) {
                         <td>{formatMoney(event.revenueMinor, data.currency)}</td>
                         <td>{formatMoney(event.commissionMinor, data.currency)}</td>
                         <td>{formatMoney(event.netMinor, data.currency)}</td>
+                        <td>{formatShare(event.share)}</td>
                       </tr>
                     ))}
                   </tbody>

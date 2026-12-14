@@ -220,6 +220,8 @@ services:
         node --env-file=/config/.env services/reservations/dist/import-booking.js &&
         node --env-file=/config/.env services/orders/dist/import-booking.js &&
         node --env-file=/config/.env services/payments/dist/import-payments.js &&
+        node --env-file=/config/.env services/analytics/dist/declare-queue.js &&
+        node --env-file=/config/.env scripts/analytics-backfill.mjs &&
         node --env-file=/config/.env services/identity/dist/seed.js
     environment:
       # Aliquota per gli ordini trasferiti da Booking, che non avevano una commissione.
@@ -231,6 +233,8 @@ services:
       mongo1: { condition: service_healthy }
       mongo2: { condition: service_healthy }
       mongo3: { condition: service_healthy }
+      # Per creare la coda di Analytics prima di copiarne i dati.
+      rabbitmq: { condition: service_healthy }
     restart: 'no'
 
   # 4. Microservizi: ognuno nel suo container, con il suo database.
@@ -308,6 +312,16 @@ services:
     environment:
       HEALTH_PORT: '4004'
       ADMISSION_LEAD_MINUTES: ${ADMISSION_LEAD_MINUTES:-120}
+
+  # Analytics: i cruscotti dell'organizzatore e dell'amministratore. Riceve i dati con i messaggi.
+  analytics:
+    <<: *app
+    working_dir: /app/services/analytics
+    command: ['node', '--env-file=/config/.env', 'dist/main.js']
+    depends_on: *ready
+    healthcheck: *health
+    environment:
+      HEALTH_PORT: '4007'
 
   # Identity: account, accesso e registrazione (Better Auth), token degli utenti e dei servizi.
   identity:
@@ -481,8 +495,8 @@ services:
         tests/tickets/*.integration.mjs
 
   # Test del servizio Event (passo 4b): categorie di evento, bozze, pubblicazione, stati
-  # automatici, catalogo, ricerca dell'amministratore, locandine, statistiche e trasferimento del
-  # vecchio catalogo. Non parte con `up`:
+  # automatici, catalogo, ricerca dell'amministratore, locandine e trasferimento del vecchio
+  # catalogo. Non parte con `up`:
   #   docker compose run --rm test-events
   # Ogni file usa un database MongoDB temporaneo e code RabbitMQ separate, cancellati alla fine.
   test-events:
@@ -500,6 +514,24 @@ services:
         export MONGO_ROOT_PASSWORD="$$(node -p "require('/config/secrets.json').MONGO_ROOT_PASSWORD")" &&
         node --env-file=/config/.env --test --test-concurrency=1 --test-timeout=120000
         tests/events/*.integration.mjs
+
+  # Test del servizio Analytics (passo 6a): cruscotti dell'organizzatore e dell'amministratore,
+  # messaggi ripetuti o fuori ordine e travaso dei dati di prima. Non parte con `up`:
+  #   docker compose run --rm test-analytics
+  # Ogni file usa database MongoDB temporanei, cancellati alla fine.
+  test-analytics:
+    image: ${SAES_IMAGE:-saes-ops:latest}
+    profiles: ['test']
+    init: true
+    volumes:
+      - config:/config:ro
+    depends_on: *ready
+    entrypoint: ['sh', '-c']
+    command:
+      - >-
+        export MONGO_ROOT_PASSWORD="$$(node -p "require('/config/secrets.json').MONGO_ROOT_PASSWORD")" &&
+        node --env-file=/config/.env --test --test-concurrency=1 --test-timeout=120000
+        tests/analytics/*.integration.mjs
 
   # Test della messa in vendita con i servizi veri: Event e Reservation insieme, con guasti,
   # messaggi persi e ripetuti. Non parte con `up`: si lancia a mano il servizio

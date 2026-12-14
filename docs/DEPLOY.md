@@ -24,11 +24,12 @@ fermano; `stripe` resta acceso solo se hai configurato Stripe (vedi la sezione 6
 | `stripe-secret` | Chiede a Stripe il segreto dei webhook, se Stripe è configurato; poi si ferma |
 | `setup` | Prepara MongoDB, trasferisce i dati dei vecchi database la prima volta, crea le categorie di evento iniziali, il primo amministratore e gli account di prova; poi si ferma |
 | `identity` | Account, accesso, registrazione e accesso con Google (Better Auth), token per i servizi |
-| `events` | Eventi, luoghi, categorie di evento, catalogo pubblico e, per ora, statistiche di vendita |
+| `events` | Eventi, luoghi, categorie di evento e catalogo pubblico |
 | `reservations` | Posti in vendita, prenotazioni e scadenze |
 | `orders` | Ordini, commissione e regia dell'acquisto |
 | `payments` | Pagamento simulato, oppure Stripe in modalità test |
 | `tickets` | Biglietti con QR, staff degli eventi, ingressi ed email dei biglietti |
+| `analytics` | Cruscotti di organizzatori e amministratore |
 | `bff` | L'API Gateway dell'architettura: sessioni, token, smistamento, limiti di richieste e aggiornamenti in tempo reale (contatori su MongoDB) |
 | `storefront` | Sito dei clienti (Next.js) |
 | `organizer` | Area di organizzatori e staff (React + Vite) |
@@ -260,10 +261,10 @@ docker compose run --rm --no-deps test-concorrenza
   in `compose.yaml` ma non parte con `up`: si lancia solo così.
 - `--rm` cancella il container alla fine.
 - `--no-deps` non riavvia gli altri servizi: devono essere già in esecuzione.
-- Alla fine deve stampare `pass 14` e `fail 0`. I test usano database MongoDB temporanei e
+- Alla fine deve stampare `pass 15` e `fail 0`. I test usano database MongoDB temporanei e
   code RabbitMQ separate: i dati del sito non vengono toccati.
 
-Cosa controllano i 14 test (8 sulle prenotazioni, 6 sugli ingressi):
+Cosa controllano i 15 test (9 sulle prenotazioni, 6 sugli ingressi):
 
 - 100 clienti chiedono nello stesso istante l'ultimo posto, divisi tra due copie del servizio di
   prenotazione: uno solo lo ottiene, gli altri 99 ricevono "posti non disponibili";
@@ -288,6 +289,7 @@ Cosa controllano i 14 test (8 sulle prenotazioni, 6 sugli ingressi):
 ```bash
 docker compose run --rm test-mongo
 docker compose run --rm test-events
+docker compose run --rm test-analytics
 docker compose run --rm test-pubblicazione
 docker compose run --rm test-acquisto
 docker compose run --rm test-tickets
@@ -298,7 +300,9 @@ docker compose run --rm test-realtime
 - `test-mongo` controlla il replica set di MongoDB, l'isolamento dei database dei servizi,
   transazioni, outbox e inbox.
 - `test-events` controlla Event: categorie, bozze, pubblicazione, stati automatici, catalogo, ricerca
-  dell'amministratore, locandine, statistiche e trasferimento del vecchio catalogo.
+  dell'amministratore, locandine e trasferimento del vecchio catalogo.
+- `test-analytics` controlla i cruscotti: conteggi, quote, filtri, permessi e la copia una tantum dei
+  dati di prima.
 - `test-pubblicazione` controlla Event e Reservation insieme: guasti, messaggi persi e ripetuti, mappa
   dei posti uguale nei due servizi.
 - `test-acquisto` controlla l'acquisto: prenotazioni e scadenze, ordini, pagamento simulato, Stripe
@@ -353,6 +357,9 @@ docker compose up -d --build --remove-orphans
   Il setup riapplica le migrazioni nuove.
 - `--remove-orphans` ferma e toglie i container dei servizi che non sono più in `compose.yaml`
   (per esempio `redis`, tolto nella migrazione a MongoDB). I volumi restano.
+- La prima volta che aggiorni a una versione con Analytics, prima di `up` lancia
+  `docker compose stop`, che ferma i container senza cancellare niente: così non va perso nessun
+  ingresso tra la copia dei dati e l'avvio dei servizi nuovi.
 
 ```bash
 docker compose down -v

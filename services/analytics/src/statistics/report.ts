@@ -13,7 +13,10 @@ const MAX_STATISTICS_PAGE_SIZE = 50;
 const DEFAULT_STATISTICS_PAGE_SIZE = 20;
 
 const querySchema = z.strictObject({
-  eventId: z.uuid().optional(),
+  eventId: z
+    .uuid()
+    .transform((value) => value.toLowerCase())
+    .optional(),
   from: z.iso.date().optional(),
   to: z.iso.date().optional(),
   page: z.coerce.number().int().min(1).max(MAX_STATISTICS_PAGE).default(1),
@@ -91,6 +94,7 @@ function reportResponse(
       title: row.title,
       startsAt: row.startsAt.toISOString(),
       updatedAt: row.updatedAt?.toISOString() ?? null,
+      share: row.share,
       ...metrics(row),
     })),
     series,
@@ -101,7 +105,7 @@ function reportResponse(
   };
 }
 
-/** Dati di vendita degli eventi pubblicati di un organizzatore. */
+/** Dati di vendita degli eventi pubblicati di un organizzatore (UC-REP-02). */
 export class StatisticsReport {
   constructor(
     private readonly db: Db,
@@ -122,7 +126,11 @@ export class StatisticsReport {
       pageSize: query.pageSize,
     });
     if (query.eventId && !data.summary.total)
-      throw new ApiError(404, 'NOT_FOUND', 'Evento pubblicato non trovato.');
+      throw new ApiError(
+        404,
+        'NOT_FOUND',
+        'Non ci sono dati per questo evento. Se l’hai appena pubblicato, riprova tra poco.',
+      );
     return reportResponse(query, period, now, data);
   }
 }

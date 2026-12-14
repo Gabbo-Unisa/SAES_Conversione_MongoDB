@@ -220,23 +220,6 @@ export const eventsSchema: SchemaDefinition = {
       { name: 'retries_attempt', key: { eventId: 1, attempt: 1 }, options: { unique: true } },
     ],
   },
-  completed_orders: {
-    validator: {
-      $jsonSchema: exact({
-        _id: uuid,
-        eventId: uuid,
-        organizerId: uuid,
-        ticketCount: integer(1),
-        currency: { enum: ['EUR'] },
-        totalMinor: integer(0),
-        commissionMinor: integer(0),
-        netMinor: integer(0),
-        paidAt: date,
-        recordedAt: date,
-      }),
-    },
-    indexes: [{ name: 'completed_orders_event', key: { organizerId: 1, eventId: 1, paidAt: 1 } }],
-  },
   backfills: {
     validator: { $jsonSchema: exact({ _id: text(60), doneAt: date, count: integer(0) }) },
     indexes: [],

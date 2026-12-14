@@ -561,63 +561,6 @@
         }
       }
     },
-    "/api/v1/organizations/{id}/statistics": {
-      "get": {
-        "operationId": "getSalesStatistics",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": { "type": "string", "format": "uuid" }
-          },
-          {
-            "name": "eventId",
-            "in": "query",
-            "required": false,
-            "schema": { "type": "string", "format": "uuid" }
-          },
-          {
-            "name": "from",
-            "in": "query",
-            "required": false,
-            "schema": { "type": "string", "format": "date" }
-          },
-          {
-            "name": "to",
-            "in": "query",
-            "required": false,
-            "schema": { "type": "string", "format": "date" }
-          },
-          {
-            "name": "page",
-            "in": "query",
-            "required": false,
-            "schema": { "type": "integer", "minimum": 1, "maximum": 1000 }
-          },
-          {
-            "name": "pageSize",
-            "in": "query",
-            "required": false,
-            "schema": { "type": "integer", "minimum": 1, "maximum": 50 }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": { "schema": { "$ref": "#/components/schemas/SalesStatistics" } }
-            }
-          },
-          "default": {
-            "description": "Request failed",
-            "content": {
-              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/event-categories": {
       "get": {
         "operationId": "listActiveCategories",
@@ -2306,6 +2249,177 @@
         }
       }
     },
+    "/api/v1/organizations/{id}/statistics": {
+      "get": {
+        "operationId": "getSalesStatistics",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "name": "eventId",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "format": "date" }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "format": "date" }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "minimum": 1, "maximum": 1000 }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "minimum": 1, "maximum": 50 }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/SalesStatistics" } }
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/reports/platform": {
+      "get": {
+        "operationId": "getPlatformReport",
+        "parameters": [
+          {
+            "name": "organizerId",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": { "type": "string", "enum": ["PUBBLICATO", "IN_CORSO", "CONCLUSO"] }
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "format": "date" }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "format": "date" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/PlatformReport" } }
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/reports/sales": {
+      "get": {
+        "operationId": "getPlatformSales",
+        "parameters": [
+          {
+            "name": "organizerId",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "format": "date" }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "format": "date" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/PlatformSales" } }
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/reports/events/{id}": {
+      "get": {
+        "operationId": "getEventSales",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/EventSales" } }
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/organizers": {
       "get": {
         "operationId": "listOrganizers",
@@ -2692,109 +2806,6 @@
             "enum": ["SNAPSHOT_CONFLICT", "INVALID_SNAPSHOT", "INTERRUPTED", null]
           }
         },
-        "additionalProperties": false
-      },
-      "SalesMetrics": {
-        "type": "object",
-        "properties": {
-          "capacity": { "type": "integer", "minimum": 0 },
-          "soldSeats": { "type": "integer", "minimum": 0 },
-          "availableSeats": { "type": "integer", "minimum": 0 },
-          "orders": { "type": "integer", "minimum": 0 },
-          "tickets": { "type": "integer", "minimum": 0 },
-          "revenueMinor": { "type": "integer", "minimum": 0 },
-          "commissionMinor": { "type": "integer", "minimum": 0 },
-          "netMinor": { "type": "integer", "minimum": 0 }
-        },
-        "required": [
-          "capacity",
-          "soldSeats",
-          "availableSeats",
-          "orders",
-          "tickets",
-          "revenueMinor",
-          "commissionMinor",
-          "netMinor"
-        ],
-        "additionalProperties": false
-      },
-      "SalesEventStatistics": {
-        "type": "object",
-        "properties": {
-          "id": { "type": "string", "format": "uuid" },
-          "title": { "type": "string" },
-          "startsAt": { "type": "string", "format": "date-time" },
-          "updatedAt": { "type": ["string", "null"], "format": "date-time" },
-          "capacity": { "type": "integer", "minimum": 0 },
-          "soldSeats": { "type": "integer", "minimum": 0 },
-          "availableSeats": { "type": "integer", "minimum": 0 },
-          "orders": { "type": "integer", "minimum": 0 },
-          "tickets": { "type": "integer", "minimum": 0 },
-          "revenueMinor": { "type": "integer", "minimum": 0 },
-          "commissionMinor": { "type": "integer", "minimum": 0 },
-          "netMinor": { "type": "integer", "minimum": 0 }
-        },
-        "required": [
-          "id",
-          "title",
-          "startsAt",
-          "updatedAt",
-          "capacity",
-          "soldSeats",
-          "availableSeats",
-          "orders",
-          "tickets",
-          "revenueMinor",
-          "commissionMinor",
-          "netMinor"
-        ],
-        "additionalProperties": false
-      },
-      "SalesStatistics": {
-        "type": "object",
-        "properties": {
-          "currency": { "type": "string", "enum": ["EUR"] },
-          "from": { "type": "string", "format": "date" },
-          "to": { "type": "string", "format": "date" },
-          "asOf": { "type": "string", "format": "date-time" },
-          "lastUpdatedAt": { "type": ["string", "null"], "format": "date-time" },
-          "totals": { "$ref": "#/components/schemas/SalesMetrics" },
-          "events": {
-            "type": "array",
-            "items": { "$ref": "#/components/schemas/SalesEventStatistics" }
-          },
-          "series": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "date": { "type": "string", "format": "date" },
-                "orders": { "type": "integer", "minimum": 0 },
-                "revenueMinor": { "type": "integer", "minimum": 0 }
-              },
-              "required": ["date", "orders", "revenueMinor"],
-              "additionalProperties": false
-            }
-          },
-          "total": { "type": "integer", "minimum": 0 },
-          "page": { "type": "integer" },
-          "pageSize": { "type": "integer" },
-          "pages": { "type": "integer", "minimum": 0 }
-        },
-        "required": [
-          "currency",
-          "from",
-          "to",
-          "asOf",
-          "lastUpdatedAt",
-          "totals",
-          "events",
-          "series",
-          "total",
-          "page",
-          "pageSize",
-          "pages"
-        ],
         "additionalProperties": false
       },
       "VenueMap": {
@@ -4345,6 +4356,287 @@
           "page": { "type": "integer", "minimum": 1 },
           "pageSize": { "type": "integer", "minimum": 1 }
         }
+      },
+      "SalesMetrics": {
+        "type": "object",
+        "properties": {
+          "capacity": { "type": "integer", "minimum": 0 },
+          "soldSeats": { "type": "integer", "minimum": 0 },
+          "availableSeats": { "type": "integer", "minimum": 0 },
+          "orders": { "type": "integer", "minimum": 0 },
+          "tickets": { "type": "integer", "minimum": 0 },
+          "revenueMinor": { "type": "integer", "minimum": 0 },
+          "commissionMinor": { "type": "integer", "minimum": 0 },
+          "netMinor": { "type": "integer", "minimum": 0 }
+        },
+        "required": [
+          "capacity",
+          "soldSeats",
+          "availableSeats",
+          "orders",
+          "tickets",
+          "revenueMinor",
+          "commissionMinor",
+          "netMinor"
+        ],
+        "additionalProperties": false
+      },
+      "SalesEventStatistics": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "title": { "type": "string" },
+          "startsAt": { "type": "string", "format": "date-time" },
+          "updatedAt": { "type": ["string", "null"], "format": "date-time" },
+          "capacity": { "type": "integer", "minimum": 0 },
+          "soldSeats": { "type": "integer", "minimum": 0 },
+          "availableSeats": { "type": "integer", "minimum": 0 },
+          "orders": { "type": "integer", "minimum": 0 },
+          "tickets": { "type": "integer", "minimum": 0 },
+          "revenueMinor": { "type": "integer", "minimum": 0 },
+          "commissionMinor": { "type": "integer", "minimum": 0 },
+          "netMinor": { "type": "integer", "minimum": 0 },
+          "share": { "type": ["number", "null"] }
+        },
+        "required": [
+          "id",
+          "title",
+          "startsAt",
+          "updatedAt",
+          "capacity",
+          "soldSeats",
+          "availableSeats",
+          "orders",
+          "tickets",
+          "revenueMinor",
+          "commissionMinor",
+          "netMinor",
+          "share"
+        ],
+        "additionalProperties": false
+      },
+      "SalesStatistics": {
+        "type": "object",
+        "properties": {
+          "currency": { "type": "string", "enum": ["EUR"] },
+          "from": { "type": "string", "format": "date" },
+          "to": { "type": "string", "format": "date" },
+          "asOf": { "type": "string", "format": "date-time" },
+          "lastUpdatedAt": { "type": ["string", "null"], "format": "date-time" },
+          "totals": { "$ref": "#/components/schemas/SalesMetrics" },
+          "events": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/SalesEventStatistics" }
+          },
+          "series": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "date": { "type": "string", "format": "date" },
+                "orders": { "type": "integer", "minimum": 0 },
+                "revenueMinor": { "type": "integer", "minimum": 0 }
+              },
+              "required": ["date", "orders", "revenueMinor"],
+              "additionalProperties": false
+            }
+          },
+          "total": { "type": "integer", "minimum": 0 },
+          "page": { "type": "integer" },
+          "pageSize": { "type": "integer" },
+          "pages": { "type": "integer", "minimum": 0 }
+        },
+        "required": [
+          "currency",
+          "from",
+          "to",
+          "asOf",
+          "lastUpdatedAt",
+          "totals",
+          "events",
+          "series",
+          "total",
+          "page",
+          "pageSize",
+          "pages"
+        ],
+        "additionalProperties": false
+      },
+      "PlatformCounts": {
+        "type": "object",
+        "properties": {
+          "events": { "type": "integer", "minimum": 0 },
+          "eventsByState": {
+            "type": "object",
+            "properties": {
+              "PUBBLICATO": { "type": "integer", "minimum": 0 },
+              "IN_CORSO": { "type": "integer", "minimum": 0 },
+              "CONCLUSO": { "type": "integer", "minimum": 0 }
+            },
+            "required": ["PUBBLICATO", "IN_CORSO", "CONCLUSO"],
+            "additionalProperties": false
+          },
+          "tickets": { "type": "integer", "minimum": 0 },
+          "entries": { "type": "integer", "minimum": 0 }
+        },
+        "required": ["events", "eventsByState", "tickets", "entries"],
+        "additionalProperties": false
+      },
+      "PlatformOrganizer": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "name": { "type": "string" },
+          "events": { "type": "integer", "minimum": 0 },
+          "eventsByState": {
+            "type": "object",
+            "properties": {
+              "PUBBLICATO": { "type": "integer", "minimum": 0 },
+              "IN_CORSO": { "type": "integer", "minimum": 0 },
+              "CONCLUSO": { "type": "integer", "minimum": 0 }
+            },
+            "required": ["PUBBLICATO", "IN_CORSO", "CONCLUSO"],
+            "additionalProperties": false
+          },
+          "tickets": { "type": "integer", "minimum": 0 },
+          "entries": { "type": "integer", "minimum": 0 }
+        },
+        "required": ["id", "name", "events", "eventsByState", "tickets", "entries"],
+        "additionalProperties": false
+      },
+      "PlatformEvent": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "title": { "type": "string" },
+          "startsAt": { "type": "string", "format": "date-time" },
+          "state": { "type": "string", "enum": ["PUBBLICATO", "IN_CORSO", "CONCLUSO"] },
+          "tickets": { "type": "integer", "minimum": 0 },
+          "entries": { "type": "integer", "minimum": 0 }
+        },
+        "required": ["id", "title", "startsAt", "state", "tickets", "entries"],
+        "additionalProperties": false
+      },
+      "PlatformReport": {
+        "type": "object",
+        "properties": {
+          "asOf": { "type": "string", "format": "date-time" },
+          "totals": { "$ref": "#/components/schemas/PlatformCounts" },
+          "organizers": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/PlatformOrganizer" }
+          },
+          "events": {
+            "anyOf": [
+              { "type": "array", "items": { "$ref": "#/components/schemas/PlatformEvent" } },
+              { "type": "null" }
+            ]
+          }
+        },
+        "required": ["asOf", "totals", "organizers", "events"],
+        "additionalProperties": false
+      },
+      "PlatformMoney": {
+        "type": "object",
+        "properties": {
+          "orders": { "type": "integer", "minimum": 0 },
+          "tickets": { "type": "integer", "minimum": 0 },
+          "revenueMinor": { "type": "integer", "minimum": 0 },
+          "commissionMinor": { "type": "integer", "minimum": 0 },
+          "netMinor": { "type": "integer", "minimum": 0 }
+        },
+        "required": ["orders", "tickets", "revenueMinor", "commissionMinor", "netMinor"],
+        "additionalProperties": false
+      },
+      "PlatformSalesOrganizer": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "name": { "type": "string" },
+          "orders": { "type": "integer", "minimum": 0 },
+          "tickets": { "type": "integer", "minimum": 0 },
+          "revenueMinor": { "type": "integer", "minimum": 0 },
+          "commissionMinor": { "type": "integer", "minimum": 0 },
+          "netMinor": { "type": "integer", "minimum": 0 }
+        },
+        "required": [
+          "id",
+          "name",
+          "orders",
+          "tickets",
+          "revenueMinor",
+          "commissionMinor",
+          "netMinor"
+        ],
+        "additionalProperties": false
+      },
+      "PlatformSalesEvent": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "title": { "type": "string" },
+          "share": { "type": ["number", "null"] },
+          "orders": { "type": "integer", "minimum": 0 },
+          "tickets": { "type": "integer", "minimum": 0 },
+          "revenueMinor": { "type": "integer", "minimum": 0 },
+          "commissionMinor": { "type": "integer", "minimum": 0 },
+          "netMinor": { "type": "integer", "minimum": 0 }
+        },
+        "required": [
+          "id",
+          "title",
+          "share",
+          "orders",
+          "tickets",
+          "revenueMinor",
+          "commissionMinor",
+          "netMinor"
+        ],
+        "additionalProperties": false
+      },
+      "PlatformSales": {
+        "type": "object",
+        "properties": {
+          "currency": { "type": "string", "enum": ["EUR"] },
+          "asOf": { "type": "string", "format": "date-time" },
+          "totals": { "$ref": "#/components/schemas/PlatformMoney" },
+          "organizers": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/PlatformSalesOrganizer" }
+          },
+          "events": {
+            "anyOf": [
+              { "type": "array", "items": { "$ref": "#/components/schemas/PlatformSalesEvent" } },
+              { "type": "null" }
+            ]
+          }
+        },
+        "required": ["currency", "asOf", "totals", "organizers", "events"],
+        "additionalProperties": false
+      },
+      "EventSales": {
+        "type": "object",
+        "properties": {
+          "currency": { "type": "string", "enum": ["EUR"] },
+          "eventId": { "type": "string", "format": "uuid" },
+          "entries": { "type": "integer", "minimum": 0 },
+          "orders": { "type": "integer", "minimum": 0 },
+          "tickets": { "type": "integer", "minimum": 0 },
+          "revenueMinor": { "type": "integer", "minimum": 0 },
+          "commissionMinor": { "type": "integer", "minimum": 0 },
+          "netMinor": { "type": "integer", "minimum": 0 }
+        },
+        "required": [
+          "currency",
+          "eventId",
+          "entries",
+          "orders",
+          "tickets",
+          "revenueMinor",
+          "commissionMinor",
+          "netMinor"
+        ],
+        "additionalProperties": false
       },
       "TemporaryCredentials": {
         "type": "object",

@@ -9,6 +9,7 @@ import {
 } from '@eventflow/telemetry';
 import {
   connect,
+  type Channel,
   type ChannelModel,
   type ConfirmChannel,
   type ConsumeMessage,
@@ -81,6 +82,38 @@ export class Broker {
       const item = this.pending.get(message.properties.messageId ?? '');
       if (item) item.returned = true;
     });
+    await this.topology(channel);
+    await channel.prefetch(consumerPrefetch);
+    await channel.consume(
+      this.queue(),
+      (message) => {
+        if (!message) {
+          this.ready = false;
+          return;
+        }
+        const job = this.deliver(channel, message, handle).catch(() => {
+          this.ready = false;
+        });
+        this.jobs.add(job);
+        void job.finally(() => this.jobs.delete(job));
+      },
+      { noAck: false },
+    );
+    this.ready = true;
+  }
+  /**
+   * Crea scambio, code e collegamenti senza cominciare a leggere: serve all'installazione, quando
+   * chi leggerà non è ancora partito e i messaggi pubblicati nel frattempo devono arrivargli.
+   */
+  async declare() {
+    const connection = await connect(this.config.url, { timeout: brokerConnectTimeoutMs });
+    try {
+      await this.topology(await connection.createChannel());
+    } finally {
+      await connection.close();
+    }
+  }
+  private async topology(channel: Channel) {
     await channel.assertExchange(this.exchange, 'topic', { durable: true });
     for (const consumer of this.config.retired ?? []) {
       const queue = this.queue(consumer);
@@ -109,23 +142,6 @@ export class Broker {
           },
         });
     }
-    await channel.prefetch(consumerPrefetch);
-    await channel.consume(
-      this.queue(),
-      (message) => {
-        if (!message) {
-          this.ready = false;
-          return;
-        }
-        const job = this.deliver(channel, message, handle).catch(() => {
-          this.ready = false;
-        });
-        this.jobs.add(job);
-        void job.finally(() => this.jobs.delete(job));
-      },
-      { noAck: false },
-    );
-    this.ready = true;
   }
   async publish(event: EventEnvelope) {
     const send = async () => {

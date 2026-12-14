@@ -9,6 +9,7 @@ const reservations = JSON.parse(readFileSync('services/reservations/openapi.json
 const orders = JSON.parse(readFileSync('services/orders/openapi.json', 'utf8'));
 const payments = JSON.parse(readFileSync('services/payments/openapi.json', 'utf8'));
 const tickets = JSON.parse(readFileSync('services/tickets/openapi.json', 'utf8'));
+const analytics = JSON.parse(readFileSync('services/analytics/openapi.json', 'utf8'));
 const identity = JSON.parse(readFileSync('services/identity/openapi.json', 'utf8'));
 const auth = JSON.parse(readFileSync('apps/bff/auth.openapi.json', 'utf8'));
 const realtime = JSON.parse(readFileSync('apps/bff/realtime.openapi.json', 'utf8'));
@@ -38,6 +39,7 @@ const schema = {
       Object.entries(payments.paths).filter(([path]) => path.startsWith('/api/v1/')),
     ),
     ...tickets.paths,
+    ...analytics.paths,
     ...identity.paths,
   },
   components: {
@@ -50,6 +52,7 @@ const schema = {
       ...search.components.schemas,
       ...payments.components.schemas,
       ...tickets.components.schemas,
+      ...analytics.components.schemas,
       ...identity.components.schemas,
     },
     parameters: tickets.components.parameters,

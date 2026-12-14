@@ -133,20 +133,6 @@ export type CoverDocument = {
 /** Una ripetizione della pubblicazione già eseguita; l'id è la chiave scelta dal browser. */
 export type PublicationRetryDocument = { _id: string; eventId: string; attempt: number };
 
-/** Un ordine completato, per i cruscotti: passerà ad Analytics con il passo 6. */
-export type CompletedOrderDocument = {
-  _id: string;
-  eventId: string;
-  organizerId: string;
-  ticketCount: number;
-  currency: 'EUR';
-  totalMinor: number;
-  commissionMinor: number;
-  netMinor: number;
-  paidAt: Date;
-  recordedAt: Date;
-};
-
 /** Lavori da fare una volta sola all'installazione: un documento per ognuno già fatto. */
 export type BackfillDocument = { _id: string; doneAt: Date; count: number };
 
@@ -159,7 +145,6 @@ export function collections(db: Db) {
     pendingLayouts: db.collection<LayoutDocument>('pending_layouts'),
     covers: db.collection<CoverDocument>('covers'),
     retries: db.collection<PublicationRetryDocument>('publication_retries'),
-    completedOrders: db.collection<CompletedOrderDocument>('completed_orders'),
     backfills: db.collection<BackfillDocument>('backfills'),
   };
 }

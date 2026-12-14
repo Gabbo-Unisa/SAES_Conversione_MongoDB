@@ -76,7 +76,7 @@ const smokeNamespace = `eventflow-test-${randomUUID()}`;
 try {
   for (const [name, group] of [
     ['bff', 'apps'],
-    ...['events', 'reservations', 'orders', 'payments', 'tickets'].map((name) => [
+    ...['events', 'reservations', 'orders', 'payments', 'tickets', 'analytics'].map((name) => [
       name,
       'services',
     ]),

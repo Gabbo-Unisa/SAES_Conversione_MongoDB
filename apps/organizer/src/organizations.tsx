@@ -76,6 +76,8 @@ function Organization({ id }: { id: string }) {
       unwrap(await api.client.GET('/api/v1/organizations/{id}', { params: { path: { id } } })),
   });
   const [tab, setTab] = useState<Section>('events');
+  // L’evento scelto dalla sua scheda per le statistiche; dal menu si vedono tutti.
+  const [salesEvent, setSalesEvent] = useState('');
   if (org.isPending) return <Loading />;
   if (org.error || !org.data) return <ErrorMessage error={org.error} />;
   // L'addetto ha una sola area: gli eventi a cui è assegnato.
@@ -93,7 +95,10 @@ function Organization({ id }: { id: string }) {
           <Button
             key={key}
             variant={tab === key ? 'primary' : 'secondary'}
-            onClick={() => setTab(key)}
+            onClick={() => {
+              setSalesEvent('');
+              setTab(key);
+            }}
           >
             {label}
           </Button>
@@ -105,11 +110,18 @@ function Organization({ id }: { id: string }) {
       ) : tab === 'orders' ? (
         <OrganizerOrders key={id} id={id} />
       ) : tab === 'statistics' ? (
-        <SalesStatistics key={id} id={id} />
+        <SalesStatistics key={id} id={id} eventId={salesEvent} />
       ) : tab === 'team' ? (
         <Team />
       ) : (
-        <Events id={id} onOpenTeam={() => setTab('team')} />
+        <Events
+          id={id}
+          onOpenTeam={() => setTab('team')}
+          onOpenSales={(eventId) => {
+            setSalesEvent(eventId);
+            setTab('statistics');
+          }}
+        />
       )}
     </section>
   );

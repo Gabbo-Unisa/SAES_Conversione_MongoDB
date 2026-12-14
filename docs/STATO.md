@@ -34,6 +34,9 @@ gestore dell'organizzazione, addetto). Tutti i testi sono in italiano.
 | Commissione della piattaforma | UC-ADM-03 | L'amministratore vede l'aliquota in vigore e lo storico (chi, quando, da quanto a quanto). La cambia da 0% a 99% con due decimali, dopo una conferma. Vale per gli ordini pagati da quel momento; quelli già pagati non cambiano. Lo storico non si può modificare |
 | Pagamento con Stripe in modalità test: carta (Visa, Mastercard…) o PayPal | UC-ACQ-03 | Attivo quando chi installa ha messo le chiavi di test in `.env` (`docs/STRIPE.md`); webhook tramite il container `stripe` (Stripe CLI). Test di contratto superati contro un finto Stripe; la prova con le chiavi vere è ancora da fare |
 | Ordini e biglietti dell'evento visti dall'organizzatore | UC-REP-01 | Solo gli ordini Completati, con nome, cognome ed email del cliente (cifrati nel database). Ricerca per codice dell'ordine, nome o email. Nel dettaglio e nella vista «Biglietti emessi»: ultime cifre del codice, posto, categoria, stato e ora dell'ingresso, con i filtri per stato e categoria. Mai il codice completo né il QR |
+| Cruscotto vendite dell’organizzatore | UC-REP-02 | Biglietti venduti, vendite lorde, commissioni, ricavo netto e quota di ogni evento sul totale («non applicabile» se è zero), con i filtri per evento e periodo di acquisto. Si apre anche dalla scheda di un evento («Dati di vendita») |
+| Cruscotto della piattaforma | UC-REP-03 | L’amministratore vede eventi per stato, biglietti venduti e ingressi, totali e per organizzatore, con i filtri per organizzatore, stato e periodo di svolgimento. Scelto un organizzatore, il dettaglio per evento |
+| Vendite lorde e commissioni | UC-REP-04, UC-ADM-04 (6a) | Totali e per organizzatore, per periodo di acquisto; scelto un organizzatore, gli eventi per vendite decrescenti con la quota. Nel dettaglio di un evento, «Dati di vendita» |
 | Biglietti con QR e codice | UC-ACQ-05 | Sezione «I miei biglietti» con tutti i biglietti del cliente (e gli ordini «in preparazione»); arrivano anche per email (`/mail/`); ogni biglietto si può stampare o salvare in PDF, con il codice sotto il QR; ogni biglietto dice «Emesso» oppure «Utilizzato» con data e ora dell'ingresso |
 | Staff degli eventi | UC-STF-02 | Il gestore apre «Staff dell'evento» sulla scheda dell'evento: assegna e revoca gli addetti attivi. Bozze assegnabili ma visibili all'addetto solo dopo la pubblicazione; eventi conclusi solo da consultare. Le assegnazioni stanno in Ticket, su MongoDB |
 | Eventi assegnati all'addetto | UC-ACS-01 | «I tuoi eventi»: pubblicati o in corso, in ordine di data, con lo stato dei varchi e gli orari nel fuso dell'evento |
@@ -66,7 +69,7 @@ Test automatici di concorrenza superati contro MongoDB e RabbitMQ dei container
   di un ingresso.
 
 Gli altri test di Ticket (staff degli eventi, emissione dei biglietti, API con i token) si lanciano
-con `docker compose run --rm test-tickets`. Quelli di Event con `test-events`, quelli di Event e
+con `docker compose run --rm test-tickets`. Quelli di Analytics con `test-analytics`, quelli di Event con `test-events`, quelli di Event e
 Reservation insieme con `test-pubblicazione`, quelli di prenotazioni, ordini e pagamenti con
 `test-acquisto`.
 
@@ -74,9 +77,8 @@ Reservation insieme con `test-pubblicazione`, quelli di prenotazioni, ordini e p
 
 | Cosa | Oggi (EventFlow) | Quando |
 |---|---|---|
-| Avvisi per email quando cambiano data o luogo (UC-EVT-02), Should | Il cliente vede le variazioni sul sito; nessuna email | Con Notification, passo 6 |
-| Dati di vendita nella ricerca dell'amministratore (UC-ADM-04) | La ricerca mostra eventi e categorie di biglietto, non gli incassi | Con Analytics, passo 6 |
-| Notification, Analytics, Review come servizi separati | Email dentro Ticket, statistiche dentro Event, recensioni assenti | Passi 6 e 7 |
+| Avvisi per email quando cambiano data o luogo (UC-EVT-02), Should | Il cliente vede le variazioni sul sito; nessuna email | Con Notification, passo 6b |
+| Notification e Review come servizi separati | Email dentro Ticket, recensioni assenti | Passi 6b e 7 |
 
 Le parti di EventFlow escluse dalla traccia sono tutte tolte: rimborsi, verifica senza connessione,
 console "operatore", inviti.

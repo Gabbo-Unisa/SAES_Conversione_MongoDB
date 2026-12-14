@@ -37,6 +37,8 @@ export const announcedEventSchema = z
         address: z.string().min(1).max(250),
       })
       .nullable(),
+    /** Posti in vendita: c'è dalla pubblicazione. Serve ai cruscotti di Analytics. */
+    capacity: z.number().int().min(0).optional(),
   })
   .refine((event) => event.status === 'BOZZA' || event.schedule !== null, {
     message: 'Un evento pubblicato ha sempre data e luogo.',

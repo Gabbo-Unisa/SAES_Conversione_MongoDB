@@ -80,7 +80,6 @@ test('isolamento dei tenant: gli eventi di un altro organizzatore non esistono',
     [`${draft.path}/publication`, 'POST', { revision: draft.revision }],
     [`${draft.path}/availability`, 'PUT', { paused: true, expectedVersion: 0 }],
     [`/api/v1/organizations/${mine.id}/venues`, 'GET'],
-    [`/api/v1/organizations/${mine.id}/statistics`, 'GET'],
   ]) {
     assert.equal((await events.request(path, other.auth, method, body)).status, 404, path);
     assert.equal((await events.request(path, staff, method, body)).status, 403, path);
