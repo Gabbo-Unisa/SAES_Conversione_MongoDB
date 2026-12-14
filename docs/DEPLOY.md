@@ -274,7 +274,9 @@ Cosa controllano i 15 test (9 sulle prenotazioni, 6 sugli ingressi):
 - 40 clienti chiedono 2 biglietti a testa su 30 posti: mai oltre la capienza;
 - prenotazioni che si sovrappongono, mentre altre scadono o vengono annullate, non si bloccano a
   vicenda e non riservano mai solo una parte dei posti;
+- due clienti scelgono lo stesso posto: uno lo prende, l'altro sa quale posto manca;
 - la stessa prenotazione pagata da due dispositivi resta legata a un solo ordine;
+- l'organizzatore modifica i posti mentre i clienti prenotano: nessun posto prenotato sparisce;
 - conferma del pagamento e scadenza nello stesso istante: un solo esito;
 - 8 addetti registrano insieme lo stesso biglietto: l'ingresso viene registrato una volta sola,
   gli altri 7 ricevono "Biglietto già utilizzato" con i dati del primo ingresso;
