@@ -16,7 +16,14 @@ test('gateway preserves same-origin routes and cookies, blocks private policy an
       targets[name] = await listen(
         createServer((request, response) => {
           response.setHeader('set-cookie', 'session=opaque; HttpOnly; SameSite=Lax; Path=/');
-          response.end(JSON.stringify({ name, url: request.url, origin: request.headers.origin }));
+          response.end(
+            JSON.stringify({
+              name,
+              url: request.url,
+              origin: request.headers.origin,
+              idle: request.headers['x-saes-idle-ms'],
+            }),
+          );
         }),
       );
     const origin = await listen(createGateway(targets));
@@ -25,8 +32,9 @@ test('gateway preserves same-origin routes and cookies, blocks private policy an
       ['/organizer/?org=example', 'organizer'],
       ['/', 'storefront'],
     ]) {
-      const response = await fetch(origin + path, { headers: { origin } });
-      assert.deepEqual(await response.json(), { name, url: path, origin });
+      // x-saes-idle-ms (inattività dell'utente) deve arrivare al BFF così com'è.
+      const response = await fetch(origin + path, { headers: { origin, 'x-saes-idle-ms': '42' } });
+      assert.deepEqual(await response.json(), { name, url: path, origin, idle: '42' });
       assert.match(response.headers.get('set-cookie'), /HttpOnly/);
       assert.equal(response.headers.get('referrer-policy'), 'no-referrer');
     }

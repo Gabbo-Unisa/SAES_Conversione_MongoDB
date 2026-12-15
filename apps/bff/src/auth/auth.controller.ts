@@ -23,11 +23,9 @@ export class AuthController {
     response.setHeader('cache-control', 'no-store');
     if (!this.auth.readSessionCookie(request)) return { user: null };
     try {
-      // Il controllo periodico della pagina non conta come attività dell'utente.
-      const { session } = await this.auth.requireSession(request, {
-        activity: false,
-        allowTemporaryPassword: true,
-      });
+      // Il controllo periodico conta solo se la pagina è stata toccata da poco (x-saes-idle-ms):
+      // così chi scrive a lungo in una pagina senza altre richieste non perde la sessione.
+      const { session } = await this.auth.requireSession(request, { allowTemporaryPassword: true });
       return { user: session.user, csrfToken: session.csrf };
     } catch (error) {
       if (error instanceof ApiError && error.getStatus() === 401) {

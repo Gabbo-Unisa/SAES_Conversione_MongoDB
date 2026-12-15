@@ -7,8 +7,13 @@ export const IDLE_HEADER = 'x-saes-idle-ms';
 /** Entro questo tempo dall'ultimo gesto una richiesta conta come attività. */
 export const ACTIVE_WINDOW_MS = 120_000;
 
-/** Senza l'intestazione (client che non sono il sito) la richiesta conta come attività. */
-export function isBackgroundRequest(value: string | undefined) {
+/**
+ * Un aggiornamento automatico è una lettura. Le scritture (prenotare, pagare, registrare un ingresso
+ * al varco) le fa sempre una persona, anche senza toccare lo schermo: contano sempre. Senza
+ * l'intestazione (client che non sono il sito) la richiesta conta come attività.
+ */
+export function isBackgroundRequest(value: string | undefined, method = 'GET') {
+  if (!['GET', 'HEAD', 'OPTIONS'].includes(method.toUpperCase())) return false;
   if (value === undefined || !/^\d{1,12}$/.test(value)) return false;
   return Number(value) > ACTIVE_WINDOW_MS;
 }

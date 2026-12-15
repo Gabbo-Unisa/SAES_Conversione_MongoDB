@@ -11,6 +11,15 @@ test('una richiesta fatta subito dopo un gesto conta come attività, una molto d
   assert.equal(isBackgroundRequest('1800000'), true);
 });
 
+// Le scritture le fa sempre una persona: per esempio lo staff che registra un ingresso dopo una
+// scansione con la fotocamera, senza toccare lo schermo.
+test('le scritture contano sempre come attività, le letture no', () => {
+  for (const method of ['POST', 'PUT', 'PATCH', 'DELETE', 'post'])
+    assert.equal(isBackgroundRequest('1800000', method), false, method);
+  for (const method of ['GET', 'HEAD', 'OPTIONS', 'get'])
+    assert.equal(isBackgroundRequest('1800000', method), true, method);
+});
+
 test('senza l’intestazione, o con valori strani, la richiesta conta come attività', () => {
   for (const value of [undefined, '', 'abc', '-5', '1.5', '1e9', '9'.repeat(40)])
     assert.equal(isBackgroundRequest(value), false, String(value));

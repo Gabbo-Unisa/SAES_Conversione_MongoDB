@@ -90,13 +90,18 @@ test('solo le richieste fatte subito dopo un gesto dell’utente contano come at
   };
   const service = new AuthService(readAuthConfig(config), null, identity);
   const token = 'a'.repeat(43);
-  const request = (idle) => ({
+  const request = (idle, method = 'GET') => ({
+    method,
     headers: { cookie: `saes.session_token=${token}` },
     header: (name) => (name === 'x-saes-idle-ms' ? idle : undefined),
   });
   for (const idle of [undefined, '0', '90000', '1800000', '120001'])
     await service.requireSession(request(idle));
   assert.deepEqual(seen, [true, true, true, false, false]);
+  // Una scrittura (per esempio un ingresso registrato dopo la scansione) conta sempre.
+  seen.length = 0;
+  await service.requireSession(request('1800000', 'POST'));
+  assert.deepEqual(seen, [true]);
   // Chi chiede esplicitamente di non contare (per esempio il controllo periodico) non conta mai.
   seen.length = 0;
   await service.requireSession(request('0'), { activity: false });

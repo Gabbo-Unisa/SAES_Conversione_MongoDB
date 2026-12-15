@@ -55,7 +55,7 @@ export class AuthService {
     const token = this.readSessionCookie(request);
     if (!token) throw new ApiError(401, 'UNAUTHENTICATED', 'Accedi al tuo account.');
     // Il client dice da quanto l'utente non fa nulla: un aggiornamento automatico non è attività.
-    const counts = activity && !isBackgroundRequest(request.header(IDLE_HEADER));
+    const counts = activity && !isBackgroundRequest(request.header(IDLE_HEADER), request.method);
     const session = await this.identity.session(this.sessionCookieName(), token, counts);
     if (!session) throw new ApiError(401, 'UNAUTHENTICATED', 'Accedi al tuo account.');
     if (session.user.passwordChangeRequired && !allowTemporaryPassword)
