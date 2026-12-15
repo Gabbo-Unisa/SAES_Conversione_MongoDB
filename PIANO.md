@@ -145,10 +145,17 @@ con Google.
 È l'unico microservizio del diagramma che non esiste ancora.
 
 - [ ] Servizio `reviews` con il suo database MongoDB e il suo utente, come gli altri.
-- [ ] Chi può recensire lo sa da solo, dai messaggi, senza chiamare altri servizi: evento concluso
-      (da `evento.*`) e almeno un biglietto del cliente usato (da `ingresso.registrato`). Oggi
-      `ingresso.registrato` non dice di chi è il biglietto: Ticket deve aggiungere il cliente al
-      messaggio (e Analytics accettare il campo nuovo).
+- [ ] Chi può recensire lo sa da solo, dai messaggi, senza chiamare altri servizi. Review si
+      iscrive nel broker (exchange topic, come gli altri servizi) solo a `evento.*` e a
+      `ingresso.registrato`, e non riceve nient'altro.
+      - «Evento concluso»: non esiste un messaggio di questo tipo, perché lo stato Concluso si
+        calcola (UC-CAT-02, passo 2 chiede solo che l'evento sia Concluso). Review salva inizio,
+        fine e fuso orario dai messaggi `evento.pubblicato` e `evento.modificato` (già nel
+        messaggio) e usa `eventState` di `packages/event-contracts`, la stessa funzione di Event e
+        Ticket, quando il cliente prova a recensire. Nessun messaggio nuovo.
+      - Biglietto usato: da `ingresso.registrato`. Oggi il messaggio non dice di chi è il
+        biglietto: Ticket deve aggiungere il cliente al messaggio (e Analytics accettare il
+        campo nuovo).
 - [ ] Una recensione per cliente ed evento, garantita da un indice unico; media aggiornata nella
       stessa transazione (UC-CAT-02, 5 e 5b). Voto da 1 a 5, commento facoltativo.
 - [ ] Pagine: modulo dal dettaglio dell'evento concluso e da «I miei biglietti» (UC-ACQ-05, 4c);
