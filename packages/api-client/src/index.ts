@@ -1,10 +1,12 @@
 import createClient from 'openapi-fetch';
 import { z } from 'zod';
+import { IDLE_HEADER, idleMilliseconds } from './idle.js';
 import type { paths, components } from './schema';
 
 export type Schemas = components['schemas'];
 export type { paths } from './schema';
 export { LIVE_QUERY_RECHECK_INTERVAL_MS, liveQueryPollInterval, watchUpdates } from './updates.js';
+export { createIdleTracker, IDLE_HEADER } from './idle.js';
 
 export const AUTH_SESSION_POLL_INTERVAL_MS = 60_000;
 
@@ -31,6 +33,9 @@ export function createApiClient(baseUrl = '') {
   client.use({
     onRequest({ request }) {
       if (!['GET', 'HEAD'].includes(request.method)) request.headers.set('x-csrf-token', csrfToken);
+      // Il server conta come attività solo le richieste fatte subito dopo un gesto dell'utente.
+      const idle = idleMilliseconds();
+      if (idle !== null) request.headers.set(IDLE_HEADER, String(idle));
       return request;
     },
   });

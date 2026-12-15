@@ -15,6 +15,7 @@ import { Countdown } from './countdown';
 import { ChangeList, confirmedEvent, factChanges } from './event-changes';
 import { EventFacts, useEvent } from './event-facts';
 import { PurchaseItems } from './purchase-items';
+import { CANCEL_WARNING } from './warnings';
 
 const RESERVATION_POLL_INTERVAL_MS = 5_000;
 
@@ -210,7 +211,13 @@ function Details({ id, api, buyer }: { id: string; api: BuyerApi; buyer: string 
                     ? 'Riprova ad andare al pagamento'
                     : 'Vai al pagamento'}
           </Button>
-          <Button variant="secondary" disabled={busy} onClick={() => cancel.mutate()}>
+          <Button
+            variant="secondary"
+            disabled={busy}
+            onClick={() => {
+              if (window.confirm(CANCEL_WARNING)) cancel.mutate();
+            }}
+          >
             {cancel.isPending ? 'Annullamento…' : 'Annulla la prenotazione'}
           </Button>
         </div>

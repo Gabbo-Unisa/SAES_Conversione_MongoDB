@@ -3,6 +3,7 @@ import type { Request } from 'express';
 import { stringifySetCookie } from 'cookie';
 import { ApiError } from '@eventflow/service-runtime';
 import { GatewayStore } from '../gateway-store';
+import { IDLE_HEADER, isBackgroundRequest } from './activity';
 import { IdentityClient } from './identity-client';
 import type { AuthConfig } from './config';
 
@@ -53,7 +54,9 @@ export class AuthService {
   async requireSession(request: Request, { activity = true, allowTemporaryPassword = false } = {}) {
     const token = this.readSessionCookie(request);
     if (!token) throw new ApiError(401, 'UNAUTHENTICATED', 'Accedi al tuo account.');
-    const session = await this.identity.session(this.sessionCookieName(), token, activity);
+    // Il client dice da quanto l'utente non fa nulla: un aggiornamento automatico non è attività.
+    const counts = activity && !isBackgroundRequest(request.header(IDLE_HEADER));
+    const session = await this.identity.session(this.sessionCookieName(), token, counts);
     if (!session) throw new ApiError(401, 'UNAUTHENTICATED', 'Accedi al tuo account.');
     if (session.user.passwordChangeRequired && !allowTemporaryPassword)
       throw new ApiError(

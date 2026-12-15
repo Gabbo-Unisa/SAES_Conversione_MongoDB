@@ -18,6 +18,7 @@ import {
   seatChanges,
 } from './event-changes';
 import { formatPrice } from '../format';
+import { ActiveReservation } from './active-reservation';
 import { SaleSeats } from './sale-seats';
 import { TicketQuantities } from './ticket-quantities';
 
@@ -103,25 +104,6 @@ export function SeatPicker({ sale, seen, live }: Props) {
       api={api}
       buyer={session.data.user.sub}
     />
-  );
-}
-
-function ActiveReservation({ reservation }: { reservation: Schemas['Reservation'] }) {
-  return (
-    <Alert>
-      {reservation.state === 'IN_PAGAMENTO' && reservation.payment ? (
-        <>
-          Hai un pagamento in corso per questo evento.{' '}
-          <a href={`/orders/${reservation.payment.orderId}`}>Apri l’ordine</a>
-        </>
-      ) : (
-        <>
-          Hai già una prenotazione attiva per questo evento.{' '}
-          <a href={`/reservations/${reservation.id}`}>Apri la prenotazione</a> per pagarla, oppure
-          annullala per scegliere altri posti.
-        </>
-      )}
-    </Alert>
   );
 }
 
@@ -236,7 +218,16 @@ function Selection({ sale, seen, api, buyer, live }: Props & { api: BuyerApi; bu
   }
   return (
     <section className="seat-selection" aria-label="Scelta dei posti">
-      {active && <ActiveReservation reservation={active} />}
+      {active && (
+        <ActiveReservation
+          reservation={active}
+          api={api}
+          onChanged={() => {
+            void reservations.refetch();
+            void cache.invalidateQueries({ queryKey: ['sale', sale.id] });
+          }}
+        />
+      )}
       {reservations.isLoadingError && (
         <Alert>
           Impossibile verificare le tue prenotazioni.{' '}

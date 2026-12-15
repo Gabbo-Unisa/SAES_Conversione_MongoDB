@@ -78,3 +78,27 @@ test('HTTPS sessions use the Secure cookie name and are cleared with a host-only
     assert.ok(cookie.includes(part));
   assert.ok(!cookie.includes('Domain='));
 });
+
+// UC-ACC-02: un aggiornamento automatico della pagina non tiene viva la sessione.
+test('solo le richieste fatte subito dopo un gesto dell’utente contano come attività', async () => {
+  const seen = [];
+  const identity = {
+    session: async (_cookie, _token, activity) => {
+      seen.push(activity);
+      return { id: 's', user: { passwordChangeRequired: false } };
+    },
+  };
+  const service = new AuthService(readAuthConfig(config), null, identity);
+  const token = 'a'.repeat(43);
+  const request = (idle) => ({
+    headers: { cookie: `saes.session_token=${token}` },
+    header: (name) => (name === 'x-saes-idle-ms' ? idle : undefined),
+  });
+  for (const idle of [undefined, '0', '90000', '1800000', '120001'])
+    await service.requireSession(request(idle));
+  assert.deepEqual(seen, [true, true, true, false, false]);
+  // Chi chiede esplicitamente di non contare (per esempio il controllo periodico) non conta mai.
+  seen.length = 0;
+  await service.requireSession(request('0'), { activity: false });
+  assert.deepEqual(seen, [false]);
+});
