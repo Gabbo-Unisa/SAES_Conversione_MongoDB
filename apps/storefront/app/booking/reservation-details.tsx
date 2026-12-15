@@ -1,5 +1,5 @@
 'use client';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { ApiRequestError, unwrap, type Schemas } from '@eventflow/api-client';
 import { Alert, Button } from '@eventflow/ui';
@@ -26,35 +26,54 @@ const closedMessages = {
 
 const orderKey = (buyer: string, reservationId: string) =>
   `eventflow:order:${buyer}:${reservationId}`;
+const methodKey = (buyer: string, reservationId: string) =>
+  `eventflow:order-method:${buyer}:${reservationId}`;
+
+type Method = Schemas['PaymentMethod'];
+const methodLabels: Record<Method, string> = {
+  fake: 'Pagamento simulato (per provare il sito)',
+  stripe: 'Carta o PayPal (modalità di prova)',
+};
 
 /**
  * Invia la richiesta con la stessa chiave finché non arriva una risposta: ricaricare la pagina o
  * premere due volte non crea un secondo ordine. Con la risposta la chiave si butta, così dopo un
  * pagamento rifiutato si può riprovare con un ordine nuovo. `event` è quello che il cliente ha
- * davanti: se nel frattempo è cambiato, l'ordine non parte (UC-ACQ-03, 4b).
+ * davanti: se nel frattempo è cambiato, l'ordine non parte (UC-ACQ-03, 4b). Il metodo di
+ * pagamento si sceglie a ogni tentativo; una richiesta rimasta senza risposta si ripete con lo stesso.
  */
 async function startOrder(
   api: BuyerApi,
   buyer: string,
   reservationId: string,
   event: Schemas['EventFacts'],
+  chosen?: Method,
 ) {
   const storageKey = orderKey(buyer, reservationId);
   const saved = sessionStorage.getItem(storageKey);
-  const key = saved && /^[a-f0-9-]{36}$/.test(saved) ? saved : crypto.randomUUID();
+  const resumed = Boolean(saved && /^[a-f0-9-]{36}$/.test(saved));
+  const key = saved && resumed ? saved : crypto.randomUUID();
+  const savedMethod = sessionStorage.getItem(methodKey(buyer, reservationId));
+  const method =
+    resumed && (savedMethod === 'fake' || savedMethod === 'stripe') ? savedMethod : chosen;
   sessionStorage.setItem(storageKey, key);
+  if (method) sessionStorage.setItem(methodKey(buyer, reservationId), method);
+  else sessionStorage.removeItem(methodKey(buyer, reservationId));
   try {
     const order = unwrap(
       await api.client.POST('/api/v1/orders', {
         params: { header: { 'Idempotency-Key': key } },
-        body: { reservationId, event: confirmedEvent(event) },
+        body: { reservationId, event: confirmedEvent(event), ...(method ? { method } : {}) },
       }),
     );
     sessionStorage.removeItem(storageKey);
+    sessionStorage.removeItem(methodKey(buyer, reservationId));
     return order;
   } catch (error) {
-    if (error instanceof ApiRequestError && !error.problem.retryable)
+    if (error instanceof ApiRequestError && !error.problem.retryable) {
       sessionStorage.removeItem(storageKey);
+      sessionStorage.removeItem(methodKey(buyer, reservationId));
+    }
     throw error;
   }
 }
@@ -86,10 +105,23 @@ function Details({ id, api, buyer }: { id: string; api: BuyerApi; buyer: string 
   useEffect(() => {
     // L'ordine c'è già, anche se la risposta si era persa: la chiave salvata ha finito il suo lavoro.
     // Altrimenti, dopo un rifiuto, riaprirebbe l'ordine vecchio invece di crearne uno nuovo.
-    if (orderId) sessionStorage.removeItem(orderKey(buyer, id));
+    if (orderId) {
+      sessionStorage.removeItem(orderKey(buyer, id));
+      sessionStorage.removeItem(methodKey(buyer, id));
+    }
   }, [orderId, buyer, id]);
+  // I metodi di pagamento tra cui scegliere: se non si riesce a leggerli, decide il servizio.
+  const methods = useQuery({
+    queryKey: ['payment-methods', buyer],
+    queryFn: async ({ signal }) =>
+      unwrap(await api.client.GET('/api/v1/payment-methods', { signal })),
+    staleTime: 60_000,
+  });
+  const [picked, setPicked] = useState<Method | null>(null);
+  const method =
+    picked && methods.data?.methods.includes(picked) ? picked : methods.data?.preferred;
   const pay = useMutation({
-    mutationFn: (event: Schemas['EventFacts']) => startOrder(api, buyer, id, event),
+    mutationFn: (event: Schemas['EventFacts']) => startOrder(api, buyer, id, event, method),
     onSuccess: (order) => location.assign(`/orders/${order.id}`),
     onError: refresh,
   });
@@ -145,6 +177,26 @@ function Details({ id, api, buyer }: { id: string; api: BuyerApi; buyer: string 
           <ChangeList changes={changes} />
         </div>
       )}
+      {data.state === 'ATTIVA' &&
+        data.totalMinor > 0 &&
+        methods.data &&
+        methods.data.methods.length > 1 && (
+          <fieldset className="payment-methods" disabled={busy}>
+            <legend>Come vuoi pagare?</legend>
+            {methods.data.methods.map((item) => (
+              <label key={item}>
+                <input
+                  type="radio"
+                  name="payment-method"
+                  value={item}
+                  checked={method === item}
+                  onChange={() => setPicked(item)}
+                />{' '}
+                {methodLabels[item]}
+              </label>
+            ))}
+          </fieldset>
+        )}
       {data.state === 'ATTIVA' ? (
         <div className="reservation-actions">
           <Button disabled={busy} onClick={() => pay.mutate(data.event)}>

@@ -1260,7 +1260,11 @@
                 "type": "object",
                 "properties": {
                   "reservationId": { "type": "string", "format": "uuid" },
-                  "event": { "$ref": "#/components/schemas/ConfirmedEvent" }
+                  "event": { "$ref": "#/components/schemas/ConfirmedEvent" },
+                  "method": {
+                    "enum": ["fake", "stripe"],
+                    "description": "Il metodo di pagamento scelto per questo tentativo; se manca vale quello proposto da Payment."
+                  }
                 },
                 "required": ["reservationId", "event"],
                 "additionalProperties": false
@@ -1785,6 +1789,20 @@
             "description": "Search temporarily unavailable",
             "content": {
               "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/payment-methods": {
+      "get": {
+        "operationId": "listPaymentMethods",
+        "description": "I metodi di pagamento tra cui il cliente sceglie prima di pagare (UC-ACQ-03, passo 2): il simulato c’è sempre, Stripe solo se è configurato. Il primo è quello proposto.",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/PaymentMethods" } }
             }
           }
         }
@@ -4100,6 +4118,24 @@
           "attemptId": { "type": "string", "format": "uuid" },
           "orderId": { "type": "string", "format": "uuid" }
         }
+      },
+      "PaymentMethod": {
+        "enum": ["fake", "stripe"],
+        "description": "fake: pagamento simulato. stripe: carta e PayPal in modalità di prova."
+      },
+      "PaymentMethods": {
+        "type": "object",
+        "properties": {
+          "methods": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/PaymentMethod" },
+            "minItems": 1,
+            "maxItems": 2
+          },
+          "preferred": { "$ref": "#/components/schemas/PaymentMethod" }
+        },
+        "required": ["methods", "preferred"],
+        "additionalProperties": false
       },
       "PaymentStatus": {
         "type": "object",

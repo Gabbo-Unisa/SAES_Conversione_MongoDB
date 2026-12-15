@@ -120,7 +120,7 @@ export async function ordersService({
         return { sale, reservation: body };
       },
       /** «Vai al pagamento», confermando la data e il luogo che la pagina mostra adesso. */
-      async start(token, reservationId, key = randomUUID(), target = origin, event) {
+      async start(token, reservationId, key = randomUUID(), target = origin, event, method) {
         const reservation = await reservations.stored(reservationId);
         const seen = event ?? (await reservations.event(reservation?.eventId));
         return jsonRequest(
@@ -128,7 +128,7 @@ export async function ordersService({
           '/api/v1/orders',
           token,
           'POST',
-          { reservationId, event: seenEvent(seen) },
+          { reservationId, event: seenEvent(seen), ...(method ? { method } : {}) },
           key,
         );
       },

@@ -5,7 +5,7 @@ import { enqueue, runTransaction } from '@eventflow/mongo';
 import { ApiError, parseInput } from '@eventflow/service-runtime';
 import { currentTraceparent } from '@eventflow/telemetry';
 import { collections, type AttemptDocument, type Collections } from '../collections';
-import type { PaymentProvider } from '../providers/provider';
+import type { PaymentProviders } from '../providers/registry';
 import { announceOutcome } from './outcome';
 
 /**
@@ -21,18 +21,27 @@ export class StartPayment {
   constructor(
     private readonly db: Db,
     private readonly client: MongoClient,
-    private readonly provider: PaymentProvider,
+    private readonly providers: PaymentProviders,
   ) {
     this.c = collections(db);
   }
 
   run(body: unknown) {
-    const { orderId, buyerSubject, amountMinor, currency, ...input } = parseInput(
+    const { orderId, buyerSubject, amountMinor, currency, method, ...input } = parseInput(
       startPaymentInput,
       body,
     );
     const free = amountMinor === 0;
-    if (!free && amountMinor < this.provider.minimumMinor)
+    // Il metodo si sceglie a ogni tentativo (UC-ACQ-03, passo 2); senza scelta vale quello proposto.
+    const chosen = method ?? this.providers.preferred;
+    if (!this.providers.has(chosen))
+      throw new ApiError(
+        422,
+        'PAYMENT_METHOD_UNAVAILABLE',
+        'Questo metodo di pagamento non è disponibile.',
+      );
+    const provider = this.providers.of(chosen);
+    if (!free && amountMinor < provider.minimumMinor)
       throw new ApiError(
         422,
         'PAYMENT_AMOUNT_UNSUPPORTED',
@@ -46,7 +55,8 @@ export class StartPayment {
         if (
           existing.buyerSubject !== buyerSubject ||
           existing.amountMinor !== amountMinor ||
-          existing.currency !== currency
+          existing.currency !== currency ||
+          (method !== undefined && !free && existing.provider !== method)
         )
           throw new ApiError(409, 'PAYMENT_CONFLICT', 'Questo ordine ha già un altro pagamento.');
         return { attemptId: existing._id, orderId };
@@ -66,7 +76,7 @@ export class StartPayment {
         amountMinor,
         currency,
         deadline,
-        provider: this.provider.name,
+        provider: provider.name,
         providerPaymentId: free ? `gratuito_${attemptId}` : null,
         state: free ? 'ACCETTATO' : 'IN_PREPARAZIONE',
         reviewCode: null,

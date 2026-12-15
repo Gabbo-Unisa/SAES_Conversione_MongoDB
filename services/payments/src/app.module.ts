@@ -6,10 +6,11 @@ import { ProcessAttempt } from './attempts/process';
 import { ReadPayment } from './attempts/read';
 import { StartPayment } from './attempts/start';
 import type { PaymentsConfig } from './config';
-import { PaymentController, StartPaymentController } from './controller';
+import { PaymentController, PaymentMethodsController, StartPaymentController } from './controller';
 import { PaymentMessages } from './messages';
 import { FakePaymentProvider } from './providers/fake';
 import type { PaymentProvider } from './providers/provider';
+import { PaymentProviders } from './providers/registry';
 import { StripePaymentProvider } from './providers/stripe';
 import { WebhookController } from './webhooks/controller';
 import { ProcessWebhooks } from './webhooks/process';
@@ -38,7 +39,12 @@ export class AppModule {
       controllers:
         config.EVENTFLOW_WORKLOAD === 'worker'
           ? []
-          : [PaymentController, StartPaymentController, WebhookController],
+          : [
+              PaymentController,
+              PaymentMethodsController,
+              StartPaymentController,
+              WebhookController,
+            ],
       providers: [
         PaymentsReadiness,
         {
@@ -54,22 +60,45 @@ export class AppModule {
               : new FakePaymentProvider(db),
         },
         {
+          // I metodi disponibili: il simulato c'è sempre, Stripe solo con le sue chiavi di prova.
+          // PAYMENT_PROVIDER dice quale proporre per primo.
+          provide: PaymentProviders,
+          inject: [MONGO_DATABASE, 'PAYMENT_PROVIDER'],
+          useFactory: (db: Db, preferred: PaymentProvider) => {
+            const byName = new Map<PaymentProvider['name'], PaymentProvider>([
+              [preferred.name, preferred],
+            ]);
+            if (!byName.has('fake')) byName.set('fake', new FakePaymentProvider(db));
+            if (
+              !byName.has('stripe') &&
+              config.STRIPE_SECRET_KEY &&
+              config.STRIPE_PUBLISHABLE_KEY &&
+              config.STRIPE_WEBHOOK_SECRET
+            )
+              byName.set(
+                'stripe',
+                new StripePaymentProvider(config.STRIPE_SECRET_KEY, config.STRIPE_WEBHOOK_SECRET),
+              );
+            return new PaymentProviders(byName, preferred.name);
+          },
+        },
+        {
           provide: StartPayment,
-          inject: [MONGO_DATABASE, MONGO_CLIENT, 'PAYMENT_PROVIDER'],
-          useFactory: (db: Db, client: MongoClient, provider: PaymentProvider) =>
-            new StartPayment(db, client, provider),
+          inject: [MONGO_DATABASE, MONGO_CLIENT, PaymentProviders],
+          useFactory: (db: Db, client: MongoClient, providers: PaymentProviders) =>
+            new StartPayment(db, client, providers),
         },
         {
           provide: ProcessAttempt,
-          inject: [MONGO_DATABASE, MONGO_CLIENT, 'PAYMENT_PROVIDER'],
-          useFactory: (db: Db, client: MongoClient, provider: PaymentProvider) =>
-            new ProcessAttempt(db, client, provider),
+          inject: [MONGO_DATABASE, MONGO_CLIENT, PaymentProviders],
+          useFactory: (db: Db, client: MongoClient, providers: PaymentProviders) =>
+            new ProcessAttempt(db, client, providers),
         },
         {
           provide: ReadPayment,
-          inject: [MONGO_DATABASE, 'PAYMENT_PROVIDER', ProcessAttempt],
-          useFactory: (db: Db, provider: PaymentProvider, attempts: ProcessAttempt) =>
-            new ReadPayment(db, provider, attempts, config.STRIPE_PUBLISHABLE_KEY),
+          inject: [MONGO_DATABASE, PaymentProviders, ProcessAttempt],
+          useFactory: (db: Db, providers: PaymentProviders, attempts: ProcessAttempt) =>
+            new ReadPayment(db, providers, attempts, config.STRIPE_PUBLISHABLE_KEY),
         },
         {
           provide: PaymentMessages,
@@ -78,14 +107,14 @@ export class AppModule {
         },
         {
           provide: ReceiveWebhook,
-          inject: [MONGO_DATABASE, 'PAYMENT_PROVIDER'],
-          useFactory: (db: Db, provider: PaymentProvider) => new ReceiveWebhook(db, provider),
+          inject: [MONGO_DATABASE, PaymentProviders],
+          useFactory: (db: Db, providers: PaymentProviders) => new ReceiveWebhook(db, providers),
         },
         {
           provide: ProcessWebhooks,
-          inject: [MONGO_DATABASE, 'PAYMENT_PROVIDER', ProcessAttempt],
-          useFactory: (db: Db, provider: PaymentProvider, attempts: ProcessAttempt) =>
-            new ProcessWebhooks(db, provider, attempts),
+          inject: [MONGO_DATABASE, PaymentProviders, ProcessAttempt],
+          useFactory: (db: Db, providers: PaymentProviders, attempts: ProcessAttempt) =>
+            new ProcessWebhooks(db, providers, attempts),
         },
         ...(config.EVENTFLOW_WORKLOAD !== 'http' ? paymentsWorkerProviders(config) : []),
         ...(config.EVENTFLOW_WORKLOAD === 'worker' ? [paymentsBrokerReadiness] : []),

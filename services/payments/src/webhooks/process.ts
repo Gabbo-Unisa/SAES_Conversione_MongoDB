@@ -10,7 +10,8 @@ import {
 import { matches, type ProcessAttempt } from '../attempts/process';
 import { collections, type Collections, type WebhookDocument } from '../collections';
 import { retryAt } from '../processing-policy';
-import { ProviderMismatch, type PaymentProvider } from '../providers/provider';
+import { ProviderMismatch } from '../providers/provider';
+import type { PaymentProviders } from '../providers/registry';
 
 const MAX_WEBHOOKS_PER_PASS = 20;
 /** Dopo questi errori la notifica si mette da parte: il tentativo si ricontrolla comunque da solo. */
@@ -25,7 +26,7 @@ export class ProcessWebhooks {
   private telemetry: Telemetry | undefined;
   constructor(
     db: Db,
-    private readonly provider: PaymentProvider,
+    private readonly providers: PaymentProviders,
     private readonly attempts: ProcessAttempt,
   ) {
     this.c = collections(db);
@@ -52,7 +53,7 @@ export class ProcessWebhooks {
   private async process(webhook: WebhookDocument) {
     try {
       const attempt = await this.attemptOf(webhook.objectId);
-      if (!attempt || attempt.provider !== this.provider.name) throw new ProviderMismatch();
+      if (!attempt || attempt.provider !== 'stripe') throw new ProviderMismatch();
       linkTrace(attempt.traceparent);
       // Prima si sveglia il tentativo, poi si chiude la notifica: svegliarlo due volte è innocuo.
       await this.attempts.wake(attempt._id);
@@ -84,7 +85,7 @@ export class ProcessWebhooks {
     if (known) return known;
     // La notifica può arrivare prima che il tentativo abbia salvato il suo pagamento.
     const payment = await operation('payment.provider.retrieve', () =>
-      this.provider.retrieve(providerPaymentId),
+      this.providers.of('stripe').retrieve(providerPaymentId),
     );
     const attempt = await this.c.attempts.findOne({ _id: payment.attemptId });
     if (attempt && !matches(attempt, payment)) throw new ProviderMismatch();

@@ -265,3 +265,46 @@ test('importi sotto il minimo di Stripe, chiavi vere e configurazione incompleta
   assert.throws(() => readPaymentsConfig({ ...base, STRIPE_SECRET_KEY: 'sk_live_forbidden' }));
   assert.throws(() => readPaymentsConfig({ ...base, STRIPE_WEBHOOK_SECRET: '' }));
 });
+
+test('Stripe e pagamento simulato insieme: il metodo si sceglie a ogni tentativo', async () => {
+  const token = await service.buyer('due-metodi');
+  const methods = await service.request('/api/v1/payment-methods', token);
+  assert.deepEqual(methods.body, { methods: ['stripe', 'fake'], preferred: 'stripe' });
+
+  // Senza scelta vale Stripe, che è il metodo proposto.
+  const proposed = await service.payable();
+  assert.equal((await service.stored(proposed)).provider, 'stripe');
+  const stripeStatus = await service.status(proposed);
+  assert.deepEqual(
+    [stripeStatus.body.provider, stripeStatus.body.canPay, stripeStatus.body.publishableKey],
+    ['stripe', true, 'pk_test_synthetic'],
+  );
+
+  // Un altro tentativo sceglie il pagamento simulato: Stripe non viene toccato.
+  const before = stripe.state.requests.length;
+  const simulated = await service.payable({ method: 'fake' });
+  assert.equal(stripe.state.requests.length, before);
+  assert.equal((await service.stored(simulated)).provider, 'fake');
+  const fakeStatus = await service.status(simulated);
+  assert.deepEqual(
+    [fakeStatus.body.provider, fakeStatus.body.canPay, fakeStatus.body.publishableKey],
+    ['fake', true, null],
+  );
+  assert.equal((await service.confirm(simulated, 'success')).status, 202);
+  await service.process(simulated);
+  assert.equal((await service.stored(simulated)).state, 'ACCETTATO');
+  // Il pulsante del simulato non vale per un pagamento di Stripe.
+  assert.equal((await service.confirm(proposed, 'success')).status, 404);
+
+  // Lo stesso ordine non cambia metodo a metà.
+  const { orderId, buyerSubject, amountMinor, currency, deadline } = proposed;
+  const switched = await service.start({
+    orderId,
+    buyerSubject,
+    amountMinor,
+    currency,
+    deadline,
+    method: 'fake',
+  });
+  assert.deepEqual([switched.status, switched.body.code], [409, 'PAYMENT_CONFLICT']);
+});

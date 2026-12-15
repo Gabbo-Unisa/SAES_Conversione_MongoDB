@@ -103,6 +103,7 @@ test('percorso d’acquisto: passano solo queste rotte, ognuna verso il suo serv
     ['GET', orders, { service: 'ORDERS' }],
     ['POST', orders, { service: 'ORDERS' }],
     ['GET', order, { service: 'ORDERS' }],
+    ['GET', '/api/v1/payment-methods', { service: 'PAYMENTS' }],
     ['GET', `${order}/payment-status`, { service: 'PAYMENTS' }],
     ['POST', `${order}/payment-attempt/fake-confirm`, { service: 'PAYMENTS' }],
     ['GET', '/api/v1/tickets', { service: 'TICKETS' }],

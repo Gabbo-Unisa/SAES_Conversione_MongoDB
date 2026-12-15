@@ -1,7 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import type { Db, MongoClient } from 'mongodb';
 import { z } from 'zod';
-import { confirmedEventSchema, type ReservationPayment } from '@eventflow/event-contracts';
+import {
+  confirmedEventSchema,
+  paymentMethodSchema,
+  type PaymentMethod,
+  type ReservationPayment,
+} from '@eventflow/event-contracts';
 import { runTransaction } from '@eventflow/mongo';
 import { ApiError, parseInput, type UserIdentity } from '@eventflow/service-runtime';
 import { uuidInput, uuidParam } from '../access';
@@ -15,6 +20,8 @@ const startInput = z.strictObject({
   reservationId: uuidInput,
   /** Data e luogo che il cliente ha appena confermato (UC-ACQ-03, passi 3 e 4). */
   event: confirmedEventSchema,
+  /** Il metodo di pagamento scelto per questo tentativo (UC-ACQ-03, passo 2). */
+  method: paymentMethodSchema.optional(),
 });
 
 /**
@@ -45,7 +52,7 @@ export class StartPurchase {
 
   async run(user: UserIdentity, keyInput: unknown, body: unknown): Promise<OrderDocument> {
     const requestKey = uuidParam(keyInput);
-    const { reservationId, event } = parseInput(startInput, body);
+    const { reservationId, event, method } = parseInput(startInput, body);
     const known = await this.c.orders.findOne({ buyerSubject: user.subject, requestKey });
     if (known && known.reservationId !== reservationId)
       throw new ApiError(
@@ -69,7 +76,7 @@ export class StartPurchase {
       return order;
     }
     if (order.state !== 'IN_ATTESA' || order.paymentStarted) return order;
-    return this.openPayment(order);
+    return this.openPayment(order, method);
   }
 
   /** Salva l'ordine con la copia dei dati della prenotazione, oppure ritrova quello già salvato. */
@@ -120,7 +127,7 @@ export class StartPurchase {
     });
   }
 
-  private async openPayment(order: OrderDocument) {
+  private async openPayment(order: OrderDocument, method?: PaymentMethod) {
     try {
       await this.payments.start({
         orderId: order._id,
@@ -128,6 +135,7 @@ export class StartPurchase {
         amountMinor: order.totalMinor,
         currency: order.currency,
         deadline: order.paymentDeadline.toISOString(),
+        ...(method ? { method } : {}),
       });
     } catch (error) {
       const current = await this.giveUp(order);

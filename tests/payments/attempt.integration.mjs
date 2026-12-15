@@ -205,7 +205,7 @@ test('risposta persa dal provider: si riprova senza creare un secondo pagamento'
 });
 
 test('due copie del servizio sullo stesso tentativo annunciano un solo esito', async () => {
-  const copy = new ProcessAttempt(service.db, service.fixture.client, service.provider);
+  const copy = new ProcessAttempt(service.db, service.fixture.client, service.providers);
   for (let i = 0; i < 10; i++) {
     const order = await service.payable();
     await service.confirm(order, 'success');
@@ -335,4 +335,22 @@ test('biglietti gratuiti: niente provider, il pagamento nasce accettato una volt
     outcomes.map(({ data }) => [data.outcome, data.amountMinor]),
     [['ACCETTATO', 0]],
   );
+});
+
+test('senza Stripe c’è solo il pagamento simulato, e un altro metodo è rifiutato', async () => {
+  const token = await service.buyer('solo-simulato');
+  const methods = await service.request('/api/v1/payment-methods', token);
+  assert.deepEqual(methods.body, { methods: ['fake'], preferred: 'fake' });
+  assert.equal((await service.request('/api/v1/payment-methods', undefined)).status, 401);
+
+  const body = service.input({ method: 'stripe' });
+  const refused = await service.start(body);
+  assert.deepEqual([refused.status, refused.body.code], [422, 'PAYMENT_METHOD_UNAVAILABLE']);
+  assert.equal(await service.data.attempts.countDocuments({ orderId: body.orderId }), 0);
+
+  const chosen = await service.payable({ method: 'fake' });
+  assert.equal((await service.stored(chosen)).provider, 'fake');
+  // Senza scelta vale il metodo proposto.
+  const proposed = await service.payable();
+  assert.equal((await service.stored(proposed)).provider, 'fake');
 });

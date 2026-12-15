@@ -38,6 +38,10 @@
                   },
                   "event": {
                     "$ref": "#/components/schemas/ConfirmedEvent"
+                  },
+                  "method": {
+                    "enum": ["fake", "stripe"],
+                    "description": "Il metodo di pagamento scelto per questo tentativo; se manca vale quello proposto da Payment."
                   }
                 },
                 "required": ["reservationId", "event"],

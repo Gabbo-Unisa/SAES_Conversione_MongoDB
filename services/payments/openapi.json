@@ -10,6 +10,24 @@
     }
   ],
   "paths": {
+    "/api/v1/payment-methods": {
+      "get": {
+        "operationId": "listPaymentMethods",
+        "description": "I metodi di pagamento tra cui il cliente sceglie prima di pagare (UC-ACQ-03, passo 2): il simulato c’è sempre, Stripe solo se è configurato. Il primo è quello proposto.",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentMethods"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/orders/{id}/payment-status": {
       "get": {
         "operationId": "getPaymentStatus",
@@ -146,6 +164,9 @@
                   "deadline": {
                     "type": "string",
                     "format": "date-time"
+                  },
+                  "method": {
+                    "$ref": "#/components/schemas/PaymentMethod"
                   }
                 },
                 "required": ["orderId", "buyerSubject", "amountMinor", "currency", "deadline"],
@@ -200,6 +221,28 @@
             "format": "uuid"
           }
         }
+      },
+      "PaymentMethod": {
+        "enum": ["fake", "stripe"],
+        "description": "fake: pagamento simulato. stripe: carta e PayPal in modalità di prova."
+      },
+      "PaymentMethods": {
+        "type": "object",
+        "properties": {
+          "methods": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PaymentMethod"
+            },
+            "minItems": 1,
+            "maxItems": 2
+          },
+          "preferred": {
+            "$ref": "#/components/schemas/PaymentMethod"
+          }
+        },
+        "required": ["methods", "preferred"],
+        "additionalProperties": false
       },
       "PaymentStatus": {
         "type": "object",

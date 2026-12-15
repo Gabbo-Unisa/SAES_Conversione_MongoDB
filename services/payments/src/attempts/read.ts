@@ -1,7 +1,7 @@
 import type { Db } from 'mongodb';
 import { ApiError } from '@eventflow/service-runtime';
 import { collections, type AttemptDocument, type Collections } from '../collections';
-import type { PaymentProvider } from '../providers/provider';
+import type { PaymentProviders } from '../providers/registry';
 import { matches, type ProcessAttempt } from './process';
 
 const isPayable = (attempt: AttemptDocument) =>
@@ -12,7 +12,7 @@ export class ReadPayment {
   private readonly c: Collections;
   constructor(
     db: Db,
-    private readonly provider: PaymentProvider,
+    private readonly providers: PaymentProviders,
     private readonly processor: ProcessAttempt,
     private readonly publishableKey?: string,
   ) {
@@ -44,10 +44,11 @@ export class ReadPayment {
       attempt.state !== 'DA_PAGARE' ||
       !providerPaymentId ||
       !isPayable(attempt) ||
-      attempt.provider !== this.provider.name
+      !this.providers.has(attempt.provider)
     )
       return result;
-    const payment = await this.provider.retrieve(providerPaymentId).catch(async () => {
+    const provider = this.providers.of(attempt.provider);
+    const payment = await provider.retrieve(providerPaymentId).catch(async () => {
       await this.processor.wake(attempt._id);
       throw new ApiError(
         503,

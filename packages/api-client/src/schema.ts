@@ -626,6 +626,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/payment-methods': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** @description I metodi di pagamento tra cui il cliente sceglie prima di pagare (UC-ACQ-03, passo 2): il simulato c’è sempre, Stripe solo se è configurato. Il primo è quello proposto. */
+    get: operations['listPaymentMethods'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/orders/{id}/payment-status': {
     parameters: {
       query?: never;
@@ -1753,6 +1770,15 @@ export interface components {
       attemptId: string;
       /** Format: uuid */
       orderId: string;
+    };
+    /**
+     * @description fake: pagamento simulato. stripe: carta e PayPal in modalità di prova.
+     * @enum {unknown}
+     */
+    PaymentMethod: 'fake' | 'stripe';
+    PaymentMethods: {
+      methods: components['schemas']['PaymentMethod'][];
+      preferred: components['schemas']['PaymentMethod'];
     };
     PaymentStatus: {
       /** Format: uuid */
@@ -3341,6 +3367,11 @@ export interface operations {
           /** Format: uuid */
           reservationId: string;
           event: components['schemas']['ConfirmedEvent'];
+          /**
+           * @description Il metodo di pagamento scelto per questo tentativo; se manca vale quello proposto da Payment.
+           * @enum {unknown}
+           */
+          method?: 'fake' | 'stripe';
         };
       };
     };
@@ -3778,6 +3809,26 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['ApiError'];
+        };
+      };
+    };
+  };
+  listPaymentMethods: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Success */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PaymentMethods'];
         };
       };
     };

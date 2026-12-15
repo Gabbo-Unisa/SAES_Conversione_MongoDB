@@ -6,6 +6,9 @@ sistema (il gruppo), non gli utenti. Gli utenti vedono solo il modulo di pagamen
 Il sito usa le API vere di Stripe, ma in una **sandbox**: l'ambiente di prova di Stripe, dove si
 pagano carte e conti finti e nessun soldo si muove.
 
+Il cliente sceglie il metodo di pagamento a ogni acquisto. Il pagamento simulato c'è sempre. «Carta o
+PayPal» compare in più solo se Stripe è configurato, e in quel caso è proposto per primo.
+
 Cosa serve:
 
 - un indirizzo email;

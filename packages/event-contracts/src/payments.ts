@@ -11,6 +11,14 @@ import { TICKET_EVENTS } from './tickets.js';
 
 const subject = z.string().min(1).max(255);
 const provider = z.enum(['fake', 'stripe']);
+/** Il metodo di pagamento: il simulato, oppure Stripe (carta e PayPal) in modalità di prova. */
+export const paymentMethodSchema = provider;
+export type PaymentMethod = z.infer<typeof paymentMethodSchema>;
+/** I metodi che il cliente può scegliere adesso, con quello proposto per primo. */
+export const paymentMethodsSchema = z.strictObject({
+  methods: z.array(provider).min(1).max(2),
+  preferred: provider,
+});
 
 /** Messaggi pubblicati da Payment. */
 export const PAYMENT_EVENTS = { outcome: 'pagamento.esito' } as const;
@@ -23,6 +31,8 @@ export const startPaymentInput = z.strictObject({
   currency: eventCurrencySchema,
   /** Tempo massimo di attesa dell'esito: dopo, il tentativo si chiude. */
   deadline: z.iso.datetime(),
+  /** Il metodo scelto dal cliente per questo tentativo; se manca vale quello proposto. */
+  method: provider.optional(),
 });
 export const startPaymentSchema = z.strictObject({ attemptId: z.uuid(), orderId: z.uuid() });
 

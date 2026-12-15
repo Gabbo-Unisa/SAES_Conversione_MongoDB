@@ -18,11 +18,8 @@ import {
 } from '../collections';
 import { PROCESSING_LEASE_MS, recheckAt, resendWindowExpired, retryAt } from '../processing-policy';
 import { announceOutcome } from './outcome';
-import {
-  ProviderMismatch,
-  type PaymentProvider,
-  type ProviderPayment,
-} from '../providers/provider';
+import { ProviderMismatch, type ProviderPayment } from '../providers/provider';
+import type { PaymentProviders } from '../providers/registry';
 
 /** Il pagamento del provider è proprio quello di questo tentativo, con lo stesso importo. */
 export function matches(attempt: AttemptDocument, payment: ProviderPayment) {
@@ -49,7 +46,7 @@ export class ProcessAttempt {
   constructor(
     private readonly db: Db,
     private readonly client: MongoClient,
-    private readonly provider: PaymentProvider,
+    private readonly providers: PaymentProviders,
   ) {
     this.c = collections(db);
   }
@@ -95,7 +92,6 @@ export class ProcessAttempt {
 
   private async check(attempt: AttemptDocument, lease: string) {
     try {
-      if (attempt.provider !== this.provider.name) throw new ProviderMismatch();
       await this.record(attempt, lease, ...(await this.ask(attempt)));
     } catch (error) {
       traceFailure();
@@ -124,10 +120,12 @@ export class ProcessAttempt {
     const id = attempt.providerPaymentId;
     // Oltre questo tempo il provider non riconosce più una creazione ripetuta.
     if (!id && resendWindowExpired(attempt.createdAt)) throw new ProviderMismatch();
+    // Se il metodo del tentativo non è più configurato, serve una persona (DA_VERIFICARE).
+    const provider = this.providers.of(attempt.provider);
     let payment = id
-      ? await operation('payment.provider.retrieve', () => this.provider.retrieve(id))
+      ? await operation('payment.provider.retrieve', () => provider.retrieve(id))
       : await operation('payment.provider.create', () =>
-          this.provider.create({
+          provider.create({
             attemptId: attempt._id,
             orderId: attempt.orderId,
             amountMinor: attempt.amountMinor,
@@ -139,7 +137,7 @@ export class ProcessAttempt {
     if (declined || (payment.status === 'requires_action' && isClosing(attempt))) {
       const paymentId = payment.id;
       // La chiusura può incrociarsi con il pagamento: vale quello che risponde il provider.
-      payment = await operation('payment.provider.cancel', () => this.provider.cancel(paymentId));
+      payment = await operation('payment.provider.cancel', () => provider.cancel(paymentId));
       if (!matches(attempt, payment)) throw new ProviderMismatch();
     }
     switch (payment.status) {

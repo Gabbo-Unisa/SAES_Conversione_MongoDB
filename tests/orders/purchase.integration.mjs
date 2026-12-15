@@ -360,3 +360,38 @@ test('un esito che non corrisponde all’ordine finisce negli scarti senza effet
   assert.equal((await service.stored(made.id)).state, 'IN_ATTESA');
   assert.equal((await reservationOf(made)).state, 'IN_PAGAMENTO');
 });
+
+test('il metodo di pagamento scelto arriva a Payment, e senza scelta non si inventa nulla', async () => {
+  const token = await service.buyer('metodo');
+  const chosen = await service.reserved('metodo');
+  const stripe = await service.start(
+    token,
+    chosen.reservation.id,
+    undefined,
+    undefined,
+    undefined,
+    'stripe',
+  );
+  assert.equal(stripe.status, 201, JSON.stringify(stripe.body));
+  assert.equal(service.payments.attempts.get(stripe.body.id).input.method, 'stripe');
+
+  const other = await service.reserved('metodo');
+  const plain = await service.start(token, other.reservation.id);
+  assert.equal(plain.status, 201, JSON.stringify(plain.body));
+  assert.equal('method' in service.payments.attempts.get(plain.body.id).input, false);
+
+  const third = await service.reserved('metodo');
+  const unknown = await service.start(
+    token,
+    third.reservation.id,
+    undefined,
+    undefined,
+    undefined,
+    'bitcoin',
+  );
+  assert.equal(unknown.status, 422);
+  assert.equal(
+    await service.data.orders.countDocuments({ reservationId: third.reservation.id }),
+    0,
+  );
+});

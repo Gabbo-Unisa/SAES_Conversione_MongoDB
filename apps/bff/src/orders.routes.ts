@@ -15,6 +15,7 @@ const routes: [method: 'GET' | 'POST', path: RegExp, route: OrderRoute][] = [
   ['POST', new RegExp(`^${reservations}/${id}/cancel$`), { service: 'RESERVATIONS' }],
   ['GET', new RegExp(`^${orders}(?:/${id})?$`), { service: 'ORDERS' }],
   ['POST', new RegExp(`^${orders}$`), { service: 'ORDERS' }],
+  ['GET', /^\/api\/v1\/payment-methods$/, { service: 'PAYMENTS' }],
   ['GET', new RegExp(`^${order}/payment-status$`), { service: 'PAYMENTS' }],
   ['POST', new RegExp(`^${order}/payment-attempt/fake-confirm$`), { service: 'PAYMENTS' }],
   ['GET', /^\/api\/v1\/tickets$/, { service: 'TICKETS' }],

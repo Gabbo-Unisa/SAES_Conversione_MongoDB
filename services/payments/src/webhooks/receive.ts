@@ -2,7 +2,8 @@ import type { Db } from 'mongodb';
 import { ApiError } from '@eventflow/service-runtime';
 import { currentTraceparent } from '@eventflow/telemetry';
 import { collections } from '../collections';
-import { InvalidWebhook, type PaymentProvider } from '../providers/provider';
+import { InvalidWebhook } from '../providers/provider';
+import type { PaymentProviders } from '../providers/registry';
 
 const invalid = () => new ApiError(400, 'INVALID_WEBHOOK', 'Notifica non valida.');
 
@@ -10,14 +11,15 @@ const invalid = () => new ApiError(400, 'INVALID_WEBHOOK', 'Notifica non valida.
 export class ReceiveWebhook {
   constructor(
     private readonly db: Db,
-    private readonly provider: PaymentProvider,
+    private readonly providers: PaymentProviders,
   ) {}
 
   async run(raw: Buffer | undefined, signature: string | undefined) {
-    if (!raw || this.provider.name !== 'stripe') throw invalid();
+    // Solo Stripe manda notifiche: senza le sue chiavi non c'è nulla da verificare.
+    if (!raw || !this.providers.has('stripe')) throw invalid();
     let pointer;
     try {
-      pointer = this.provider.verifyWebhook(raw, signature);
+      pointer = this.providers.of('stripe').verifyWebhook(raw, signature);
     } catch (error) {
       if (error instanceof InvalidWebhook) throw invalid();
       throw error;

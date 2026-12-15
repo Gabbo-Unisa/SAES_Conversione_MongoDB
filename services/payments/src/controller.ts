@@ -5,7 +5,7 @@ import { ProcessAttempt } from './attempts/process';
 import { ReadPayment } from './attempts/read';
 import { StartPayment } from './attempts/start';
 import { FakePaymentProvider } from './providers/fake';
-import type { PaymentProvider } from './providers/provider';
+import { PaymentProviders } from './providers/registry';
 
 const orderIdOf = (value: string) => parseInput(z.uuid(), value).toLowerCase();
 
@@ -16,7 +16,7 @@ export class PaymentController {
     @Inject(TokenVerifier) private readonly verifier: TokenVerifier,
     @Inject(ReadPayment) private readonly payments: ReadPayment,
     @Inject(ProcessAttempt) private readonly attempts: ProcessAttempt,
-    @Inject('PAYMENT_PROVIDER') private readonly provider: PaymentProvider,
+    @Inject(PaymentProviders) private readonly providers: PaymentProviders,
   ) {}
 
   @Get('payment-status')
@@ -33,14 +33,15 @@ export class PaymentController {
     @Param('id') id: string,
     @Body() body: unknown,
   ) {
-    if (!(this.provider instanceof FakePaymentProvider))
-      throw new ApiError(404, 'NOT_FOUND', 'Percorso non trovato.');
     const { subject } = await this.verifier.user(auth);
     const { outcome } = parseInput(
       z.strictObject({ outcome: z.enum(['success', 'decline', 'processing']) }),
       body,
     );
     const attempt = await this.payments.owned(orderIdOf(id), subject);
+    const provider = this.providers.of('fake');
+    if (attempt.provider !== 'fake' || !(provider instanceof FakePaymentProvider))
+      throw new ApiError(404, 'NOT_FOUND', 'Percorso non trovato.');
     if (
       !attempt.providerPaymentId ||
       !['DA_PAGARE', 'IN_ELABORAZIONE'].includes(attempt.state) ||
@@ -52,9 +53,24 @@ export class PaymentController {
         'PAYMENT_NOT_PAYABLE',
         'Al momento il pagamento non si può eseguire.',
       );
-    await this.provider.confirm(attempt.providerPaymentId, outcome);
+    await provider.confirm(attempt.providerPaymentId, outcome);
     await this.attempts.wake(attempt._id);
     return { accepted: true };
+  }
+}
+
+/** I metodi di pagamento tra cui il cliente sceglie prima di pagare (UC-ACQ-03, passo 2). */
+@Controller('api/v1/payment-methods')
+export class PaymentMethodsController {
+  constructor(
+    @Inject(TokenVerifier) private readonly verifier: TokenVerifier,
+    @Inject(PaymentProviders) private readonly providers: PaymentProviders,
+  ) {}
+
+  @Get()
+  async list(@Headers('authorization') auth: string | undefined) {
+    await this.verifier.user(auth);
+    return { methods: this.providers.names(), preferred: this.providers.preferred };
   }
 }
 

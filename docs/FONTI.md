@@ -441,3 +441,13 @@ I percorsi `services/booking/...` scritti nelle tabelle qui sopra non esistono p
 | `services/{orders,tickets}/src/*` | EventFlow, modificati | Il segno `unnumbered` arriva fino al biglietto e al varco |
 | `apps/organizer/src/{event-configuration,sale-change,seat-grid}.tsx`, `apps/storefront/app/booking/{seat-picker,ticket-quantities}.tsx` | EventFlow, modificati | Campo quantità, interruttore della mappa, biglietti disponibili al cliente |
 | `tests/reservations/unnumbered.integration.mjs` | nostro | Contatore, gara sugli ultimi biglietti, scadenza e conferma insieme, riduzione della quantità |
+
+### Passo 7a: scelta del metodo di pagamento
+
+| File | Origine | Note |
+|---|---|---|
+| `services/payments/src/providers/registry.ts` | nostro | Elenco dei metodi disponibili: il simulato sempre, Stripe solo con le chiavi di prova; ogni tentativo ricorda il suo |
+| `services/payments/src/{app.module,controller}.ts`, `attempts/{start,read,process}.ts`, `webhooks/{receive,process}.ts` | EventFlow, modificati | Il provider si sceglie dal tentativo; nuova lettura `GET /api/v1/payment-methods` |
+| `packages/event-contracts/src/payments.ts`, `services/orders/src/purchase/start.ts` | EventFlow, modificati | Il campo `method` passa da pagina a Order a Payment |
+| `apps/bff/src/{orders.controller,orders.routes}.ts`, `apps/storefront/app/booking/reservation-details.tsx` | EventFlow, modificati | Nuova rotta e scelta del metodo prima di «Vai al pagamento» |
+| `tests/payments/*`, `tests/orders/purchase.integration.mjs`, `tests/helpers/{payments,orders}-service.mjs` | nostri | Metodo scelto, metodo non disponibile, due metodi insieme |

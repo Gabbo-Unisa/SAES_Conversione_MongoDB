@@ -10,6 +10,7 @@ import { message } from '../../packages/event-contracts/dist/index.js';
 import { AppModule } from '../../services/payments/dist/app.module.js';
 import { ProcessAttempt } from '../../services/payments/dist/attempts/process.js';
 import { collections } from '../../services/payments/dist/collections.js';
+import { PaymentProviders } from '../../services/payments/dist/providers/registry.js';
 import { readPaymentsConfig } from '../../services/payments/dist/config.js';
 import { PaymentMessages } from '../../services/payments/dist/messages.js';
 import { applyMongoSchema } from '../../services/payments/dist/mongo-schema.js';
@@ -40,6 +41,10 @@ export async function paymentsService({
       PAYMENTS_MONGODB_URL: fixture.url,
       IDENTITY_ISSUER: identity.issuer,
       PAYMENT_PROVIDER: 'fake',
+      // Le chiavi di Stripe dell'ambiente non entrano nei test: chi le vuole le passa in `overrides`.
+      STRIPE_SECRET_KEY: '',
+      STRIPE_PUBLISHABLE_KEY: '',
+      STRIPE_WEBHOOK_SECRET: '',
       EVENTFLOW_WORKLOAD: namespace ? 'combined' : 'http',
       MESSAGE_NAMESPACE: namespace ?? `eventflow-test-${randomUUID()}`,
       ...overrides,
@@ -84,6 +89,7 @@ export async function paymentsService({
       origin,
       processor,
       provider: app.get('PAYMENT_PROVIDER'),
+      providers: app.get(PaymentProviders),
       request,
       buyer,
       service,
