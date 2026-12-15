@@ -126,19 +126,22 @@ con Google.
 - [x] **Scelta del metodo di pagamento** (UC-ACQ-03, passo 2). Pagamento simulato sempre
       disponibile, Stripe (carta e PayPal) in più quando è configurato. Il metodo si sceglie a ogni
       tentativo, non per tutta l'installazione.
-- [ ] **Interfacce mobile per clienti e staff** (vincolo della traccia). Scelta: app installabili
+- [x] **Interfacce mobile per clienti e staff** (vincolo della traccia). Scelta: app installabili
       sul telefono dal browser (PWA, cioè sito con icona e schermo intero), senza scrivere app
       native. «App Cliente» dal sito dei clienti; «App Staff» come ingresso a parte, con solo
       eventi assegnati e varco. La fotocamera del telefono funziona solo con HTTPS: dipende dal
-      punto HTTPS del passo 8.
-- [ ] **Sostituire la prenotazione** (UC-ACQ-01, 1b): scelta tra riusarla e sostituirla, con avviso
+      punto HTTPS del passo 8. Fatto: manifest, icone, service worker minimo (solo pagina «sei offline»,
+      nessun dato salvato) e ingresso `/organizer/staff`. L'installazione sul telefono e la fotocamera
+      richiedono HTTPS: DA VERIFICARE su un telefono vero, quando ci sarà HTTPS.
+- [x] **Sostituire la prenotazione** (UC-ACQ-01, 1b): scelta tra riusarla e sostituirla, con avviso
       e conferma; conferma anche su «Annulla la prenotazione».
-- [ ] **Scadenza per inattività** (UC-ACC-02, requisito speciale): oggi gli aggiornamenti automatici
-      delle pagine aperte contano come attività e tengono viva la sessione.
-- [ ] **Siti aperti in HTTP da un altro dispositivo**: la prenotazione, il pagamento e
+- [x] **Scadenza per inattività** (UC-ACC-02, requisito speciale): oggi gli aggiornamenti automatici
+      delle pagine aperte contano come attività e tengono viva la sessione. Fatto: il client dice da
+      quanto l'utente non fa nulla e il BFF non conta le richieste fatte dopo più di 2 minuti.
+- [x] **Siti aperti in HTTP da un altro dispositivo**: la prenotazione, il pagamento e
       l'ingresso al varco usano `crypto.randomUUID()`, che il browser dà solo con HTTPS o su
       localhost. Con HTTPS il problema sparisce; un'alternativa nel codice costa poco e va messa
-      comunque.
+      comunque. Fatto: `newId()` in `packages/api-client` (ripiego su `crypto.getRandomValues`).
 
 #### 7b. Servizio Review (UC-CAT-02, Could)
 

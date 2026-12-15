@@ -442,6 +442,26 @@ I percorsi `services/booking/...` scritti nelle tabelle qui sopra non esistono p
 | `apps/organizer/src/{event-configuration,sale-change,seat-grid}.tsx`, `apps/storefront/app/booking/{seat-picker,ticket-quantities}.tsx` | EventFlow, modificati | Campo quantità, interruttore della mappa, biglietti disponibili al cliente |
 | `tests/reservations/unnumbered.integration.mjs` | nostro | Contatore, gara sugli ultimi biglietti, scadenza e conferma insieme, riduzione della quantità |
 
+### Passo 7a: sostituzione della prenotazione e scadenza per inattività
+
+| File | Origine | Note |
+|---|---|---|
+| `apps/storefront/app/booking/{active-reservation.tsx,warnings.ts}` | nostri | Riusa o sostituisce la prenotazione attiva, con avviso e conferma |
+| `apps/storefront/app/booking/{seat-picker,reservation-details}.tsx` | EventFlow, modificati | Usano il nuovo componente; conferma su «Annulla la prenotazione» |
+| `packages/api-client/src/{idle.ts,index.ts}` | EventFlow, modificati | Il client manda `x-saes-idle-ms`: millisecondi dall'ultimo gesto dell'utente |
+| `apps/bff/src/auth/{activity.ts,auth.service.ts}` | EventFlow, modificati | Una richiesta fatta dopo più di 2 minuti dall'ultimo gesto non conta come attività |
+| `apps/{storefront,bff}/tests/*`, `packages/api-client/tests/idle.test.mjs` | nostri | Avvisi, classificazione delle richieste, tracciamento dei gesti |
+
+### Passo 7a: HTTP, App Cliente e App Staff
+
+| File | Origine | Note |
+|---|---|---|
+| `packages/api-client/src/ids.ts` | nostro | `newId()`: UUID v4 anche senza `crypto.randomUUID()` |
+| `apps/storefront/app/{manifest.ts,register-service-worker.tsx,layout.tsx}`, `apps/storefront/public/{sw.js,offline.html}` | EventFlow, modificati / nostri | Manifest, registrazione e service worker minimo dell'App Cliente |
+| `apps/organizer/{staff.html,vite.config.ts}`, `apps/organizer/src/{staff-app,staff-main}.tsx`, `apps/organizer/public/*` | EventFlow, modificati / nostri | App Staff: ingresso `/organizer/staff`, manifest, service worker, pagina offline |
+| `scripts/make-pwa-icons.mjs`, `*/public/icons/*` | nostri | Disegna le icone PNG (biglietto con linea di strappo), senza librerie |
+| `apps/storefront/tests/pwa.test.mjs`, `apps/organizer/tests/staff-app.test.ts`, `packages/api-client/tests/ids.test.mjs` | nostri | Manifest, icone, service worker senza dati, UUID di ripiego |
+
 ### Passo 7a: scelta del metodo di pagamento
 
 | File | Origine | Note |

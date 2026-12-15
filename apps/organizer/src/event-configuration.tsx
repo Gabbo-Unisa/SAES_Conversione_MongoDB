@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Alert, Button, Field, Loading, Select } from '@eventflow/ui';
-import { api, queryClient, unwrap, type Schemas } from './api';
+import { api, newId, queryClient, unwrap, type Schemas } from './api';
 import { categoryCountsOptions, eventDetailOptions, invalidateEventList } from './event-queries';
 import { ErrorMessage } from './feedback';
 import {
@@ -438,7 +438,7 @@ function ConfigurationForm({
               setCategories([
                 ...categories,
                 {
-                  id: `category-${crypto.randomUUID().slice(0, 8)}`,
+                  id: `category-${newId().slice(0, 8)}`,
                   name: `Categoria ${categories.length + 1}`,
                   price: '20.00',
                   ...noPeriod,

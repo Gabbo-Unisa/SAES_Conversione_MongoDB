@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { ApiRequestError, unwrap, type Schemas } from '@eventflow/api-client';
+import { ApiRequestError, newId, unwrap, type Schemas } from '@eventflow/api-client';
 import { Alert, Button } from '@eventflow/ui';
 import {
   BookingProvider,
@@ -53,7 +53,7 @@ async function startOrder(
   const storageKey = orderKey(buyer, reservationId);
   const saved = sessionStorage.getItem(storageKey);
   const resumed = Boolean(saved && /^[a-f0-9-]{36}$/.test(saved));
-  const key = saved && resumed ? saved : crypto.randomUUID();
+  const key = saved && resumed ? saved : newId();
   const savedMethod = sessionStorage.getItem(methodKey(buyer, reservationId));
   const method =
     resumed && (savedMethod === 'fake' || savedMethod === 'stripe') ? savedMethod : chosen;

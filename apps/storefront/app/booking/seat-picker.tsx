@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   liveQueryPollInterval,
   ApiRequestError,
+  newId,
   unwrap,
   type Schemas,
 } from '@eventflow/api-client';
@@ -166,7 +167,7 @@ function Selection({ sale, seen, api, buyer, live }: Props & { api: BuyerApi; bu
   const { count, totalMinor } = summary(sale, pending?.choice ?? choice);
   const reserve = useMutation({
     mutationFn: async () => {
-      const request = pending ?? { key: crypto.randomUUID(), choice };
+      const request = pending ?? { key: newId(), choice };
       // La chiave si salva prima di inviare: una risposta persa non crea una seconda prenotazione.
       sessionStorage.setItem(storageKey, JSON.stringify(request));
       setPending(request);

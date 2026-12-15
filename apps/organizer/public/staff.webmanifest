@@ -1,0 +1,31 @@
+{
+  "name": "SAES-OPS — App Staff",
+  "short_name": "SAES Staff",
+  "description": "Gli eventi assegnati e la verifica dei biglietti al varco.",
+  "lang": "it",
+  "start_url": "/organizer/staff",
+  "scope": "/organizer/staff",
+  "display": "standalone",
+  "background_color": "#f7f4f2",
+  "theme_color": "#674186",
+  "icons": [
+    {
+      "src": "/organizer/icons/staff-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/organizer/icons/staff-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/organizer/icons/staff-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

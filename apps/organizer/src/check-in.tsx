@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useRef, useState, type FormEvent } from 'r
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Alert, Badge, Button, Field, Loading } from '@eventflow/ui';
 import { seatLabel } from '@eventflow/event-contracts';
-import { api, ApiRequestError, unwrap, type Schemas } from './api';
+import { api, ApiRequestError, newId, unwrap, type Schemas } from './api';
 import { ErrorMessage } from './feedback';
 import { eventStates } from './staff-area';
 import { formatInZone } from './zone-time';
@@ -92,7 +92,7 @@ export function CheckIn({ eventId, onLeave }: { eventId: string; onLeave: () => 
     setResult(null);
     verify.reset();
     // Il requestId nasce qui e resta lo stesso se la richiesta va ripetuta.
-    register.mutate({ eventId, credential, requestId: crypto.randomUUID() });
+    register.mutate({ eventId, credential, requestId: newId() });
   }
 
   const lost = [event.error, verify.error, register.error].some(notAssigned);

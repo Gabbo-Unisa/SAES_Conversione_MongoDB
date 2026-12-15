@@ -1,7 +1,7 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { Badge, Button, Dialog, Loading } from '@eventflow/ui';
-import { api, queryClient, unwrap, type Schemas } from './api';
+import { api, newId, queryClient, unwrap, type Schemas } from './api';
 import { eventStaffOptions, invalidateEventList } from './event-queries';
 import { EventFacts } from './event-summary';
 import { ErrorMessage } from './feedback';
@@ -24,7 +24,7 @@ export function EventPublication({ id, event, onFix }: Props) {
     mutationFn: async () => {
       if (!publication) throw new Error('Pubblicazione non trovata.');
       if (retryKey.current?.attempt !== publication.attempt)
-        retryKey.current = { attempt: publication.attempt, key: crypto.randomUUID() };
+        retryKey.current = { attempt: publication.attempt, key: newId() };
       return unwrap(
         await api.client.POST('/api/v1/organizations/{id}/events/{eventId}/publication/retry', {
           params: {

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { newId } from '../api';
 import { Button, Field, Select } from '@eventflow/ui';
 import {
   MAX_VENUE_MAP_COORDINATE,
@@ -112,7 +113,7 @@ function FeatureFields({
   const [feature, setFeature] = useState<Feature>(
     () =>
       initial ?? {
-        id: crypto.randomUUID(),
+        id: newId(),
         kind: 'sector',
         label: 'Settore',
         x: 20,

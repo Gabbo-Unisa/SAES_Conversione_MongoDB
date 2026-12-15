@@ -7,6 +7,7 @@ export type Schemas = components['schemas'];
 export type { paths } from './schema';
 export { LIVE_QUERY_RECHECK_INTERVAL_MS, liveQueryPollInterval, watchUpdates } from './updates.js';
 export { createIdleTracker, IDLE_HEADER } from './idle.js';
+export { newId } from './ids.js';
 
 export const AUTH_SESSION_POLL_INTERVAL_MS = 60_000;
 
