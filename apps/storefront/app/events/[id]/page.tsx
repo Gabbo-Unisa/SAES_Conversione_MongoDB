@@ -4,6 +4,7 @@ import { SiteHeader } from '../../site-header';
 import { getEvent } from '../../catalog-api';
 import { formatEventDateTime, formatPrice, venueAddress } from '../../format';
 import { SalePanel } from '../../sale-panel';
+import { EventReviews } from '../../booking/event-reviews';
 import './event-page.css';
 
 export const dynamic = 'force-dynamic';
@@ -143,6 +144,12 @@ export default async function EventPage({ params }: Props) {
           <h2 id="about-event">Informazioni sull’evento</h2>
           <p className="event-description">{event.description}</p>
           <p className="muted">Fuso orario: {event.timeZone}</p>
+        </section>
+        <section className="event-reviews-panel" aria-labelledby="reviews">
+          <h2 id="reviews" tabIndex={-1}>
+            Valutazioni e recensioni
+          </h2>
+          <EventReviews id={event.id} />
         </section>
       </div>
       <footer className="site-footer">SAES-OPS</footer>

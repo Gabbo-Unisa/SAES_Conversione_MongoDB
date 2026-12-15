@@ -37,6 +37,7 @@ gestore dell'organizzazione, addetto). Tutti i testi sono in italiano.
 | Scadenza per inattività | UC-ACC-02 | La sessione scade dopo 30 minuti senza gesti dell'utente. Gli aggiornamenti automatici delle pagine aperte non contano: il client manda da quanto l'utente non tocca la pagina e il BFF ignora le richieste fatte dopo più di 2 minuti |
 | App Cliente e App Staff (PWA) | vincolo della traccia | Il sito dei clienti e l'ingresso `/organizer/staff` (solo eventi assegnati e varco) si installano sul telefono con icona e schermo intero. Il service worker non salva dati: mostra solo «sei offline». Servono HTTPS o localhost; la prova su un telefono vero è DA VERIFICARE. Il service worker dei clienti ha ambito `/`: offline anche le pagine `/organizer/*` mostrano la pagina «sei offline» dei clienti |
 | Siti aperti in HTTP da altri dispositivi | UC-ACQ-01, UC-ACQ-03, UC-ACS-03 | Le chiavi di idempotenza non usano più solo `crypto.randomUUID()`: `newId()` ripiega su `crypto.getRandomValues()` |
+| Valutare e recensire un evento | UC-CAT-02, UC-CAT-01 (6c) | Servizio Review con il suo database. Si recensisce un evento Concluso a cui si è entrati con un proprio biglietto: voto da 1 a 5 e commento facoltativo (fino a 1000 caratteri). Una recensione per cliente ed evento, garantita da un indice unico: con più richieste nello stesso istante ne vale una e la media conta un voto solo. Media e recensioni sono pubbliche nel dettaglio dell'evento; il modulo è lì e da «I miei biglietti». Review riceve solo `evento.*` e `ingresso.registrato` (che ora dice anche chi ha comprato il biglietto) e calcola da sola quando l'evento è Concluso. Nelle recensioni si vede il nome con l'iniziale del cognome, mai l'email |
 | Commissione della piattaforma | UC-ADM-03 | L'amministratore vede l'aliquota in vigore e lo storico (chi, quando, da quanto a quanto). La cambia da 0% a 99% con due decimali, dopo una conferma. Vale per gli ordini pagati da quel momento; quelli già pagati non cambiano. Lo storico non si può modificare |
 | Pagamento con Stripe in modalità test: carta (Visa, Mastercard…) o PayPal | UC-ACQ-03 | Attivo quando chi installa ha messo le chiavi di test in `.env` (`docs/STRIPE.md`); webhook tramite il container `stripe` (Stripe CLI). Test di contratto superati contro un finto Stripe; la prova con le chiavi vere è ancora da fare |
 | Ordini e biglietti dell'evento visti dall'organizzatore | UC-REP-01 | Solo gli ordini Completati, con nome, cognome ed email del cliente (cifrati nel database). Ricerca per codice dell'ordine, nome o email. Nel dettaglio e nella vista «Biglietti emessi»: ultime cifre del codice, posto, categoria, stato e ora dell'ingresso, con i filtri per stato e categoria. Mai il codice completo né il QR |
@@ -83,7 +84,6 @@ Reservation insieme con `test-pubblicazione`, quelli di prenotazioni, ordini e p
 
 | Cosa | Oggi (EventFlow) | Quando |
 |---|---|---|
-| Review come servizio separato | Recensioni assenti | Passo 7 |
 
 Le parti di EventFlow escluse dalla traccia sono tutte tolte: rimborsi, verifica senza connessione,
 console "operatore", inviti.

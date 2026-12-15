@@ -72,9 +72,16 @@ test('otto addetti sullo stesso biglietto: un solo ingresso, gli altri vedono qu
     'envelope.data.id': orderId,
   });
   assert.equal(hints, 2);
-  // Un solo annuncio per Analytics, con i dati del biglietto entrato e senza il suo codice.
+  // Un solo annuncio per Analytics e Review, con i dati del biglietto entrato (compreso chi l'ha
+  // comprato, per le recensioni) e senza il suo codice.
   assert.deepEqual(await announced(ticket.id), [
-    { ticketId: ticket.id, eventId, organizerId, enteredAt: results[winner].entry.at },
+    {
+      ticketId: ticket.id,
+      eventId,
+      organizerId,
+      customerId: stored.buyerSubject,
+      enteredAt: results[winner].entry.at,
+    },
   ]);
   assert.ok(!JSON.stringify(stored).includes(ticket.credential));
 });

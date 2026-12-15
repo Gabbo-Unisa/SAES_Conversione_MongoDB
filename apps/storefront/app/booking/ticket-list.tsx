@@ -11,7 +11,14 @@ const PREPARING_POLL_INTERVAL_MS = 3_000;
 
 function Row({ api, ticket }: { api: BuyerApi; ticket: Schemas['MyTicket'] }) {
   const event = useEvent(api, ticket.eventId);
-  return <MyTicket ticket={ticket} event={event.data} eventFailed={event.isLoadingError} />;
+  return (
+    <MyTicket
+      ticket={ticket}
+      event={event.data}
+      eventFailed={event.isLoadingError}
+      concluded={event.data?.state === 'CONCLUSO'}
+    />
+  );
 }
 
 /** «I miei biglietti» (UC-ACQ-05): i biglietti emessi e gli ordini che li stanno preparando. */

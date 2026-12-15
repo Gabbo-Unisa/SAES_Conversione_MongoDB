@@ -6,6 +6,7 @@ import { ORDER_EVENTS } from './orders.js';
 import { eventCurrencySchema, orderTotalSchema } from './purchase.js';
 import { RESERVATION_EVENTS } from './reservations.js';
 import { saleRoutes } from './sales.js';
+import { reviewEventTypes } from './reviews.js';
 import { analyticsEventTypes } from './statistics.js';
 import { TICKET_EVENTS } from './tickets.js';
 
@@ -73,6 +74,8 @@ export const commerceRoutes = {
   tickets: [ORDER_EVENTS.paid, ...staffEventTypes, ...eventEventTypes],
   // Analytics: eventi, organizzatori, ordini completati e ingressi, per i cruscotti.
   analytics: analyticsEventTypes,
+  // Review: date degli eventi e ingressi, per sapere chi può recensire (UC-CAT-02).
+  reviews: reviewEventTypes,
   // Notification: ordini completati (conferma d'acquisto) ed eventi modificati (avvisi).
   notification: [ORDER_EVENTS.completed, EVENT_EVENTS.updated],
 };

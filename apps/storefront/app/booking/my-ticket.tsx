@@ -8,10 +8,13 @@ export function MyTicket({
   ticket,
   event,
   eventFailed = false,
+  concluded = false,
 }: {
   ticket: Schemas['MyTicket'];
   event: (Schemas['EventFacts'] & { title: string }) | undefined;
   eventFailed?: boolean;
+  /** L'evento è Concluso: se il biglietto è stato usato, il cliente può recensirlo (UC-CAT-02). */
+  concluded?: boolean;
 }) {
   const seat = seatLabel(ticket);
   const title = event?.title ?? (eventFailed ? 'Dati dell’evento non disponibili' : 'Carico…');
@@ -30,6 +33,11 @@ export function MyTicket({
       >
         Apri il biglietto
       </a>
+      {ticket.usedAt && concluded && (
+        <a className="ef-button ef-button--secondary" href={`/events/${ticket.eventId}#reviews`}>
+          Recensisci l’evento
+        </a>
+      )}
     </li>
   );
 }

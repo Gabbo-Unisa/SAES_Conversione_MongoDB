@@ -471,3 +471,17 @@ I percorsi `services/booking/...` scritti nelle tabelle qui sopra non esistono p
 | `packages/event-contracts/src/payments.ts`, `services/orders/src/purchase/start.ts` | EventFlow, modificati | Il campo `method` passa da pagina a Order a Payment |
 | `apps/bff/src/{orders.controller,orders.routes}.ts`, `apps/storefront/app/booking/reservation-details.tsx` | EventFlow, modificati | Nuova rotta e scelta del metodo prima di «Vai al pagamento» |
 | `tests/payments/*`, `tests/orders/purchase.integration.mjs`, `tests/helpers/{payments,orders}-service.mjs` | nostri | Metodo scelto, metodo non disponibile, due metodi insieme |
+
+### Passo 7b: servizio Review
+
+| File | Origine | Note |
+|---|---|---|
+| `services/reviews/src/*` (app.module, config, collections, mongo-schema, consumer, declare-queue, worker-providers, main) | nostri, sul modello di `services/analytics` | Servizio nuovo: copie delle date degli eventi e degli ingressi, ricevute con i messaggi |
+| `services/reviews/src/reviews/{service,controller,access}.ts`, `services/reviews/openapi.json` | nostri | Regole di UC-CAT-02: evento Concluso, biglietto usato, una recensione per cliente, media |
+| `packages/event-contracts/src/{reviews,review-rules,browser}.ts` | nostri / EventFlow, modificati | Regole del modulo (anche per il browser), messaggi che interessano a Review |
+| `packages/event-contracts/src/{tickets,payments}.ts`, `services/tickets/src/check-in.ts` | EventFlow, modificati | `ingresso.registrato` porta `customerId`; coda `reviews` |
+| `apps/bff/src/{reviews.controller,app.module,auth/config}.ts` | EventFlow, modificati / nostri | Lettura pubblica e modulo del cliente attraverso il BFF |
+| `apps/storefront/app/booking/{event-reviews.tsx,review-form.ts,my-ticket.tsx,ticket-list.tsx}`, `apps/storefront/app/events/[id]/{page.tsx,event-page.css}` | EventFlow, modificati / nostri | Media e recensioni nel dettaglio dell'evento; modulo; link da «I miei biglietti» |
+| `scripts/reviews-backfill.mjs` | nostro, sul modello di `scripts/analytics-backfill.mjs` | Travaso una tantum di eventi e ingressi di prima |
+| `compose.yaml`, `scripts/{mongo-setup,smoke,generate-api,local-env}.mjs`, `scripts/deploy/secrets.mjs`, `services/identity/src/auth.ts`, `pnpm-lock.yaml`, `package.json` | EventFlow, modificati | Il servizio nuovo, il suo utente MongoDB, il suo destinatario dei token |
+| `tests/reviews/*`, `tests/helpers/reviews-service.mjs`, `apps/bff/tests/reviews-proxy.test.mjs`, `apps/storefront/tests/reviews.test.mjs` | nostri | Regole, doppio invio simultaneo, filtro dei messaggi, travaso, proxy |

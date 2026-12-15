@@ -177,6 +177,7 @@ export class CheckIn {
           ticketId: outcome.ticket._id,
           eventId: outcome.ticket.eventId,
           organizerId: outcome.ticket.organizerId,
+          customerId: outcome.ticket.buyerSubject,
           enteredAt: now.toISOString(),
         }),
       );

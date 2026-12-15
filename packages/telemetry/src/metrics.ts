@@ -24,6 +24,7 @@ const consumers = new Set([
   'tickets',
   'analytics',
   'notification',
+  'reviews',
   'realtime',
 ]);
 

@@ -21,7 +21,7 @@ riscrive una volta sola: passaggio a MongoDB e allineamento alla traccia insieme
 | 6a | Analytics | Fatto, **da validare** | vedi `git log` |
 | 6b | Notification | Fatto, **da validare** | vedi `git log` |
 | 7a | Requisiti Must ancora aperti | Da fare | |
-| 7b | Servizio Review (recensioni) | Da fare | |
+| 7b | Servizio Review (recensioni) | Fatto | |
 | 7c | Pagina pubblica dell'organizzatore e biglietti personalizzati | Da fare | |
 | 7d | Completamenti Should e Could | Da fare | |
 | 7e | Architettura: Circuit Breaker, nomi dei messaggi, diagrammi, documento | Da fare, anche in parallelo | |
@@ -147,8 +147,8 @@ con Google.
 
 È l'unico microservizio del diagramma che non esiste ancora.
 
-- [ ] Servizio `reviews` con il suo database MongoDB e il suo utente, come gli altri.
-- [ ] Chi può recensire lo sa da solo, dai messaggi, senza chiamare altri servizi. Review si
+- [x] Servizio `reviews` con il suo database MongoDB e il suo utente, come gli altri.
+- [x] Chi può recensire lo sa da solo, dai messaggi, senza chiamare altri servizi. Review si
       iscrive nel broker (exchange topic, come gli altri servizi) solo a `evento.*` e a
       `ingresso.registrato`, e non riceve nient'altro.
       - «Evento concluso»: non esiste un messaggio di questo tipo, perché lo stato Concluso si
@@ -159,11 +159,11 @@ con Google.
       - Biglietto usato: da `ingresso.registrato`. Oggi il messaggio non dice di chi è il
         biglietto: Ticket deve aggiungere il cliente al messaggio (e Analytics accettare il
         campo nuovo).
-- [ ] Una recensione per cliente ed evento, garantita da un indice unico; media aggiornata nella
+- [x] Una recensione per cliente ed evento, garantita da un indice unico; media aggiornata nella
       stessa transazione (UC-CAT-02, 5 e 5b). Voto da 1 a 5, commento facoltativo.
-- [ ] Pagine: modulo dal dettaglio dell'evento concluso e da «I miei biglietti» (UC-ACQ-05, 4c);
+- [x] Pagine: modulo dal dettaglio dell'evento concluso e da «I miei biglietti» (UC-ACQ-05, 4c);
       media e recensioni nel dettaglio dell'evento (UC-CAT-01, 6c).
-- [ ] Gateway, contratto OpenAPI, test (anche il doppio invio nello stesso istante), compose,
+- [x] Gateway, contratto OpenAPI, test (anche il doppio invio nello stesso istante), compose,
       `docs/FONTI.md`.
 
 #### 7c. Pagina pubblica e biglietti personalizzati (UC-EVT-06, UC-CAT-01 6d, Could)

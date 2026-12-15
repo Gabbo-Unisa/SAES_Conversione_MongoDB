@@ -18,6 +18,7 @@ const services = [
   'tickets',
   'analytics',
   'notification',
+  'reviews',
 ];
 const { MONGO_ROOT_PASSWORD, MONGO_HOSTS, MONGO_REPLICA_SET } = process.env;
 const hosts = (MONGO_HOSTS ?? '').split(',').filter(Boolean);

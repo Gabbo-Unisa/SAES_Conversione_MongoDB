@@ -9,6 +9,7 @@ const SERVICES = [
   'eventflow-payments',
   'eventflow-tickets',
   'eventflow-analytics',
+  'eventflow-reviews',
   'eventflow-identity',
 ];
 

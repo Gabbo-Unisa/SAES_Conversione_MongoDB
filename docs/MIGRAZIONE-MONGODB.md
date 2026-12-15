@@ -809,6 +809,32 @@ email di Ticket in Notification: quelle sospese partono, quelle già spedite non
 altri ordini già completati si segnano come gestiti: non ricevono una seconda conferma. La coda di
 Notification si crea nel setup, prima che partano i servizi.
 
+## Passo 7b: il servizio Review
+
+Le recensioni stanno in un servizio a sé, `reviews`, con il suo database e il suo utente MongoDB.
+Non chiama nessuno: sa tutto dai messaggi. Si iscrive nel broker (exchange topic) solo a
+`evento.*` e `ingresso.registrato`; il filtro lo fa RabbitMQ con le chiavi di instradamento, quindi
+ordini, pagamenti e prenotazioni non arrivano nemmeno alla sua coda.
+
+| Raccolta | Contenuto |
+|---|---|
+| `events` | titolo, inizio e fine degli eventi pubblicati (da `evento.pubblicato` e `evento.modificato`); «Concluso» si calcola con `eventState`, come in Event e Ticket |
+| `attendances` | un documento per biglietto usato: evento e cliente (da `ingresso.registrato`) |
+| `reviews` | la recensione; indice unico su evento e cliente |
+| `ratings` | numero e somma dei voti di ogni evento, aggiornati con `$inc` nella stessa transazione della recensione |
+
+**Una recensione per cliente.** Il controllo «già recensito» e il salvataggio stanno in una sola
+transazione; l'indice unico è l'ultima difesa. Se due richieste arrivano insieme, una salva e le
+altre ricevono la recensione già pubblicata (risposta 200 invece di 201), senza toccare la media.
+
+**Il messaggio degli ingressi** ora porta `customerId` (chi ha comprato il biglietto). I biglietti
+restano al portatore: serve solo a sapere chi può recensire.
+
+**Dati di prima.** Il setup, una volta sola (`scripts/reviews-backfill.mjs`), copia in Review gli
+eventi già pubblicati e gli ingressi già registrati: senza, chi è già entrato a un evento non
+potrebbe mai recensirlo, perché il messaggio d'ingresso non gli è mai arrivato. La coda di Review
+si crea nel setup, prima che partano i servizi.
+
 **Aggiornare un sito già acceso.** `docker compose stop` e poi
 `docker compose up -d --build --remove-orphans`. Il container `secrets` aggiunge le chiavi nuove.
 

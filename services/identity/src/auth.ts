@@ -34,6 +34,7 @@ export const SERVICE_AUDIENCES = [
   'eventflow-payments',
   'eventflow-tickets',
   'eventflow-analytics',
+  'eventflow-reviews',
 ];
 
 /**

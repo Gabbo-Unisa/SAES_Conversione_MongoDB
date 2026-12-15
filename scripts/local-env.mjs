@@ -55,6 +55,7 @@ export function initializeEnvironment(directory) {
     PAYMENTS_URL: localServiceOrigin('payments'),
     TICKETS_URL: localServiceOrigin('tickets'),
     ANALYTICS_URL: localServiceOrigin('analytics'),
+    REVIEWS_URL: localServiceOrigin('reviews'),
     TICKET_QR_KEYS: `v1:${randomBytes(32).toString('hex')}`,
     ORDERS_CONTACT_KEY: randomBytes(32).toString('hex'),
     NOTIFICATION_CLIENT_SECRET: randomBytes(32).toString('hex'),

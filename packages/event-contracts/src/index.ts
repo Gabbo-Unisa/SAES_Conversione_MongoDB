@@ -37,6 +37,7 @@ export * from './tickets.js';
 export * from './payments.js';
 export * from './check-in.js';
 export * from './statistics.js';
+export * from './reviews.js';
 export * from './realtime.js';
 export * from './search.js';
 export * from './seat-map.js';

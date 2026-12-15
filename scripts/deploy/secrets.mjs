@@ -53,6 +53,7 @@ const generators = {
   TICKETS_MONGO_PASSWORD: () => hex(24),
   ANALYTICS_MONGO_PASSWORD: () => hex(24),
   NOTIFICATION_MONGO_PASSWORD: () => hex(24),
+  REVIEWS_MONGO_PASSWORD: () => hex(24),
   BFF_MONGO_PASSWORD: () => hex(24),
   MONGO_KEYFILE: () => randomBytes(756).toString('base64'),
 };
@@ -137,6 +138,7 @@ const services = {
   PAYMENTS_URL: 'http://payments:4003',
   TICKETS_URL: 'http://tickets:4004',
   ANALYTICS_URL: 'http://analytics:4007',
+  REVIEWS_URL: 'http://reviews:4009',
   ORDERS_URL: 'http://orders:4006',
   CATALOG_DATABASE_URL: database('catalog'),
   BOOKING_DATABASE_URL: database('booking'),
@@ -152,6 +154,7 @@ const services = {
   TICKETS_MONGODB_URL: mongo('tickets'),
   ANALYTICS_MONGODB_URL: mongo('analytics'),
   NOTIFICATION_MONGODB_URL: mongo('notification'),
+  REVIEWS_MONGODB_URL: mongo('reviews'),
   BFF_MONGODB_URL: mongo('bff'),
   AMQP_URL: `amqp://eventflow:${secrets.RABBITMQ_PASSWORD}@rabbitmq:5672`,
   S3_ENDPOINT: 'http://s3:8333',

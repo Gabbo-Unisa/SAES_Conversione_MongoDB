@@ -940,6 +940,41 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/events/{id}/reviews': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** @description Media dei voti e recensioni dell’evento (UC-CAT-01, 6c). Pubblica: non serve l’accesso. */
+    get: operations['listEventReviews'];
+    put?: never;
+    /** @description Recensisce un evento Concluso a cui il cliente è entrato con un suo biglietto (UC-CAT-02). Una recensione per cliente ed evento: se esiste già, risponde 200 con quella pubblicata e non aggiunge un voto. Motivi di rifiuto: EVENT_NOT_CONCLUDED, NO_USED_TICKET. */
+    post: operations['createEventReview'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/events/{id}/reviews/mine': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** @description La recensione del cliente per l’evento, oppure se può farla e, se no, perché (UC-CAT-02, passo 2). */
+    get: operations['getMyEventReview'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/admin/organizers': {
     parameters: {
       query?: never;
@@ -2117,6 +2152,37 @@ export interface components {
       revenueMinor: number;
       commissionMinor: number;
       netMinor: number;
+    };
+    ReviewInput: {
+      rating: number;
+      comment?: string;
+    };
+    Review: {
+      /** Format: uuid */
+      id: string;
+      authorName: string;
+      rating: number;
+      comment: string | null;
+      /** Format: date-time */
+      createdAt: string;
+    };
+    ReviewSummary: {
+      count: number;
+      average: number | null;
+    };
+    EventReviews: {
+      summary: components['schemas']['ReviewSummary'];
+      reviews: components['schemas']['Review'][];
+    };
+    ReviewResult: {
+      review: components['schemas']['Review'];
+      created: boolean;
+    };
+    MyEventReview: {
+      review: components['schemas']['Review'] | null;
+      canReview: boolean;
+      /** @enum {string|null} */
+      reason: 'EVENT_NOT_CONCLUDED' | 'NO_USED_TICKET' | null;
     };
     /** @description Credenziali temporanee, mostrate una sola volta. */
     TemporaryCredentials: {
@@ -4428,6 +4494,112 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['EventSales'];
+        };
+      };
+      /** @description Request failed */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+    };
+  };
+  listEventReviews: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Success */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['EventReviews'];
+        };
+      };
+      /** @description Request failed */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+    };
+  };
+  createEventReview: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ReviewInput'];
+      };
+    };
+    responses: {
+      /** @description Success */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ReviewResult'];
+        };
+      };
+      /** @description Success */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ReviewResult'];
+        };
+      };
+      /** @description Request failed */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+    };
+  };
+  getMyEventReview: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Success */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['MyEventReview'];
         };
       };
       /** @description Request failed */

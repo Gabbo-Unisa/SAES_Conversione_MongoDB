@@ -12,6 +12,7 @@
     "identity": 4005,
     "orders": 4006,
     "analytics": 4007,
-    "notification": 4008
+    "notification": 4008,
+    "reviews": 4009
   }
 }

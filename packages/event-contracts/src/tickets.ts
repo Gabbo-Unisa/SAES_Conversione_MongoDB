@@ -18,11 +18,14 @@ export const ticketsIssuedSchema = z.strictObject({
 
 /**
  * Un biglietto è entrato (UC-ACS-03): parte una volta sola per biglietto, mai per una verifica o per
- * un esito «recuperato». Analytics lo conta nei cruscotti (UC-REP-03).
+ * un esito «recuperato». Analytics lo conta nei cruscotti (UC-REP-03); Review sa così chi ha usato
+ * un biglietto e può recensire l'evento (UC-CAT-02). customerId è il cliente che ha comprato il
+ * biglietto (i biglietti sono al portatore, ma l'acquirente resta registrato).
  */
 export const entryRegisteredSchema = z.strictObject({
   ticketId: z.uuid(),
   eventId: z.uuid(),
   organizerId: z.uuid(),
+  customerId: z.string().min(1).max(255),
   enteredAt: z.iso.datetime(),
 });

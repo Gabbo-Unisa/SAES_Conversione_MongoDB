@@ -2438,6 +2438,101 @@
         }
       }
     },
+    "/api/v1/events/{id}/reviews": {
+      "get": {
+        "operationId": "listEventReviews",
+        "description": "Media dei voti e recensioni dell’evento (UC-CAT-01, 6c). Pubblica: non serve l’accesso.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/EventReviews" } }
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createEventReview",
+        "description": "Recensisce un evento Concluso a cui il cliente è entrato con un suo biglietto (UC-CAT-02). Una recensione per cliente ed evento: se esiste già, risponde 200 con quella pubblicata e non aggiunge un voto. Motivi di rifiuto: EVENT_NOT_CONCLUDED, NO_USED_TICKET.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/ReviewInput" } }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ReviewResult" } }
+            }
+          },
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ReviewResult" } }
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/events/{id}/reviews/mine": {
+      "get": {
+        "operationId": "getMyEventReview",
+        "description": "La recensione del cliente per l’evento, oppure se può farla e, se no, perché (UC-CAT-02, passo 2).",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/MyEventReview" } }
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/organizers": {
       "get": {
         "operationId": "listOrganizers",
@@ -4740,6 +4835,71 @@
           "commissionMinor",
           "netMinor"
         ],
+        "additionalProperties": false
+      },
+      "ReviewInput": {
+        "type": "object",
+        "properties": {
+          "rating": { "type": "integer", "minimum": 1, "maximum": 5 },
+          "comment": { "type": "string", "maxLength": 1000 }
+        },
+        "required": ["rating"],
+        "additionalProperties": false
+      },
+      "Review": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "authorName": { "type": "string" },
+          "rating": { "type": "integer", "minimum": 1, "maximum": 5 },
+          "comment": { "type": ["string", "null"] },
+          "createdAt": { "type": "string", "format": "date-time" }
+        },
+        "required": ["id", "authorName", "rating", "comment", "createdAt"],
+        "additionalProperties": false
+      },
+      "ReviewSummary": {
+        "type": "object",
+        "properties": {
+          "count": { "type": "integer", "minimum": 0 },
+          "average": { "type": ["number", "null"], "minimum": 1, "maximum": 5 }
+        },
+        "required": ["count", "average"],
+        "additionalProperties": false
+      },
+      "EventReviews": {
+        "type": "object",
+        "properties": {
+          "summary": { "$ref": "#/components/schemas/ReviewSummary" },
+          "reviews": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Review" },
+            "maxItems": 50
+          }
+        },
+        "required": ["summary", "reviews"],
+        "additionalProperties": false
+      },
+      "ReviewResult": {
+        "type": "object",
+        "properties": {
+          "review": { "$ref": "#/components/schemas/Review" },
+          "created": { "type": "boolean" }
+        },
+        "required": ["review", "created"],
+        "additionalProperties": false
+      },
+      "MyEventReview": {
+        "type": "object",
+        "properties": {
+          "review": { "oneOf": [{ "$ref": "#/components/schemas/Review" }, { "type": "null" }] },
+          "canReview": { "type": "boolean" },
+          "reason": {
+            "type": ["string", "null"],
+            "enum": ["EVENT_NOT_CONCLUDED", "NO_USED_TICKET", null]
+          }
+        },
+        "required": ["review", "canReview", "reason"],
         "additionalProperties": false
       },
       "TemporaryCredentials": {

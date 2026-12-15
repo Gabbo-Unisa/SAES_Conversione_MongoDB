@@ -16,6 +16,7 @@ export async function cleanBroker(namespace) {
       'tickets',
       'analytics',
       'notification',
+      'reviews',
     ]) {
       const queue = `${namespace}.${consumer}`;
       for (const name of [

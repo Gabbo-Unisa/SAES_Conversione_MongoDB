@@ -9,6 +9,7 @@ import { CoverProxyController, CoverSessionGuard } from './covers.controller';
 import { PublicController } from './public.controller';
 import { SearchProxy } from './search.controller';
 import { OrdersController } from './orders.controller';
+import { ReviewsController } from './reviews.controller';
 import { PaymentWebhooksController } from './payment-webhooks.controller';
 import { CheckInProxy } from './check-in.controller';
 import { AUTH_CONFIG } from './auth/config';
@@ -35,6 +36,7 @@ export class AppModule {
         SearchProxy,
         EventsController,
         OrdersController,
+        ReviewsController,
         PaymentWebhooksController,
         CheckInProxy,
       ],

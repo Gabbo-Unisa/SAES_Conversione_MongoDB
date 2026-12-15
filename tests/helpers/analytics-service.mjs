@@ -135,11 +135,12 @@ export async function analyticsService() {
     }
 
     /** ingresso.registrato come lo pubblica Ticket. */
-    function entered(event, { ticketId = randomUUID() } = {}) {
+    function entered(event, { ticketId = randomUUID(), customerId = 'cliente-prova' } = {}) {
       return message('tickets', 'ingresso.registrato', ticketId, 1, {
         ticketId,
         eventId: event.id,
         organizerId: event.owner.id,
+        customerId,
         enteredAt: '2035-06-01T17:00:00.000Z',
       });
     }

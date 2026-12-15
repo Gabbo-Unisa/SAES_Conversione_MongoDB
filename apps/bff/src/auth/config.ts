@@ -16,6 +16,7 @@ const schema = z.object({
   PAYMENTS_URL: httpUrl.default(localServiceOrigin('payments')),
   TICKETS_URL: httpUrl.default(localServiceOrigin('tickets')),
   ANALYTICS_URL: httpUrl.default(localServiceOrigin('analytics')),
+  REVIEWS_URL: httpUrl.default(localServiceOrigin('reviews')),
   OBSERVABILITY_PUBLIC_ORIGIN: httpUrl
     .refine((value) => {
       const url = new URL(value);

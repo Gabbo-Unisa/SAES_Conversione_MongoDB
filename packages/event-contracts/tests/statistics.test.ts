@@ -30,3 +30,14 @@ test('ogni messaggio dell’acquisto arriva al servizio che lo aspetta', () => {
     'SaleChangeRequested.v1',
   ]);
 });
+
+test('Review riceve solo le date degli eventi e gli ingressi, nient’altro', () => {
+  expect(commerceRoutes.reviews).toEqual([
+    'evento.creato',
+    'evento.modificato',
+    'evento.pubblicato',
+    'ingresso.registrato',
+  ]);
+  for (const type of ['ordine.completato', 'ordine.pagato', 'pagamento.esito'])
+    expect(commerceRoutes.reviews).not.toContain(type);
+});
