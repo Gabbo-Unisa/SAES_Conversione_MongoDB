@@ -213,3 +213,72 @@ test('riduzione della quantità e prenotazioni insieme: mai più biglietti della
     );
   }
 });
+
+test('una categoria a quantità non si toglie e non passa alla mappa se ha biglietti presi', async () => {
+  const sale = await unnumbered(10);
+  const token = await first.buyer('toglie');
+  assert.equal((await first.reserve(token, sale.id, tickets(2))).status, 201);
+  const other = [{ id: 'altra', name: 'Altra', priceMinor: 1000, quantity: 5 }];
+  // Tolta: vale come quantità zero.
+  const removed = await first.change(sale.id, { ...sale.snapshot, categories: other });
+  assert.deepEqual(
+    [removed.eventType, removed.data.code],
+    ['SaleChangeRefused.v1', 'QUANTITY_IN_USE'],
+  );
+  assert.deepEqual(removed.data.quantities, [
+    { categoryName: 'Platea', sold: 0, reserved: 2, requested: 0 },
+  ]);
+  // Passata ai posti sulla mappa: la quantità sparirebbe con i biglietti già presi.
+  const seated = await first.change(
+    sale.id,
+    {
+      ...sale.snapshot,
+      categories: [{ id: 'standard', name: 'Platea', priceMinor: 2500 }],
+      seats: [{ seatId: 'r1-s1', row: 1, number: 1, categoryId: 'standard' }],
+    },
+    2,
+  );
+  assert.equal(seated.eventType, 'SaleChangeRefused.v1');
+  assert.equal(seated.data.code, 'QUANTITY_IN_USE');
+  // Nulla è cambiato: il contatore è intatto e non è nato nessun posto.
+  const stock = await stockOf(sale.id);
+  assert.deepEqual([stock.quantity, stock.held, stock.sold], [10, 2, 0]);
+  assert.equal(await first.data.seats.countDocuments({ eventId: sale.id }), 0);
+  // Senza biglietti presi la stessa categoria si può togliere.
+  const free = await unnumbered(10);
+  assert.equal(
+    (await first.change(free.id, { ...free.snapshot, categories: other })).eventType,
+    'SaleChanged.v1',
+  );
+  assert.equal(
+    await first.data.stock.countDocuments({ eventId: free.id, categoryId: 'standard' }),
+    0,
+  );
+});
+
+test('due categorie a quantità nella stessa prenotazione: biglietti con codici diversi', async () => {
+  const sale = await first.sale({
+    seats: 0,
+    categories: [
+      { id: 'standard', name: 'Platea', priceMinor: 2500, quantity: 5 },
+      { id: 'galleria', name: 'Galleria', priceMinor: 1500, quantity: 5 },
+    ],
+  });
+  const token = await first.buyer('due-categorie');
+  const { status, body } = await first.reserve(token, sale.id, {
+    tickets: [
+      { categoryId: 'standard', quantity: 1 },
+      { categoryId: 'galleria', quantity: 2 },
+    ],
+  });
+  assert.equal(status, 201, JSON.stringify(body));
+  assert.deepEqual(
+    body.items.map((item) => [item.seatId, item.categoryId]),
+    [
+      ['U1', 'standard'],
+      ['U2', 'galleria'],
+      ['U3', 'galleria'],
+    ],
+  );
+  assert.equal(new Set(body.items.map((item) => item.seatId)).size, 3);
+});

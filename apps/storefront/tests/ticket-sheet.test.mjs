@@ -56,3 +56,13 @@ test('a used ticket says when it was used', () => {
   assert.ok(html.includes('non vale più'));
   assert.ok(!html.includes('Mostra il QR all’ingresso'));
 });
+
+// UC-EVT-03: un biglietto senza posto numerato lo dice, e non scrive una fila e un posto finti.
+test('a ticket without a numbered seat says so instead of a row and a seat', () => {
+  const html = render({
+    ticket: { ...props.ticket, sectorName: '', row: 1, number: 1, unnumbered: true },
+  });
+  assert.ok(html.includes('Posto non numerato'));
+  assert.ok(!html.includes('Fila 1'));
+  assert.ok(html.includes(`src="${props.qrSrc}"`));
+});

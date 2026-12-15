@@ -130,6 +130,43 @@ test('biglietti senza posto numerato: l’ordine arriva ai biglietti e il contat
   assert.equal((await buyer.reservation(reservation.id)).state, 'CONVERTITA');
 });
 
+test('due categorie senza posto numerato nello stesso ordine: tre biglietti con codici diversi', async () => {
+  const sale = await reservations.sale({
+    seats: 0,
+    categories: [
+      { id: 'standard', name: 'Platea', priceMinor: 2500, quantity: 5 },
+      { id: 'galleria', name: 'Galleria', priceMinor: 1500, quantity: 5 },
+    ],
+  });
+  const buyer = await customer();
+  const { status, body: reservation } = await buyer.reserve(sale, {
+    tickets: [
+      { categoryId: 'standard', quantity: 1 },
+      { categoryId: 'galleria', quantity: 2 },
+    ],
+  });
+  assert.equal(status, 201, JSON.stringify(reservation));
+  const order = await buyer.checkout(reservation.id);
+  await buyer.choose(order, 'success');
+  await reach(buyer, order, 'COMPLETATO');
+  const issued = await ticketsOf(order);
+  assert.deepEqual(
+    issued.map(({ seatId }) => seatId),
+    ['U1', 'U2', 'U3'],
+  );
+  assert.deepEqual(
+    issued.map(({ categoryName }) => categoryName),
+    ['Platea', 'Galleria', 'Galleria'],
+  );
+  for (const [id, sold] of [
+    ['standard', 1],
+    ['galleria', 2],
+  ]) {
+    const stock = await reservations.data.stock.findOne({ eventId: sale.id, categoryId: id });
+    assert.deepEqual([stock.held, stock.sold], [0, sold]);
+  }
+});
+
 test('biglietti gratuiti: l’ordine si completa senza pagare nulla', async () => {
   const sale = await reservations.sale({
     categories: [{ id: 'free', name: 'Ingresso libero', priceMinor: 0 }],

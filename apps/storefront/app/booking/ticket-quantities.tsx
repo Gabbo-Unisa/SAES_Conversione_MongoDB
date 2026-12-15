@@ -30,8 +30,9 @@ export function TicketQuantities({
       id: category.id,
       name: category.name,
       priceMinor: category.priceMinor,
-      unnumbered: category.available !== null,
-      free: category.available ?? free.get(category.id) ?? 0,
+      unnumbered: typeof category.available === 'number',
+      free:
+        typeof category.available === 'number' ? category.available : (free.get(category.id) ?? 0),
       category,
     }));
   }, [sale.seats, sale.categories]);
