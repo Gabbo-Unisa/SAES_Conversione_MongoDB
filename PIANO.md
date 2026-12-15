@@ -118,12 +118,12 @@ con Google.
 
 #### 7a. Requisiti Must ancora aperti
 
-- [ ] **Biglietti senza posto numerato** (UC-EVT-03, passo 3; traccia: «quantities»). Una categoria
+- [x] **Biglietti senza posto numerato** (UC-EVT-03, passo 3; traccia: «quantities»). Una categoria
       di biglietto può avere una quantità invece dei posti della mappa (per esempio 500 posti in
       piedi). Tocca Event (modulo e contratto), Reservation (riserva per quantità, sempre in
       un'unica operazione), Ticket e le pagine (biglietto senza fila e numero). La mappa resta per
       chi la vuole (Could).
-- [ ] **Scelta del metodo di pagamento** (UC-ACQ-03, passo 2). Pagamento simulato sempre
+- [x] **Scelta del metodo di pagamento** (UC-ACQ-03, passo 2). Pagamento simulato sempre
       disponibile, Stripe (carta e PayPal) in più quando è configurato. Il metodo si sceglie a ogni
       tentativo, non per tutta l'installazione.
 - [ ] **Interfacce mobile per clienti e staff** (vincolo della traccia). Scelta: app installabili

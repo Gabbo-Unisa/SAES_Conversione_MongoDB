@@ -296,8 +296,8 @@ test('Stripe e pagamento simulato insieme: il metodo si sceglie a ogni tentativo
   // Il pulsante del simulato non vale per un pagamento di Stripe.
   assert.equal((await service.confirm(proposed, 'success')).status, 404);
 
-  // Lo stesso ordine non cambia metodo a metà.
-  const { orderId, buyerSubject, amountMinor, currency, deadline } = proposed;
+  // Lo stesso ordine non cambia metodo a metà: una richiesta ripetuta ritrova il tentativo di prima.
+  const { orderId, attemptId, buyerSubject, amountMinor, currency, deadline } = proposed;
   const switched = await service.start({
     orderId,
     buyerSubject,
@@ -306,5 +306,8 @@ test('Stripe e pagamento simulato insieme: il metodo si sceglie a ogni tentativo
     deadline,
     method: 'fake',
   });
-  assert.deepEqual([switched.status, switched.body.code], [409, 'PAYMENT_CONFLICT']);
+  assert.equal(switched.status, 200, JSON.stringify(switched.body));
+  assert.equal(switched.body.attemptId, attemptId);
+  assert.equal((await service.stored(proposed)).provider, 'stripe');
+  assert.equal(await service.data.attempts.countDocuments({ orderId }), 1);
 });

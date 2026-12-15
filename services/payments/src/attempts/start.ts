@@ -52,11 +52,12 @@ export class StartPayment {
       const now = new Date();
       const existing = await this.c.attempts.findOne({ orderId }, { session });
       if (existing) {
+        // Una richiesta ripetuta ritrova il tentativo com'è (UC-ACQ-03, eccezione 3a): vale il
+        // metodo scelto la prima volta, anche se ora la richiesta ne indica un altro.
         if (
           existing.buyerSubject !== buyerSubject ||
           existing.amountMinor !== amountMinor ||
-          existing.currency !== currency ||
-          (method !== undefined && !free && existing.provider !== method)
+          existing.currency !== currency
         )
           throw new ApiError(409, 'PAYMENT_CONFLICT', 'Questo ordine ha già un altro pagamento.');
         return { attemptId: existing._id, orderId };

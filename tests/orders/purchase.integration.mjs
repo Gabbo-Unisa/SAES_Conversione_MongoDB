@@ -395,3 +395,22 @@ test('il metodo di pagamento scelto arriva a Payment, e senza scelta non si inve
     0,
   );
 });
+
+test('due dispositivi scelgono metodi diversi insieme: un solo ordine, vale la prima scelta', async () => {
+  for (let round = 0; round < 5; round++) {
+    const subject = `due-metodi-${round}`;
+    const token = await service.buyer(subject);
+    const { reservation } = await service.reserved(subject);
+    const results = await Promise.all(
+      ['stripe', 'fake', 'stripe', 'fake'].map((method) =>
+        service.start(token, reservation.id, undefined, undefined, undefined, method),
+      ),
+    );
+    for (const { status, body } of results) assert.equal(status, 201, JSON.stringify(body));
+    assert.equal(new Set(results.map(({ body }) => body.id)).size, 1);
+    const order = await service.stored(results[0].body.id);
+    assert.equal(order.state, 'IN_ATTESA');
+    assert.equal(await service.data.orders.countDocuments({ reservationId: reservation.id }), 1);
+    assert.ok(service.payments.attempts.has(order._id));
+  }
+});
