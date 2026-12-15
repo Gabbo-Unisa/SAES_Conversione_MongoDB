@@ -1,6 +1,6 @@
 import type { Db, MongoClient } from 'mongodb';
 import { runTransaction } from '@eventflow/mongo';
-import type { Mailpit } from '@eventflow/service-runtime';
+import type { MailChannels } from './channels';
 import type { Recipients } from './clients';
 import { collections, newJob, type DeliveryDocument } from './collections';
 import { changeEmail, confirmationEmail } from './emails';
@@ -15,7 +15,7 @@ export class Deliver {
     private readonly client: MongoClient,
     private readonly queue: MongoMailQueue,
     private readonly recipients: Recipients,
-    private readonly mail: Mailpit,
+    private readonly mail: Pick<MailChannels, 'send'>,
     private readonly origin: string,
   ) {
     this.c = collections(db);

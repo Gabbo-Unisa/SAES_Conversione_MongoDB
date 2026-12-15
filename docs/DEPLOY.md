@@ -222,9 +222,9 @@ I 120 minuti sono un parametro di sistema. Per cambiarli, scrivi nel file `.env`
 `compose.yaml` una riga come `ADMISSION_LEAD_MINUTES=90` (da 0 a 1440) e poi lancia
 `docker compose up -d`: Compose ricrea solo il container di Ticket, l'unico che lo usa.
 
-## 6. Accesso con Google e pagamenti con Stripe
+## 6. Accesso con Google, email vere e pagamenti con Stripe
 
-Tutte e due si configurano **una volta sola**, da chi installa il sistema: gli utenti vedono solo
+Tutte e tre si configurano **una volta sola**, da chi installa il sistema: gli utenti vedono solo
 il pulsante «Accedi con Google» e il modulo di pagamento. Servono credenziali del gruppo, da
 scrivere nel file `.env` accanto a `compose.yaml` (lo stesso di `SITE_URL`). Il file `.env` non va
 mai nel repository.
@@ -232,6 +232,7 @@ mai nel repository.
 | Cosa | Guida passo passo | Righe da aggiungere in `.env` | Senza queste righe |
 |---|---|---|---|
 | Accesso con Google (UC-ACC-03) | [`docs/GOOGLE.md`](GOOGLE.md) | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | il pulsante Google non compare |
+| Email vere, oltre alla casella di prova | [`docs/EMAIL.md`](EMAIL.md) | `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD` | le email restano in `/mail/` |
 | Pagamenti con Stripe in modalità test, carta e PayPal (UC-ACQ-03) | [`docs/STRIPE.md`](STRIPE.md) | `STRIPE_SECRET_KEY`, `STRIPE_PUBLISHABLE_KEY` | il pagamento resta simulato |
 
 Dopo aver cambiato `.env`:

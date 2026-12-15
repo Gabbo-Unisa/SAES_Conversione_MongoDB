@@ -1,6 +1,6 @@
 # Piano della migrazione a MongoDB
 
-Aggiornato al 14/12/2026. Ramo `migrazione-mongodb`, nessun push.
+Aggiornato al 15/12/2026. Ramo `migrazione-mongodb`, nessun push.
 
 Obiettivo: tutto il sistema su MongoDB, con l'accesso gestito da Better Auth. Ogni servizio si
 riscrive una volta sola: passaggio a MongoDB e allineamento alla traccia insieme.
@@ -20,8 +20,15 @@ riscrive una volta sola: passaggio a MongoDB e allineamento alla traccia insieme
 | 5 | Via PostgreSQL e Prisma | **Saltato per ora** (scelta del 14/12) | |
 | 6a | Analytics | Fatto, **da validare** | vedi `git log` |
 | 6b | Notification | Fatto, **da validare** | vedi `git log` |
-| 7 | Requisiti Could che mancano | Da fare | |
-| 8 | DevOps | Da fare, anche in parallelo dopo il 4c | |
+| 7a | Requisiti Must ancora aperti | Da fare | |
+| 7b | Servizio Review (recensioni) | Da fare | |
+| 7c | Pagina pubblica dell'organizzatore e biglietti personalizzati | Da fare | |
+| 7d | Completamenti Should e Could | Da fare | |
+| 7e | Architettura: Circuit Breaker, nomi dei messaggi, diagrammi, documento | Da fare, anche in parallelo | |
+| 8 | DevOps | Da fare, anche in parallelo dopo il 4c. Chi lo fa: **DA VERIFICARE** (forse un collega) | |
+
+Ordine dei passi 7: prima 7a (obbligatori), poi 7b, 7c e 7d. Il 7e si può fare in parallelo.
+Confronto con la traccia fatto il 15/12, controllato da due revisioni separate sul codice.
 
 Fuori dai passi: zoom della mappa ed eventi di esempio (`282021f`).
 
@@ -104,14 +111,115 @@ fotografia di prima della migrazione, non un salvataggio dei dati di oggi, e
 - [x] Analytics come servizio a sé: cruscotti (UC-REP-02, UC-REP-03, UC-REP-04) e dati di vendita
       di un evento nella ricerca dell’amministratore (UC-ADM-04, 6a).
 
-### 7. Requisiti Could che mancano
+### 7. Tutti i requisiti della traccia, di ogni priorità
 
-- [ ] Review: voti e recensioni (UC-CAT-02).
-- [ ] Pagina pubblica dell'organizzatore (UC-CAT-01) e dell'evento, con biglietti personalizzati
-      (UC-EVT-06).
+Già fatti e provati con credenziali vere il 15/12: carta e PayPal con Stripe, email vere, accesso
+con Google.
 
-Già fatti: mappa dei posti (UC-EVT-05, UC-ACQ-02) e accesso con Google (UC-ACC-03), da provare con
-credenziali vere.
+#### 7a. Requisiti Must ancora aperti
+
+- [ ] **Biglietti senza posto numerato** (UC-EVT-03, passo 3; traccia: «quantities»). Una categoria
+      di biglietto può avere una quantità invece dei posti della mappa (per esempio 500 posti in
+      piedi). Tocca Event (modulo e contratto), Reservation (riserva per quantità, sempre in
+      un'unica operazione), Ticket e le pagine (biglietto senza fila e numero). La mappa resta per
+      chi la vuole (Could).
+- [ ] **Scelta del metodo di pagamento** (UC-ACQ-03, passo 2). Pagamento simulato sempre
+      disponibile, Stripe (carta e PayPal) in più quando è configurato. Il metodo si sceglie a ogni
+      tentativo, non per tutta l'installazione.
+- [ ] **Interfacce mobile per clienti e staff** (vincolo della traccia). Scelta: app installabili
+      sul telefono dal browser (PWA, cioè sito con icona e schermo intero), senza scrivere app
+      native. «App Cliente» dal sito dei clienti; «App Staff» come ingresso a parte, con solo
+      eventi assegnati e varco. La fotocamera del telefono funziona solo con HTTPS: dipende dal
+      punto HTTPS del passo 8.
+- [ ] **Sostituire la prenotazione** (UC-ACQ-01, 1b): scelta tra riusarla e sostituirla, con avviso
+      e conferma; conferma anche su «Annulla la prenotazione».
+- [ ] **Scadenza per inattività** (UC-ACC-02, requisito speciale): oggi gli aggiornamenti automatici
+      delle pagine aperte contano come attività e tengono viva la sessione.
+- [ ] **Siti aperti in HTTP da un altro dispositivo**: la prenotazione, il pagamento e
+      l'ingresso al varco usano `crypto.randomUUID()`, che il browser dà solo con HTTPS o su
+      localhost. Con HTTPS il problema sparisce; un'alternativa nel codice costa poco e va messa
+      comunque.
+
+#### 7b. Servizio Review (UC-CAT-02, Could)
+
+È l'unico microservizio del diagramma che non esiste ancora.
+
+- [ ] Servizio `reviews` con il suo database MongoDB e il suo utente, come gli altri.
+- [ ] Chi può recensire lo sa da solo, dai messaggi, senza chiamare altri servizi: evento concluso
+      (da `evento.*`) e almeno un biglietto del cliente usato (da `ingresso.registrato`). Oggi
+      `ingresso.registrato` non dice di chi è il biglietto: Ticket deve aggiungere il cliente al
+      messaggio (e Analytics accettare il campo nuovo).
+- [ ] Una recensione per cliente ed evento, garantita da un indice unico; media aggiornata nella
+      stessa transazione (UC-CAT-02, 5 e 5b). Voto da 1 a 5, commento facoltativo.
+- [ ] Pagine: modulo dal dettaglio dell'evento concluso e da «I miei biglietti» (UC-ACQ-05, 4c);
+      media e recensioni nel dettaglio dell'evento (UC-CAT-01, 6c).
+- [ ] Gateway, contratto OpenAPI, test (anche il doppio invio nello stesso istante), compose,
+      `docs/FONTI.md`.
+
+#### 7c. Pagina pubblica e biglietti personalizzati (UC-EVT-06, UC-CAT-01 6d, Could)
+
+Scelta: niente servizio nuovo. È contenuto del catalogo, quindi sta in Event, che già pubblica gli
+eventi e conserva le immagini delle locandine. Identity resta il padrone dei dati legali
+dell'organizzatore (denominazione, email).
+
+- [ ] Profilo pubblico: nome visualizzato, logo, immagine di testata, descrizione, colori, recapiti.
+- [ ] Pagina pubblica con i suoi eventi Pubblicati e In corso, aperta dal dettaglio dell'evento.
+- [ ] Modello del biglietto: logo, colori, testo aggiuntivo. QR, codice in chiaro, evento, data,
+      luogo, categoria e posto restano sempre leggibili.
+- [ ] Anteprima prima del salvataggio; immagini controllate come le locandine (UC-EVT-06, 5a).
+
+#### 7d. Completamenti Should e Could
+
+- [ ] Cruscotto dell'organizzatore (UC-REP-02): nella tabella per evento i posti venduti devono
+      seguire il periodo scelto.
+- [ ] Mappa dei posti legata al luogo (UC-EVT-05): si salva, si riusa e si copia; i posti nuovi
+      restano senza categoria finché l'organizzatore non li assegna (UC-EVT-05, 7a). Riusare un luogo porta con
+      sé la mappa (UC-EVT-01, 3b).
+- [ ] Google con un account già esistente (UC-ACC-03, 5b): prima la password dell'account, poi la
+      conferma del collegamento. Oggi il collegamento è automatico.
+- [ ] Periodo di vendita di ogni categoria visibile al cliente (UC-CAT-01, passo 6).
+- [ ] Bozza salvabile anche con solo la data o solo il luogo (UC-EVT-01, 3a).
+- [ ] Nome del luogo nell'area dello staff (UC-ACS-01): manca già nel messaggio tra Event e Ticket.
+- [ ] Dalla ricerca dell'amministratore si apre la pagina dell'organizzatore (UC-ADM-04, 5a).
+- [ ] Posti persi durante la prenotazione: dire quali sono e tenere gli altri scelti (UC-ACQ-02, 5a).
+- [ ] Ritocchi: «biglietto non trovato» invita a ricontrollare il codice; nessun addetto da
+      aggiungere propone la gestione dello staff; un cliente che apre `/organizer/` viene rimandato
+      alla sua area; dopo «annulla» su Google si torna alla pagina di partenza.
+- [ ] Addetto con più di 200 assegnazioni: gli eventi attuali possono sparire dall'elenco
+      (`services/tickets/src/assigned-events.ts`).
+
+#### 7e. Architettura
+
+Confronto con gli appunti del corso fatto il 15/12 da un'altra sessione: l'architettura li segue
+(database e utente per servizio, outbox e inbox, saga dell'acquisto con annullamento, gateway senza
+Redis, limiti di tempo sulle chiamate). Restano questi punti.
+
+- [ ] **Circuit Breaker** sulle chiamate sincrone, con gli stati Closed, Open e Half-Open degli
+      appunti di Availability. Uno solo, in `packages/service-runtime`, usato da Order verso
+      Reservation e Payment, da Notification verso Order, Reservation e Identity, e dal gateway.
+      Quando è aperto, risposta subito con un messaggio chiaro (503) invece di attendere.
+- [ ] **Chiamate di Notification** verso Order, Reservation e Identity: restano, perché servono dati
+      aggiornati al momento dell'invio (email del cliente, chi ha posti in quel momento). Con il
+      Circuit Breaker e i ritentativi dei messaggi un servizio fermo ritarda le email, non le perde.
+      Da motivare nell'Architecture Document.
+- [ ] **Un solo replica set di MongoDB** per tutti i servizi (database separati, 3 copie dei dati):
+      da motivare nell'Architecture Document, con la disposizione delle copie sulle 2 VM (passo 8).
+- [ ] **Nomi dei messaggi**: gli 8 messaggi `Sale*` e `RealtimeInvalidated.v1` sono in inglese,
+      contro la convenzione di `CLAUDE.md`. Vanno rinominati in italiano (`vendita.*`), svuotando
+      prima le code. `prezzi.aggiornati`, citato in `CLAUDE.md`, nel codice non esiste: al suo posto
+      c'è il messaggio di vendita cambiata. Cambiare `CLAUDE.md` lo decide l'utente.
+- [ ] **Nome del progetto**: `package.json` e le variabili `EVENTFLOW_*` si chiamano ancora
+      «eventflow».
+- [ ] **Diagramma dei componenti** da aggiornare: Event → Reservation è con messaggi, non REST;
+      chiamate di Notification; servizio Review; App Cliente e App Staff come PWA; area
+      organizzatori e amministratori in un'unica app web. L'altra sessione ha già disegnato in
+      PlantUML componenti e sequenza dell'acquisto, nella sua cartella temporanea
+      `C:\Users\gabbi\AppData\Local\Temp\claude\s\078025978963\scratchpad\`: vanno copiati in
+      `docs/architettura/` prima che la cartella venga svuotata.
+- [ ] **Architecture Document** (consegna): viste, comportamenti (sequenze), interfacce (contratti
+      OpenAPI ed elenco dei messaggi), scenari degli attributi di qualità con i numeri che i
+      requisiti rimandano lì (ritardo massimo dei cruscotti, tempo dell'esito al varco).
+- [ ] Passo 5 (via PostgreSQL) prima della consegna, così il sistema consegnato è tutto su MongoDB.
 
 ### 8. DevOps
 
@@ -122,6 +230,10 @@ credenziali vere.
 - [ ] Ogni servizio vede solo i propri segreti. Oggi tutti i container montano la stessa cartella di
       configurazione, che contiene anche la password di amministrazione di MongoDB. Con Kubernetes si fa
       con un Secret per servizio.
+- [ ] HTTPS sul gateway, come nel Lab 4 (certificato creato con OpenSSL). Oggi il gateway parla solo
+      HTTP, quindi le password viaggiano in chiaro.
+- [ ] Raccolta Postman con i test del percorso d'acquisto, come nel Lab 3, con l'indirizzo del sito in
+      una variabile d'ambiente.
 
 ## Da sistemare lungo la strada
 
@@ -148,8 +260,13 @@ credenziali vere.
       Notification, non la legge più nessuno. Contiene solo numeri d'ordine e stati.
 - [ ] Avvisi di variazione: provare con l'accesso vero del gestore (modifica di data o luogo di un
       evento con biglietti venduti, email in `/mail/`, esito sulla scheda dell'evento).
+- [ ] API, eliminazioni: rispondono 200, mentre nel Lab 2 rispondono 204 senza contenuto. Sono due:
+      categoria di evento (Event) e assegnazione dello staff (Ticket). Prima va controllato se le pagine
+      web usano il contenuto della risposta.
+- [ ] API, contratti OpenAPI: mancano due indirizzi interni usati da Notification,
+      `/internal/events/{id}/holders` (Reservation) e `/internal/users/contacts` (Identity).
 - [ ] Diagramma dei componenti: mancano le chiamate Notification → Order, → Reservation e →
-      Identity.
+      Identity (ora nel passo 7e, con gli altri aggiornamenti del diagramma).
 
 ## Come si chiude un passo
 

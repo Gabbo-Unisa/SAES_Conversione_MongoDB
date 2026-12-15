@@ -52,3 +52,57 @@ export class Mailpit {
     return 'SENT' as const;
   }
 }
+
+export type SmtpRelayOptions = {
+  host: string;
+  port: number;
+  user: string;
+  password: string;
+  from: string;
+  /** Solo le prove, con un server finto senza cifratura, la mettono a `false`. */
+  requireTls?: boolean;
+};
+
+/**
+ * Un server di posta vero (per esempio Gmail): le email arrivano ai destinatari. La connessione è
+ * sempre cifrata: subito sulla porta 465, con STARTTLS obbligatorio sulle altre.
+ */
+export class SmtpRelay {
+  private readonly transport;
+  private readonly from;
+
+  constructor({ host, port, user, password, from, requireTls = true }: SmtpRelayOptions) {
+    const secure = port === 465;
+    this.from = from;
+    this.transport = createTransport({
+      host,
+      port,
+      secure,
+      requireTLS: !secure && requireTls,
+      auth: { user, pass: password },
+      // Un server su Internet è più lento della casella di prova.
+      connectionTimeout: 10_000,
+      greetingTimeout: 10_000,
+      socketTimeout: 15_000,
+    });
+  }
+
+  /** Controlla indirizzo e credenziali senza spedire nulla. */
+  async verify() {
+    await this.transport.verify();
+  }
+
+  async send(id: string, to: string, subject: string, text: string) {
+    const result = await operation('mail.smtp', () =>
+      this.transport.sendMail({
+        from: { name: 'SAES-OPS', address: this.from },
+        to: { name: '', address: to },
+        subject,
+        text,
+        messageId: `<notification-${id.replace(/[^A-Za-z0-9-]/g, '.')}@${this.from.split('@')[1]}>`,
+      }),
+    );
+    if (result.accepted.length !== 1) throw new Error('Message was not accepted');
+    return 'SENT' as const;
+  }
+}

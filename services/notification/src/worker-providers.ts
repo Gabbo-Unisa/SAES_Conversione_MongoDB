@@ -2,13 +2,44 @@ import type { FactoryProvider, Provider } from '@nestjs/common';
 import { commerceRoutes } from '@eventflow/event-contracts';
 import { Broker, MessageWorker } from '@eventflow/messaging';
 import { MONGO_CLIENT, MONGO_DATABASE, MongoOutbox } from '@eventflow/mongo';
-import { Mailpit, MailWorker, Readiness } from '@eventflow/service-runtime';
+import { Mailpit, MailWorker, Readiness, SmtpRelay } from '@eventflow/service-runtime';
 import type { Db, MongoClient } from 'mongodb';
+import { logRelayError, MailChannels } from './channels';
 import { ServiceRecipients } from './clients';
+import { collections } from './collections';
 import type { NotificationConfig } from './config';
 import { Deliver } from './deliver';
 import { NotificationMessages } from './messages';
 import { MongoMailQueue } from './queue';
+
+/**
+ * Il server di posta vero, se configurato. All'avvio si controllano le credenziali: l'esito si vede
+ * nel registro, ma un server esterno che non risponde non ferma il servizio.
+ */
+function mailRelay({
+  SMTP_HOST,
+  SMTP_PORT,
+  SMTP_USER,
+  SMTP_PASSWORD,
+  SMTP_FROM,
+}: NotificationConfig) {
+  if (!SMTP_HOST || !SMTP_USER || !SMTP_PASSWORD) {
+    console.log(JSON.stringify({ kind: 'mail_relay_off' }));
+    return undefined;
+  }
+  const relay = new SmtpRelay({
+    host: SMTP_HOST,
+    port: SMTP_PORT,
+    user: SMTP_USER,
+    password: SMTP_PASSWORD,
+    from: SMTP_FROM ?? SMTP_USER,
+  });
+  relay.verify().then(
+    () => console.log(JSON.stringify({ kind: 'mail_relay_ready' })),
+    (error: unknown) => logRelayError('mail_relay_unavailable', error),
+  );
+  return relay;
+}
 
 export function notificationWorkerProviders(config: NotificationConfig): Provider[] {
   return [
@@ -23,7 +54,11 @@ export function notificationWorkerProviders(config: NotificationConfig): Provide
           client,
           queue,
           new ServiceRecipients(config),
-          new Mailpit(config.MAILPIT_SMTP_PORT, 'notification', config.MAILPIT_SMTP_HOST),
+          new MailChannels(
+            new Mailpit(config.MAILPIT_SMTP_PORT, 'notification', config.MAILPIT_SMTP_HOST),
+            mailRelay(config),
+            collections(db).deliveries,
+          ),
           config.PUBLIC_ORIGIN,
         );
         return new MailWorker(

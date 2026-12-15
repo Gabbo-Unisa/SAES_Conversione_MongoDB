@@ -20,6 +20,8 @@ export type DeliveryDocument = {
   alertId?: string;
   /** Solo negli avvisi e solo finché sono da spedire: dopo l'invio l'email si cancella. */
   email?: string;
+  /** Con un server di posta vero: la copia è già nella casella di prova. */
+  copied?: boolean;
 };
 
 /** Una modifica di data, ora o luogo di cui avvisare i clienti. L'id è «evento:versione». */

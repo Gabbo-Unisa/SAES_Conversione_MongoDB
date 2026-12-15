@@ -334,6 +334,13 @@ services:
     healthcheck: *health
     environment:
       HEALTH_PORT: '4008'
+      # Facoltative: email vere, oltre alla casella di prova (docs/EMAIL.md). Le riceve solo
+      # questo servizio.
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-}
 
   # Identity: account, accesso e registrazione (Better Auth), token degli utenti e dei servizi.
   identity:
@@ -549,6 +556,19 @@ services:
   # delle email, copia della coda di Ticket ed email vere in Mailpit. Non parte con `up`:
   #   docker compose run --rm test-notification
   # Ogni file usa database MongoDB temporanei e code RabbitMQ separate, cancellati alla fine.
+  # Solo per le prove: fa la parte di un server di posta vero, con nome utente e password.
+  mailpit-esterno:
+    image: axllent/mailpit:v1.32.0@sha256:0790692be935ea4420d085694f7985b1f692ca6a8771ab0e0bd8ba75ac180498
+    profiles: ['test']
+    environment:
+      MP_SMTP_AUTH_ACCEPT_ANY: '1'
+      MP_SMTP_AUTH_ALLOW_INSECURE: '1'
+    healthcheck:
+      test: ['CMD', '/mailpit', 'readyz']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
   test-notification:
     image: ${SAES_IMAGE:-saes-ops:latest}
     profiles: ['test']
@@ -558,6 +578,7 @@ services:
     depends_on:
       <<: *ready
       mailpit: { condition: service_healthy }
+      mailpit-esterno: { condition: service_healthy }
     entrypoint: ['sh', '-c']
     command:
       - >-

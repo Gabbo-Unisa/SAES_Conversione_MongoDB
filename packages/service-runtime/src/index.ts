@@ -13,5 +13,5 @@ export { routeIdentityRequests } from './identity-routing';
 export { SecretBox } from './secret-box';
 export { ClientCredentials } from './client-credentials';
 export { MailWorker, mailDelivery, type MailJob, type MailJobs } from './mail';
-export { Mailpit, mailConfig } from './mail-transport';
+export { Mailpit, SmtpRelay, mailConfig, type SmtpRelayOptions } from './mail-transport';
 export { workloadConfig } from './workload';

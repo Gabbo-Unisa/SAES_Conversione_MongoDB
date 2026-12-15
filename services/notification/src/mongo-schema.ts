@@ -49,7 +49,7 @@ export const notificationSchema: SchemaDefinition = {
           traceparent: { bsonType: ['string', 'null'], maxLength: 64 },
           createdAt: date,
         },
-        { alertId: text(60), email: text(320) },
+        { alertId: text(60), email: text(320), copied: { bsonType: 'bool' } },
       ),
       // L'indirizzo di un cliente resta scritto solo finché l'avviso è da spedire.
       $expr: {

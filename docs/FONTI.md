@@ -422,6 +422,7 @@ I percorsi `services/booking/...` scritti nelle tabelle qui sopra non esistono p
 | `services/notification/src/{queue,deliver}.ts` | prima in Ticket (`mail-queue.ts` nostro, con le regole della coda di EventFlow; `deliver.ts` di EventFlow, modificato), spostati e riscritti | Coda delle email, anche per gli avvisi ai clienti, e invio |
 | `services/notification/src/{messages,clients,emails}.ts` | nostri | Messaggi ricevuti, chiamate a Order, Reservation e Identity, testi delle email |
 | `services/notification/src/{main,app.module,config,collections,mongo-schema,worker-providers,declare-queue}.ts` | nostri, sul modello degli altri servizi | Avvio, raccolte, coda creata all'installazione |
+| `services/notification/src/channels.ts`, `docs/EMAIL.md`, `tests/notification/channels.integration.mjs` | nostri | Email vere facoltative accanto alla casella di prova; il collegamento al server di posta (`SmtpRelay`) sta in `mail-transport.ts` |
 | `scripts/notification-backfill.mjs` | nostro | Copia una volta sola la coda email di Ticket |
 | `packages/event-contracts/src/notifications.ts` | nostro | Forma di `avvisi.esito` e delle risposte di Reservation e Identity |
 | `services/reservations/src/reservations/{holders,holders.controller}.ts` | nostri | Chi va avvisato di una modifica |
