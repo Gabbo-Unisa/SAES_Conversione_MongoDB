@@ -34,12 +34,20 @@ export const confirmedEventSchema = z.strictObject({
 });
 export type ConfirmedEvent = z.infer<typeof confirmedEventSchema>;
 
-/** Una categoria di biglietto (UC-EVT-03). Senza periodo proprio vale quello dell'evento. */
+/** Quanti biglietti, al massimo, può avere una categoria senza posti numerati. */
+export const MAX_CATEGORY_QUANTITY = 50_000;
+
+/**
+ * Una categoria di biglietto (UC-EVT-03). Senza periodo proprio vale quello dell'evento. Con la
+ * quantità i biglietti non hanno un posto: si contano (passo 3). Senza quantità la categoria ha i
+ * suoi posti sulla mappa (flusso 3c) e la quantità è il loro numero.
+ */
 export const saleCategorySchema = z.strictObject({
   id: z.string().min(1).max(32),
   name: z.string().min(1).max(60),
   description: z.string().min(1).max(300).optional(),
   priceMinor: seatPriceSchema,
+  quantity: z.number().int().min(1).max(MAX_CATEGORY_QUANTITY).optional(),
   salesStartsAt: z.iso.datetime().optional(),
   salesEndsAt: z.iso.datetime().optional(),
 });
@@ -67,16 +75,37 @@ const saleSnapshot = z.strictObject({
         categoryId: z.string().max(32),
       }),
     )
-    .min(1)
     .max(MAX_VENUE_SEATS),
   seatMap: venueMapSchema.optional(),
 });
 export type SaleSnapshot = z.infer<typeof saleSnapshot>;
 
-function mapMatchesSeats(
-  snapshot: Pick<SaleSnapshot, 'seatMap' | 'seats'>,
+/**
+ * In vendita c'è almeno un biglietto, e i posti della mappa appartengono solo alle categorie senza
+ * quantità: una categoria ha i posti sulla mappa oppure la quantità, non tutti e due.
+ */
+function inventoryMatches(
+  snapshot: Pick<SaleSnapshot, 'categories' | 'seats'>,
   ctx: z.core.$RefinementCtx,
 ) {
+  const counted = new Set(
+    snapshot.categories.filter(({ quantity }) => quantity).map(({ id }) => id),
+  );
+  if (!snapshot.seats.length && !counted.size)
+    ctx.addIssue({ code: 'custom', path: ['seats'], message: 'Non ci sono biglietti in vendita.' });
+  if (snapshot.seats.some(({ categoryId }) => counted.has(categoryId)))
+    ctx.addIssue({
+      code: 'custom',
+      path: ['seats'],
+      message: 'Una categoria con la quantità non ha posti sulla mappa.',
+    });
+}
+
+function mapMatchesSeats(
+  snapshot: Pick<SaleSnapshot, 'seatMap' | 'seats' | 'categories'>,
+  ctx: z.core.$RefinementCtx,
+) {
+  inventoryMatches(snapshot, ctx);
   if (!snapshot.seatMap) return;
   const ids = new Set(snapshot.seats.map((seat) => seat.seatId));
   if (
@@ -117,10 +146,23 @@ export const MAX_REFUSED_SEATS = 50;
  * Perché la modifica non si può fare. SEATS_IN_USE: toglierebbe o cambierebbe posti già riservati o
  * venduti; elenca quei posti (non più di MAX_REFUSED_SEATS) e le categorie eliminate che hanno ancora
  * biglietti. EVENT_STARTED: quando la richiesta è arrivata l'evento era già iniziato, o la data nuova
- * era già passata.
+ * era già passata. QUANTITY_IN_USE: una quantità sarebbe sotto i biglietti già venduti e riservati
+ * (UC-EVT-03, eccezione 4b), oppure una categoria con la quantità viene tolta mentre ne ha ancora.
  */
 export const saleChangeRefusalSchema = z.strictObject({
-  code: z.enum(['SEATS_IN_USE', 'INVALID_SNAPSHOT', 'EVENT_STARTED']),
+  code: z.enum(['SEATS_IN_USE', 'QUANTITY_IN_USE', 'INVALID_SNAPSHOT', 'EVENT_STARTED']),
+  /** Per ogni categoria con la quantità: venduti + riservati adesso, e la quantità richiesta (0 se tolta). */
+  quantities: z
+    .array(
+      z.strictObject({
+        categoryName: z.string().min(1).max(60),
+        sold: z.number().int().nonnegative(),
+        reserved: z.number().int().nonnegative(),
+        requested: z.number().int().nonnegative(),
+      }),
+    )
+    .max(20)
+    .optional(),
   seatCount: z.number().int().nonnegative(),
   seats: z
     .array(
@@ -140,6 +182,10 @@ export type SaleChangeRefusal = z.infer<typeof saleChangeRefusalSchema>;
 export const saleChangeRefusedSchema = saleChangeRefusalSchema.extend({
   changeVersion: z.number().int().positive(),
 });
+
+/** Il contenuto di un messaggio così come viaggia: i campi facoltativi non valorizzati spariscono. */
+export const messageData = (value: unknown) =>
+  JSON.parse(JSON.stringify(value)) as EventEnvelope['data'];
 
 export const saleRoutes = {
   reservations: [

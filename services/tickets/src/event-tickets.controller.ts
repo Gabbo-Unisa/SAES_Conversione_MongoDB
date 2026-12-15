@@ -79,6 +79,7 @@ export class EventTicketsController {
         sectorName: ticket.sectorName,
         row: ticket.row,
         number: ticket.number,
+        ...(ticket.unnumbered ? { unnumbered: true as const } : {}),
         status: ticket.entry ? ('UTILIZZATO' as const) : ('EMESSO' as const),
         issuedAt: ticket.issuedAt.toISOString(),
         usedAt: ticket.entry?.at.toISOString() ?? null,

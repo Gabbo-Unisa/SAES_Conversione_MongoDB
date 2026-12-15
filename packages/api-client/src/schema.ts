@@ -1070,6 +1070,8 @@ export interface components {
         id: string;
         name: string;
         priceMinor: number;
+        /** @description Biglietti senza posto numerato. Senza quantità la categoria ha i suoi posti sulla mappa. */
+        quantity?: number;
         description?: string;
         /**
          * Format: date-time
@@ -1079,7 +1081,8 @@ export interface components {
         /** Format: date-time */
         salesEndsAt?: string;
       }[];
-      layout: components['schemas']['EventLayout'];
+      /** @description Manca se tutte le categorie hanno la quantità: allora l'evento non ha posti numerati. */
+      layout?: components['schemas']['EventLayout'];
     };
     Publication: {
       /** @constant */
@@ -1254,6 +1257,8 @@ export interface components {
       id: string;
       name: string;
       priceMinor: number;
+      /** @description Biglietti senza posto numerato. Senza quantità la categoria ha i suoi posti sulla mappa. */
+      quantity?: number;
       seats: number;
       description?: string;
       /**
@@ -1419,7 +1424,14 @@ export interface components {
       requestedAt: string;
       refusal: {
         /** @enum {string} */
-        code: 'SEATS_IN_USE' | 'INVALID_SNAPSHOT' | 'EVENT_STARTED';
+        code: 'SEATS_IN_USE' | 'QUANTITY_IN_USE' | 'INVALID_SNAPSHOT' | 'EVENT_STARTED';
+        /** @description Categorie con la quantità che scenderebbe sotto i biglietti già venduti e riservati. */
+        quantities?: {
+          categoryName: string;
+          sold: number;
+          reserved: number;
+          requested: number;
+        }[];
         seatCount: number;
         seats: {
           seatId: string;
@@ -1480,6 +1492,11 @@ export interface components {
     };
     ReservedSeat: {
       seatId: string;
+      /**
+       * @description Biglietto di una categoria senza posti numerati: fila, numero e settore non hanno significato.
+       * @constant
+       */
+      unnumbered?: true;
       /** @description Nome del settore; vuoto nelle sale senza settori. */
       sectorName: string;
       row: number;
@@ -1596,6 +1613,8 @@ export interface components {
       priceMinor: number;
       /** @enum {string} */
       state: 'SCHEDULED' | 'OPEN' | 'CLOSED';
+      /** @description Biglietti ancora disponibili nelle categorie senza posti numerati; null se i posti sono sulla mappa. */
+      available: number | null;
       /** Format: date-time */
       salesStartsAt: string;
       /** Format: date-time */
@@ -1800,6 +1819,8 @@ export interface components {
       ticket: {
         categoryName: string;
         sectorName: string;
+        /** @constant */
+        unnumbered?: true;
         row: number;
         number: number;
       } | null;
@@ -1867,6 +1888,8 @@ export interface components {
       /** Format: uuid */
       id: string;
       sectorName: string;
+      /** @constant */
+      unnumbered?: true;
       row: number;
       number: number;
       categoryName: string;
@@ -1885,6 +1908,8 @@ export interface components {
         codeEnding: string;
         categoryName: string;
         sectorName: string;
+        /** @constant */
+        unnumbered?: true;
         row: number;
         number: number;
         /** @enum {string} */
@@ -1905,6 +1930,8 @@ export interface components {
       /** Format: uuid */
       id: string;
       sectorName: string;
+      /** @constant */
+      unnumbered?: true;
       row: number;
       number: number;
       categoryName: string;

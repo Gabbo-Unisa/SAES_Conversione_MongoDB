@@ -4,6 +4,7 @@ import {
   LIVE_RESERVATION_STATES,
   MAX_ORDER_TOTAL_MINOR,
   realtimeInvalidation,
+  unnumberedTicketId,
   type ReservedSeat,
 } from '@eventflow/event-contracts';
 import { enqueue } from '@eventflow/mongo';
@@ -12,6 +13,7 @@ import { uuidParam } from '../access';
 import {
   collections,
   seatKey,
+  stockKey,
   type Collections,
   type ReservationDocument,
   type SaleDocument,
@@ -37,6 +39,10 @@ type Choice = {
   number: number;
   categoryId: string;
 };
+
+/** Biglietti di una categoria senza posti numerati: si contano, non hanno un posto. */
+type Counted = { categoryId: string; quantity: number };
+type Chosen = { seats: Choice[]; counted: Counted[] };
 
 /**
  * Prenotare biglietti (UC-ACQ-01, UC-ACQ-02). Controllo della disponibilità e riserva avvengono in
@@ -87,9 +93,9 @@ export class Reserve {
           'Al momento non si possono fare nuove prenotazioni.',
         );
       assertStillConfirmed(sale, input.event);
-      const chosen =
+      const chosen: Chosen =
         'seatIds' in input
-          ? await this.requestedSeats(session, sale, input.seatIds, now)
+          ? { seats: await this.requestedSeats(session, sale, input.seatIds, now), counted: [] }
           : await this.seatsByCategory(session, sale, input.tickets, now);
       const request = { buyerSubject, requestKey, requestHash };
       return this.save(session, sale, chosen, request, input.totalMinor, now);
@@ -159,14 +165,18 @@ export class Reserve {
     return seats;
   }
 
-  /** Quantità per categoria: i posti li sceglie il sistema, vicini se possibile. */
+  /**
+   * Quantità per categoria: i posti li sceglie il sistema, vicini se possibile. Le categorie senza
+   * posti numerati non hanno posti da scegliere: si contano, e li riserva takeStock.
+   */
   private async seatsByCategory(
     session: ClientSession,
     sale: SaleDocument,
     tickets: { categoryId: string; quantity: number }[],
     now: Date,
-  ) {
+  ): Promise<Chosen> {
     const chosen: Choice[] = [];
+    const counted: Counted[] = [];
     for (const { categoryId, quantity } of tickets) {
       const category = sale.categories.find(({ id }) => id === categoryId);
       if (!category)
@@ -175,6 +185,10 @@ export class Reserve {
           'INVALID_CATEGORY',
           'La categoria di biglietto non appartiene a questo evento.',
         );
+      if (category.quantity) {
+        counted.push({ categoryId, quantity });
+        continue;
+      }
       let free = await this.freeSeats(session, sale._id, categoryId);
       // Prima di dire «esauriti» si recuperano i posti delle prenotazioni già fuori tempo.
       if (
@@ -199,7 +213,48 @@ export class Reserve {
         );
       chosen.push(...nearbySeats(free, quantity));
     }
-    return chosen;
+    return { seats: chosen, counted };
+  }
+
+  /**
+   * Riserva i biglietti di una categoria senza posti numerati (UC-EVT-03, requisito speciale): un
+   * unico aggiornamento che passa solo se restano abbastanza biglietti. Se due clienti vogliono
+   * gli ultimi, MongoDB ne lascia passare uno e fa rieseguire l'altro, che trova la categoria
+   * esaurita. Prima di dire «esauriti» si recuperano le prenotazioni già fuori tempo.
+   */
+  private async takeStock(
+    session: ClientSession,
+    sale: SaleDocument,
+    { categoryId, quantity }: Counted,
+    now: Date,
+  ) {
+    const key = stockKey(sale._id, categoryId);
+    const take = async () =>
+      (
+        await this.c.stock.updateOne(
+          { _id: key, $expr: { $lte: [{ $add: ['$held', '$sold', quantity] }, '$quantity'] } },
+          { $inc: { held: quantity } },
+          { session },
+        )
+      ).modifiedCount === 1;
+    if (await take()) return;
+    const released = await releaseOverdue(
+      this.db,
+      session,
+      { eventId: sale._id, 'items.categoryId': categoryId },
+      now,
+    );
+    if (released.length && (await take())) return;
+    const stock = await this.c.stock.findOne({ _id: key }, { session });
+    const free = stock ? stock.quantity - stock.held - stock.sold : 0;
+    const name = sale.categories.find(({ id }) => id === categoryId)?.name ?? categoryId;
+    throw new ApiError(
+      409,
+      'TICKETS_UNAVAILABLE',
+      free > 0
+        ? `Biglietti «${name}» ancora disponibili: ${free}.`
+        : `I biglietti «${name}» sono esauriti.`,
+    );
   }
 
   private freeSeats(session: ClientSession, eventId: string, categoryId: string) {
@@ -213,7 +268,7 @@ export class Reserve {
   private async save(
     session: ClientSession,
     sale: SaleDocument,
-    chosen: Choice[],
+    { seats: chosen, counted }: Chosen,
     request: { buyerSubject: string; requestKey: string; requestHash: string },
     confirmedMinor: number,
     now: Date,
@@ -226,7 +281,7 @@ export class Reserve {
       return category;
     };
     // UC-ACQ-01, 5b: ogni categoria scelta deve essere ancora in vendita.
-    const wanted = [...new Set(chosen.map(categoryOf))];
+    const wanted = [...new Set([...chosen, ...counted].map(categoryOf))];
     const closed = wanted.filter((category) => categoryState(sale, category, now) !== 'OPEN');
     if (closed.length)
       throw new ApiError(
@@ -234,14 +289,18 @@ export class Reserve {
         'CATEGORY_NOT_ON_SALE',
         `In questo momento non sono in vendita i biglietti ${closed.map(({ name }) => `«${name}»`).join(', ')}.`,
       );
-    const { modifiedCount } = await this.c.seats.updateMany(
-      { _id: { $in: chosen.map(({ seatId }) => seatKey(sale._id, seatId)) }, state: 'LIBERO' },
-      { $set: { state: 'RISERVATO', reservationId } },
-      { session },
-    );
-    // Nella transazione i posti non possono cambiare sotto i piedi: se succede, è un errore.
-    if (modifiedCount !== chosen.length) throw new Error('I posti sono cambiati durante la scelta');
-    const items = chosen
+    if (chosen.length) {
+      const { modifiedCount } = await this.c.seats.updateMany(
+        { _id: { $in: chosen.map(({ seatId }) => seatKey(sale._id, seatId)) }, state: 'LIBERO' },
+        { $set: { state: 'RISERVATO', reservationId } },
+        { session },
+      );
+      // Nella transazione i posti non possono cambiare sotto i piedi: se succede, è un errore.
+      if (modifiedCount !== chosen.length)
+        throw new Error('I posti sono cambiati durante la scelta');
+    }
+    for (const group of counted) await this.takeStock(session, sale, group, now);
+    const seatItems = chosen
       .map(({ seatId, row, number, sectorName, categoryId }): ReservedSeat => {
         const { name: categoryName, priceMinor } = categoryOf({ categoryId });
         return { seatId, row, number, sectorName, categoryId, categoryName, priceMinor };
@@ -249,6 +308,26 @@ export class Reserve {
       .sort(
         (a, b) => a.sectorName.localeCompare(b.sectorName) || a.row - b.row || a.number - b.number,
       );
+    // I biglietti senza posto numerato seguono quelli dei posti, numerati nell'ordine della scelta.
+    const countedItems = counted.flatMap(({ categoryId, quantity }) => {
+      const { name: categoryName, priceMinor } = categoryOf({ categoryId });
+      return Array.from({ length: quantity }, (): Omit<ReservedSeat, 'seatId' | 'number'> => ({
+        row: 1,
+        sectorName: '',
+        categoryId,
+        categoryName,
+        priceMinor,
+        unnumbered: true,
+      }));
+    });
+    const items: ReservedSeat[] = [
+      ...seatItems,
+      ...countedItems.map((item, index): ReservedSeat => ({
+        ...item,
+        seatId: unnumberedTicketId(index + 1),
+        number: index + 1,
+      })),
+    ];
     const totalMinor = items.reduce((sum, { priceMinor }) => sum + priceMinor, 0);
     if (totalMinor > MAX_ORDER_TOTAL_MINOR)
       throw new ApiError(

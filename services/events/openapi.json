@@ -1589,6 +1589,12 @@
                   "minimum": 0,
                   "maximum": 100000000
                 },
+                "quantity": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 50000,
+                  "description": "Biglietti senza posto numerato. Senza quantità la categoria ha i suoi posti sulla mappa."
+                },
                 "description": {
                   "type": "string",
                   "minLength": 1,
@@ -1611,7 +1617,8 @@
             "maxItems": 20
           },
           "layout": {
-            "$ref": "#/components/schemas/EventLayout"
+            "$ref": "#/components/schemas/EventLayout",
+            "description": "Manca se tutte le categorie hanno la quantità: allora l'evento non ha posti numerati."
           }
         },
         "required": [
@@ -1624,8 +1631,7 @@
           "salesStartsAt",
           "salesEndsAt",
           "currency",
-          "categories",
-          "layout"
+          "categories"
         ],
         "additionalProperties": false
       },
@@ -2367,6 +2373,12 @@
             "minimum": 0,
             "maximum": 100000000
           },
+          "quantity": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50000,
+            "description": "Biglietti senza posto numerato. Senza quantità la categoria ha i suoi posti sulla mappa."
+          },
           "seats": {
             "type": "integer",
             "minimum": 0
@@ -2970,7 +2982,23 @@
                 "properties": {
                   "code": {
                     "type": "string",
-                    "enum": ["SEATS_IN_USE", "INVALID_SNAPSHOT", "EVENT_STARTED"]
+                    "enum": ["SEATS_IN_USE", "QUANTITY_IN_USE", "INVALID_SNAPSHOT", "EVENT_STARTED"]
+                  },
+                  "quantities": {
+                    "type": "array",
+                    "maxItems": 20,
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "categoryName": { "type": "string" },
+                        "sold": { "type": "integer", "minimum": 0 },
+                        "reserved": { "type": "integer", "minimum": 0 },
+                        "requested": { "type": "integer", "minimum": 0 }
+                      },
+                      "required": ["categoryName", "sold", "reserved", "requested"],
+                      "additionalProperties": false
+                    },
+                    "description": "Categorie con la quantità che scenderebbe sotto i biglietti già venduti e riservati."
                   },
                   "seatCount": {
                     "type": "integer",

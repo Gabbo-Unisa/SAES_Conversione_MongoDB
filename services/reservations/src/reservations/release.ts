@@ -7,7 +7,7 @@ import {
   type SeatState,
 } from '@eventflow/event-contracts';
 import { enqueue } from '@eventflow/mongo';
-import { collections, seatKey, type ReservationDocument } from '../collections';
+import { collections, seatKey, stockKey, type ReservationDocument } from '../collections';
 import { overdueFilter } from './state';
 
 /**
@@ -30,24 +30,43 @@ export async function changeReservation(
   return { ...reservation, ...changes, version };
 }
 
-/** Cambia stato a tutti i posti riservati della prenotazione: tutti o nessuno. */
+/**
+ * Cambia stato a tutti i biglietti riservati della prenotazione: tutti o nessuno. I posti numerati
+ * cambiano stato uno per uno; i biglietti senza posto passano dal contatore della loro categoria
+ * (da riservati a liberi, oppure da riservati a venduti).
+ */
 export async function changeSeats(
   db: Db,
   session: ClientSession,
   reservation: ReservationDocument,
   state: Exclude<SeatState, 'RISERVATO'>,
 ) {
-  const { modifiedCount } = await collections(db).seats.updateMany(
-    {
-      _id: { $in: reservation.items.map(({ seatId }) => seatKey(reservation.eventId, seatId)) },
-      reservationId: reservation._id,
-      state: 'RISERVATO',
-    },
-    { $set: state === 'LIBERO' ? { state, reservationId: null } : { state } },
-    { session },
-  );
-  if (modifiedCount !== reservation.items.length)
-    throw new Error('I posti non corrispondono alla prenotazione');
+  const { seats, stock } = collections(db);
+  const numbered = reservation.items.filter(({ unnumbered }) => !unnumbered);
+  if (numbered.length) {
+    const { modifiedCount } = await seats.updateMany(
+      {
+        _id: { $in: numbered.map(({ seatId }) => seatKey(reservation.eventId, seatId)) },
+        reservationId: reservation._id,
+        state: 'RISERVATO',
+      },
+      { $set: state === 'LIBERO' ? { state, reservationId: null } : { state } },
+      { session },
+    );
+    if (modifiedCount !== numbered.length)
+      throw new Error('I posti non corrispondono alla prenotazione');
+  }
+  const counted = new Map<string, number>();
+  for (const { categoryId, unnumbered } of reservation.items)
+    if (unnumbered) counted.set(categoryId, (counted.get(categoryId) ?? 0) + 1);
+  for (const [categoryId, count] of counted) {
+    const { modifiedCount } = await stock.updateOne(
+      { _id: stockKey(reservation.eventId, categoryId), held: { $gte: count } },
+      { $inc: state === 'LIBERO' ? { held: -count } : { held: -count, sold: count } },
+      { session },
+    );
+    if (modifiedCount !== 1) throw new Error('I biglietti non corrispondono alla prenotazione');
+  }
 }
 
 /**

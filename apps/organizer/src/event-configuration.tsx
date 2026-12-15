@@ -26,12 +26,22 @@ type Category = {
   id: string;
   name: string;
   price: string;
+  /** Biglietti senza posto numerato; vuoto se la categoria ha i suoi posti sulla mappa. */
+  quantity: string;
   description: string;
   opens: LocalDate;
   closes: LocalDate;
 };
+/** La quantità scritta nel modulo: un numero intero da 1 a 50.000. */
+function parseQuantity(name: string, text: string) {
+  const value = Number(text.trim());
+  if (!Number.isInteger(value) || value < 1 || value > 50_000)
+    throw new Error(`«${name}»: la quantità è un numero intero da 1 a 50.000.`);
+  return value;
+}
+
 const NO_DATE: LocalDate = { value: '', offset: '' };
-const noPeriod = { description: '', opens: NO_DATE, closes: NO_DATE };
+const noPeriod = { description: '', quantity: '', opens: NO_DATE, closes: NO_DATE };
 
 function initialCategories(config: Configuration | null): Category[] {
   if (!config) return theaterCategories.map((category) => ({ ...category, ...noPeriod }));
@@ -40,6 +50,7 @@ function initialCategories(config: Configuration | null): Category[] {
     id: category.id,
     name: category.name,
     price: (category.priceMinor / 100).toFixed(2),
+    quantity: category.quantity ? String(category.quantity) : '',
     description: category.description ?? '',
     opens: local(category.salesStartsAt),
     closes: local(category.salesEndsAt),
@@ -133,11 +144,19 @@ function ConfigurationForm({
     setCategories((current) =>
       current.map((item) => (item.id === categoryId ? { ...item, ...fields } : item)),
     );
+  // Un evento nuovo parte dalla sala ad anfiteatro (palco curvo e tre settori curvi), con le
+  // categorie Premium, Standard, Economica e Accessibile. L'organizzatore può cambiare tutto.
+  // Senza mappa i biglietti si contano: ogni categoria ha la sua quantità (UC-EVT-03, passo 3).
   const [layout, setLayout] = useState<Configuration['layout']>(
-    // Un evento nuovo parte dalla sala ad anfiteatro (palco curvo e tre settori curvi), con le
-    // categorie Premium, Standard, Economica e Accessibile. L'organizzatore può cambiare tutto.
-    () => initial?.layout ?? theaterLayout(),
+    () => initial?.layout ?? (initial ? undefined : theaterLayout()),
   );
+  /** Le categorie con i posti sulla mappa: quelle senza quantità. */
+  const numbered = categories.filter((category) => !category.quantity.trim());
+  function toggleMap(on: boolean) {
+    setLayout(
+      on ? theaterLayout(numbered[0]?.id, new Set(numbered.map(({ id }) => id))) : undefined,
+    );
+  }
   const [validation, setValidation] = useState('');
   const save = useMutation({
     mutationFn: async (configuration: Configuration) =>
@@ -184,11 +203,14 @@ function ConfigurationForm({
         timeZone,
         ...dates,
         currency: 'EUR',
-        layout,
+        ...(layout ? { layout } : {}),
         categories: categories.map((category) => ({
           id: category.id,
           name: category.name,
           priceMinor: parsePrice(category.price),
+          ...(category.quantity.trim()
+            ? { quantity: parseQuantity(category.name, category.quantity) }
+            : {}),
           ...(category.description.trim() ? { description: category.description.trim() } : {}),
           ...(category.opens.value
             ? { salesStartsAt: instant(`Apertura di «${category.name}»`, category.opens) }
@@ -234,16 +256,19 @@ function ConfigurationForm({
     // UC-EVT-03, flusso 3b.
     if (count && count.sold + count.reserved > 0) return setInUse(id);
     const remaining = categories.filter((category) => category.id !== id);
-    const replacement = remaining[0]?.id;
+    // I posti della categoria eliminata passano alla prima categoria rimasta con i posti sulla mappa.
+    const replacement = (remaining.find((category) => !category.quantity.trim()) ?? remaining[0])
+      ?.id;
     if (!replacement) return;
     setCategories(remaining);
-    setLayout({
-      ...layout,
-      defaultCategoryId: layout.defaultCategoryId === id ? replacement : layout.defaultCategoryId,
-      overrides: layout.overrides.map((seat) =>
-        seat.categoryId === id ? { ...seat, categoryId: replacement } : seat,
-      ),
-    });
+    if (layout)
+      setLayout({
+        ...layout,
+        defaultCategoryId: layout.defaultCategoryId === id ? replacement : layout.defaultCategoryId,
+        overrides: layout.overrides.map((seat) =>
+          seat.categoryId === id ? { ...seat, categoryId: replacement } : seat,
+        ),
+      });
   }
   /** Dopo un rifiuto: una categoria ricreata a mano sarebbe un'altra, i suoi posti no. */
   function restoreSale() {
@@ -360,6 +385,14 @@ function ConfigurationForm({
                 value={category.price}
                 onChange={(e) => changeCategory(category.id, { price: e.target.value })}
               />
+              <Field
+                label={`Quantità della categoria ${index + 1}`}
+                inputMode="numeric"
+                required={!layout}
+                placeholder={layout ? 'vuota: posti sulla mappa' : 'biglietti'}
+                value={category.quantity}
+                onChange={(e) => changeCategory(category.id, { quantity: e.target.value })}
+              />
               <Button
                 variant="secondary"
                 disabled={categories.length === 1}
@@ -394,7 +427,9 @@ function ConfigurationForm({
             </div>
           ))}
           <p className="muted">
-            Se elimini una categoria, i suoi posti passano alla prima categoria rimasta.
+            Con la quantità i biglietti non hanno un posto: se ne vendono fino a quel numero. Senza
+            quantità la categoria ha i suoi posti sulla mappa. Se elimini una categoria, i suoi
+            posti passano alla prima categoria rimasta con i posti sulla mappa.
           </p>
           <Button
             variant="secondary"
@@ -414,7 +449,28 @@ function ConfigurationForm({
             Aggiungi una categoria
           </Button>
         </fieldset>
-        <SeatGrid layout={layout} categories={categories} onChange={setLayout} disabled={busy} />
+        <fieldset className="configuration-section">
+          <legend>Posti numerati</legend>
+          <label className="check-row">
+            <input
+              type="checkbox"
+              checked={!!layout}
+              disabled={busy || (!layout && !numbered.length)}
+              onChange={(e) => toggleMap(e.target.checked)}
+            />{' '}
+            Alcune categorie hanno i posti numerati sulla mappa
+          </label>
+          {!layout && (
+            <p className="muted">
+              {numbered.length
+                ? 'Senza mappa ogni categoria ha la sua quantità e i biglietti non hanno un posto.'
+                : 'Per aggiungere la mappa lascia vuota la quantità di almeno una categoria.'}
+            </p>
+          )}
+        </fieldset>
+        {layout && (
+          <SeatGrid layout={layout} categories={numbered} onChange={setLayout} disabled={busy} />
+        )}
         {validation && <Alert>{validation}</Alert>}
         {confirming === null && (
           <Button type="submit" disabled={busy}>
@@ -492,7 +548,7 @@ function CategoryCounts({
   if (!counts) return null;
   return (
     <p className="muted category-more">
-      Posti in vendita: {counts.total} · venduti: {counts.sold} · riservati: {counts.reserved}
+      Biglietti in vendita: {counts.total} · venduti: {counts.sold} · riservati: {counts.reserved}
     </p>
   );
 }

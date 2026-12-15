@@ -455,7 +455,7 @@ services:
       - >-
         export MONGO_ROOT_PASSWORD="$$(node -p "require('/config/secrets.json').MONGO_ROOT_PASSWORD")" &&
         node --env-file=/config/.env --test --test-concurrency=1 --test-timeout=120000
-        tests/reservations/concurrency.integration.mjs tests/tickets/check-in.integration.mjs
+        tests/reservations/concurrency.integration.mjs tests/reservations/unnumbered.integration.mjs tests/tickets/check-in.integration.mjs
 
   # Test dell'acquisto (passo 4c): prenotazioni e Timer (Reservation), ordini e regia (Order),
   # pagamento simulato e Stripe (Payment), e il percorso completo con i servizi veri insieme.

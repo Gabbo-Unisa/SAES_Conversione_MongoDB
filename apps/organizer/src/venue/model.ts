@@ -2,7 +2,7 @@ import type { Schemas } from '../api';
 import type { MapSeat } from '@eventflow/seat-map';
 import { parseVenueSeatId, seatsInRow, venueSeatId } from '@eventflow/event-contracts';
 
-export type Layout = Schemas['EventConfiguration']['layout'];
+export type Layout = NonNullable<Schemas['EventConfiguration']['layout']>;
 export type Category = { id: string; name: string; price: string };
 export type History = { past: Layout[]; future: Layout[] };
 export const emptyHistory = (): History => ({ past: [], future: [] });

@@ -46,7 +46,7 @@ export function SaleChangeNote({ change }: { change: SaleChange | null }) {
       </p>
     );
   if (change?.state !== 'REFUSED' || !change.refusal) return null;
-  const { code, seats, seatCount, categories } = change.refusal;
+  const { code, seats, seatCount, categories, quantities = [] } = change.refusal;
   return (
     <div className="notice" role="alert">
       <p>
@@ -58,6 +58,19 @@ export function SaleChangeNote({ change }: { change: SaleChange | null }) {
           Quando la modifica è stata elaborata l’evento era già iniziato, oppure la nuova data era
           già passata.
         </p>
+      )}
+      {quantities.length > 0 && (
+        <>
+          <p>Queste categorie non possono scendere sotto i biglietti già venduti e riservati:</p>
+          <ul className="refused-seats">
+            {quantities.map((item) => (
+              <li key={item.categoryName}>
+                {item.categoryName} · venduti {item.sold} · riservati {item.reserved} · quantità
+                richiesta {item.requested}
+              </li>
+            ))}
+          </ul>
+        </>
       )}
       {categories.length > 0 && (
         <p>

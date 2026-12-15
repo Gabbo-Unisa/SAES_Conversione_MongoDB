@@ -13,7 +13,7 @@ import {
   configurationSchema,
   splitConfiguration,
   storedView,
-  type EventConfiguration,
+  type SeatLayout,
 } from './configuration';
 import { eventDetail, eventView, stateOf } from './view';
 
@@ -186,7 +186,10 @@ export class DraftService {
   private async rename(session: ClientSession, event: EventDocument, title: string, now: Date) {
     const stored = await collections(this.db).layouts.findOne({ _id: event._id }, { session });
     if (!event.configuration || !stored) throw new Error('Evento in vendita senza posti');
-    const configuration = { ...storedView(event.configuration), layout: stored.layout };
+    const configuration = {
+      ...storedView(event.configuration),
+      ...(stored.layout ? { layout: stored.layout } : {}),
+    };
     return requestSaleChange(this.db, session, event, title, configuration, now);
   }
 
@@ -227,12 +230,12 @@ export class DraftService {
         );
       await collections(this.db).layouts.replaceOne(
         { _id: id },
-        { layout },
+        { layout: layout ?? null },
         { session, upsert: true },
       );
       return this.save(session, event, { configuration: stored });
     });
-    return this.detail(updated, isOnSale(updated) ? undefined : layout);
+    return this.detail(updated, isOnSale(updated) ? undefined : (layout ?? null));
   }
 
   /** Salva le modifiche e le annuncia agli altri servizi, nella stessa transazione. */
@@ -262,17 +265,17 @@ export class DraftService {
       );
   }
 
-  private async detail(event: EventDocument, known?: EventConfiguration['layout']) {
+  private async detail(event: EventDocument, known?: SeatLayout | null) {
     const [categories, stored] = await Promise.all([
       categoriesById(this.db, [event.categoryId]),
-      known || !event.configuration
+      known !== undefined || !event.configuration
         ? null
         : collections(this.db).layouts.findOne({ _id: event._id }),
     ]);
     return eventDetail(
       event,
       categories.get(event.categoryId ?? ''),
-      known ?? stored?.layout,
+      known !== undefined ? known : stored?.layout,
       new Date(),
     );
   }

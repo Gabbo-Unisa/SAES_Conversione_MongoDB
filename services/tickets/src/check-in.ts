@@ -31,7 +31,13 @@ export type CheckInResponse = {
   /** Orari dei varchi, quando sono chiusi (WINDOW_CLOSED). */
   window: { opensAt: string; closesAt: string } | null;
   /** Categoria e posto, senza dati di chi ha comprato (VALID e ADMITTED). */
-  ticket: { categoryName: string; sectorName: string; row: number; number: number } | null;
+  ticket: {
+    categoryName: string;
+    sectorName: string;
+    row: number;
+    number: number;
+    unnumbered?: true;
+  } | null;
   /** Data, ora e codice dell'addetto dell'ingresso (ADMITTED e ALREADY_USED). */
   entry: { at: string; staffCode: string } | null;
 };
@@ -68,6 +74,7 @@ const ticketView = (ticket: TicketDocument) => ({
   sectorName: ticket.sectorName,
   row: ticket.row,
   number: ticket.number,
+  ...(ticket.unnumbered ? { unnumbered: true as const } : {}),
 });
 const entryView = (entry: Entry) => ({ at: entry.at.toISOString(), staffCode: entry.staffCode });
 const windowView = (window: AdmissionWindow) => ({

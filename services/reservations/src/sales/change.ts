@@ -10,8 +10,10 @@ import { enqueue } from '@eventflow/mongo';
 import {
   collections,
   seatKey,
+  stockKey,
   type SaleDocument,
   type SeatDocument,
+  type StockDocument,
   type TicketCategory,
 } from '../collections';
 import { releaseOverdue } from '../reservations/release';
@@ -29,10 +31,19 @@ export const saleFields = (snapshot: SaleSnapshot) => ({
   salesStartsAt: new Date(snapshot.salesStartsAt),
   salesEndsAt: new Date(snapshot.salesEndsAt),
   categories: snapshot.categories.map(
-    ({ id, name, description, priceMinor, salesStartsAt, salesEndsAt }): TicketCategory => ({
+    ({
+      id,
+      name,
+      description,
+      priceMinor,
+      quantity,
+      salesStartsAt,
+      salesEndsAt,
+    }): TicketCategory => ({
       id,
       name,
       priceMinor,
+      ...(quantity ? { quantity } : {}),
       ...(description ? { description } : {}),
       ...(salesStartsAt ? { salesStartsAt: new Date(salesStartsAt) } : {}),
       ...(salesEndsAt ? { salesEndsAt: new Date(salesEndsAt) } : {}),
@@ -52,6 +63,14 @@ export const seatDocument = (eventId: string, seat: Seat): SeatDocument => ({
   state: 'LIBERO',
   reservationId: null,
 });
+
+/** I biglietti nuovi delle categorie senza posti numerati: tutti ancora da vendere. */
+export const stockDocuments = (eventId: string, snapshot: Pick<SaleSnapshot, 'categories'>) =>
+  snapshot.categories.flatMap(({ id, quantity }): StockDocument[] =>
+    quantity
+      ? [{ _id: stockKey(eventId, id), eventId, categoryId: id, quantity, held: 0, sold: 0 }]
+      : [],
+  );
 
 /**
  * Applica una modifica a un evento in vendita, oppure dice perché non si può (UC-EVT-02, passi 6 e
@@ -104,7 +123,11 @@ export async function applyChange(
         },
       });
   }
-  if (held.length) return refusal(sale, snapshot, held);
+  // Quantità: nessuna categoria può scendere sotto i biglietti già venduti e riservati (UC-EVT-03, 4b).
+  const stock = await c.stock.find({ eventId }, { session }).toArray();
+  const quantities = quantityProblems(sale, snapshot, stock);
+  if (held.length || quantities.length) return refusal(sale, snapshot, held, quantities);
+  await applyStock(c, session, eventId, snapshot, stock);
 
   for (const seat of wanted.values())
     writes.push({ insertOne: { document: seatDocument(eventId, seat) } });
@@ -138,16 +161,59 @@ function isMoved(sale: SaleDocument, next: ReturnType<typeof saleFields>) {
   );
 }
 
+type QuantityProblem = NonNullable<SaleChangeRefusal['quantities']>[number];
+
+/**
+ * Le categorie con la quantità che la modifica porterebbe sotto i biglietti già venduti e riservati,
+ * compresi quelli con un pagamento in corso. Una categoria tolta vale quantità zero.
+ */
+function quantityProblems(
+  sale: SaleDocument,
+  snapshot: SaleSnapshot,
+  stock: StockDocument[],
+): QuantityProblem[] {
+  const names = new Map(sale.categories.map(({ id, name }) => [id, name]));
+  const wanted = new Map(snapshot.categories.map(({ id, quantity }) => [id, quantity ?? 0]));
+  return stock.flatMap(({ categoryId, held, sold }): QuantityProblem[] => {
+    const requested = wanted.get(categoryId) ?? 0;
+    return requested < held + sold
+      ? [{ categoryName: names.get(categoryId) ?? categoryId, sold, reserved: held, requested }]
+      : [];
+  });
+}
+
+/** Allinea i contatori alle categorie con la quantità: nuove, cambiate o tolte. */
+async function applyStock(
+  c: ReturnType<typeof collections>,
+  session: ClientSession,
+  eventId: string,
+  snapshot: SaleSnapshot,
+  current: StockDocument[],
+) {
+  const existing = new Map(current.map((item) => [item.categoryId, item]));
+  const wanted = new Map(stockDocuments(eventId, snapshot).map((item) => [item.categoryId, item]));
+  for (const item of current)
+    if (!wanted.has(item.categoryId)) await c.stock.deleteOne({ _id: item._id }, { session });
+  for (const [categoryId, item] of wanted) {
+    const old = existing.get(categoryId);
+    if (!old) await c.stock.insertOne(item, { session });
+    else if (old.quantity !== item.quantity)
+      await c.stock.updateOne({ _id: old._id }, { $set: { quantity: item.quantity } }, { session });
+  }
+}
+
 function refusal(
   sale: SaleDocument,
   snapshot: SaleSnapshot,
   held: SeatDocument[],
+  quantities: QuantityProblem[],
 ): SaleChangeRefusal {
   const names = new Map(sale.categories.map(({ id, name }) => [id, name]));
   const kept = new Set(snapshot.categories.map(({ id }) => id));
   const removed = new Set(held.map(({ categoryId }) => categoryId).filter((id) => !kept.has(id)));
   return {
-    code: 'SEATS_IN_USE',
+    code: held.length ? 'SEATS_IN_USE' : 'QUANTITY_IN_USE',
+    ...(quantities.length ? { quantities } : {}),
     seatCount: held.length,
     seats: held.slice(0, MAX_REFUSED_SEATS).map((seat) => ({
       seatId: seat.seatId,

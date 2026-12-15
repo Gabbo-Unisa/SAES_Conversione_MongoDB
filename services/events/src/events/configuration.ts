@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {
   eventCurrencySchema,
+  MAX_CATEGORY_QUANTITY,
   MAX_LEGACY_VENUE_SEATS,
   MAX_SEATS_PER_ROW,
   MAX_VENUE_ROWS,
@@ -46,6 +47,8 @@ export const configurationSchema = z
           name: z.string().trim().min(1).max(60),
           description: z.string().trim().min(1).max(300).optional(),
           priceMinor: seatPriceSchema,
+          // Biglietti senza posto numerato: quanti sono. Senza quantità la categoria ha i posti della mappa.
+          quantity: z.number().int().min(1).max(MAX_CATEGORY_QUANTITY).optional(),
           // Facoltativi: senza, la categoria si vende per tutto il periodo dell'evento.
           salesStartsAt: instant.optional(),
           salesEndsAt: instant.optional(),
@@ -53,25 +56,28 @@ export const configurationSchema = z
       )
       .min(1)
       .max(20),
-    layout: z.strictObject({
-      // Con i settori, file e posti per fila stanno in ogni settore della mappa;
-      // rows e columns servono solo alle sale senza settori.
-      map: venueMapSchema.optional(),
-      rows: z.number().int().min(1).max(MAX_VENUE_ROWS),
-      columns: z.number().int().min(1).max(MAX_SEATS_PER_ROW),
-      defaultCategoryId: categoryId,
-      overrides: z
-        .array(
-          z.strictObject({
-            sectorId: z.string().regex(sectorIdPattern).optional(),
-            row: z.number().int().min(1),
-            number: z.number().int().min(1),
-            categoryId,
-            disabled: z.boolean(),
-          }),
-        )
-        .max(MAX_VENUE_SEATS),
-    }),
+    // Manca negli eventi senza posti numerati: allora ogni categoria ha la sua quantità.
+    layout: z
+      .strictObject({
+        // Con i settori, file e posti per fila stanno in ogni settore della mappa;
+        // rows e columns servono solo alle sale senza settori.
+        map: venueMapSchema.optional(),
+        rows: z.number().int().min(1).max(MAX_VENUE_ROWS),
+        columns: z.number().int().min(1).max(MAX_SEATS_PER_ROW),
+        defaultCategoryId: categoryId,
+        overrides: z
+          .array(
+            z.strictObject({
+              sectorId: z.string().regex(sectorIdPattern).optional(),
+              row: z.number().int().min(1),
+              number: z.number().int().min(1),
+              categoryId,
+              disabled: z.boolean(),
+            }),
+          )
+          .max(MAX_VENUE_SEATS),
+      })
+      .optional(),
   })
   .superRefine((value, ctx) => {
     const issue = (path: (string | number)[], message: string) =>
@@ -102,10 +108,29 @@ export const configurationSchema = z
     const categories = new Set(value.categories.map((category) => category.id));
     if (categories.size !== value.categories.length)
       issue(['categories'], 'Gli identificativi delle categorie devono essere unici.');
-    const { rows, columns, defaultCategoryId, overrides } = value.layout;
+    // Una categoria ha i posti sulla mappa oppure la quantità, non tutti e due.
+    const counted = new Set(
+      value.categories.filter((category) => category.quantity).map((category) => category.id),
+    );
+    const { layout } = value;
+    if (!layout) {
+      const missing = value.categories.find((category) => !category.quantity);
+      if (missing)
+        issue(
+          ['categories'],
+          `«${missing.name}»: indica la quantità dei biglietti, oppure aggiungi la mappa dei posti.`,
+        );
+      return;
+    }
+    const { rows, columns, defaultCategoryId, overrides } = layout;
     if (!categories.has(defaultCategoryId))
       issue(['layout', 'defaultCategoryId'], 'Categoria non trovata.');
-    const sectors = new Map((value.layout.map?.sectors ?? []).map((sector) => [sector.id, sector]));
+    else if (counted.has(defaultCategoryId))
+      issue(
+        ['layout', 'defaultCategoryId'],
+        'Una categoria con la quantità non ha posti sulla mappa.',
+      );
+    const sectors = new Map((layout.map?.sectors ?? []).map((sector) => [sector.id, sector]));
     // Posti della sala: con i settori, la somma delle file di ogni settore (nei settori curvi le
     // file lontane dal palco hanno più posti).
     const gridSeatCount = sectors.size
@@ -122,9 +147,9 @@ export const configurationSchema = z
       const sector = sectorId ? sectors.get(sectorId) : undefined;
       return !!sector && row <= sector.rows && number <= seatsInRow(sector, row);
     };
-    if (value.layout.map) {
+    if (layout.map) {
       // Il contratto della mappa esclude i doppioni: contare e controllare basta.
-      const positions = value.layout.map.seats;
+      const positions = layout.map.seats;
       if (
         positions.length !== gridSeatCount ||
         positions.some((seat) => {
@@ -148,14 +173,23 @@ export const configurationSchema = z
         issue(['layout', 'overrides', index], 'Il posto è fuori dalla mappa.');
       if (!categories.has(seat.categoryId))
         issue(['layout', 'overrides', index, 'categoryId'], 'Categoria non trovata.');
+      else if (counted.has(seat.categoryId))
+        issue(
+          ['layout', 'overrides', index, 'categoryId'],
+          'Una categoria con la quantità non ha posti sulla mappa.',
+        );
     });
     if (overrides.filter((seat) => seat.disabled).length >= gridSeatCount)
       issue(['layout'], 'Lascia almeno un posto disponibile.');
   });
 export type EventConfiguration = z.infer<typeof configurationSchema>;
+/** La disposizione dei posti numerati; manca negli eventi con i soli biglietti a quantità. */
+export type SeatLayout = NonNullable<EventConfiguration['layout']>;
 
 /** I posti in vendita, ognuno con la sua categoria: quelli disattivati non ci sono. */
 export function materializeSeats(configuration: EventConfiguration) {
+  // Senza posti numerati i biglietti si contano: non ci sono posti da elencare.
+  if (!configuration.layout) return [];
   const { rows, columns, defaultCategoryId, overrides } = configuration.layout;
   const changes = new Map(
     overrides.map((seat) => [venueSeatId(seat.sectorId, seat.row, seat.number), seat]),
@@ -194,8 +228,9 @@ export function splitConfiguration({ layout, categories, ...configuration }: Eve
       salesStartsAt: new Date(configuration.salesStartsAt),
       salesEndsAt: new Date(configuration.salesEndsAt),
       categories: categories.map(
-        ({ description, salesStartsAt, salesEndsAt, ...category }): TicketCategory => ({
+        ({ description, quantity, salesStartsAt, salesEndsAt, ...category }): TicketCategory => ({
           ...category,
+          ...(quantity ? { quantity } : {}),
           ...(description ? { description } : {}),
           ...(salesStartsAt ? { salesStartsAt: new Date(salesStartsAt) } : {}),
           ...(salesEndsAt ? { salesEndsAt: new Date(salesEndsAt) } : {}),
@@ -241,11 +276,13 @@ export function listingFields(
 ): ListingFields {
   const counts = new Map<string, number>();
   for (const { categoryId } of seats) counts.set(categoryId, (counts.get(categoryId) ?? 0) + 1);
+  // Senza posti numerati i biglietti sono la quantità della categoria.
+  for (const { id, quantity } of configuration.categories) if (quantity) counts.set(id, quantity);
   const onSale = configuration.categories.filter(({ id }) => counts.has(id));
   return {
     localDate: localDate(configuration.startsAt, configuration.timeZone),
     minPriceMinor: Math.min(...onSale.map(({ priceMinor }) => priceMinor)),
-    capacity: seats.length,
+    capacity: [...counts.values()].reduce((sum, count) => sum + count, 0),
     ticketCategories: configuration.categories.map(({ id, name, priceMinor }) => ({
       id,
       name,

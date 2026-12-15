@@ -39,6 +39,7 @@ const configuration = exact({
     maxItems: 20,
     items: exact(ticketCategory, {
       description: text(300),
+      quantity: integer(1),
       salesStartsAt: date,
       salesEndsAt: date,
     }),
@@ -198,12 +199,12 @@ export const eventsSchema: SchemaDefinition = {
     ],
   },
   layouts: {
-    validator: { $jsonSchema: exact({ _id: uuid, layout: { bsonType: 'object' } }) },
+    validator: { $jsonSchema: exact({ _id: uuid, layout: { bsonType: ['object', 'null'] } }) },
     indexes: [],
   },
   // Le disposizioni nuove che aspettano la risposta di Reservation.
   pending_layouts: {
-    validator: { $jsonSchema: exact({ _id: uuid, layout: { bsonType: 'object' } }) },
+    validator: { $jsonSchema: exact({ _id: uuid, layout: { bsonType: ['object', 'null'] } }) },
     indexes: [],
   },
   covers: {

@@ -16,7 +16,7 @@ import {
 import { PermanentMessageError } from '@eventflow/messaging';
 import { enqueue, firstDelivery, runTransaction } from '@eventflow/mongo';
 import { collections, type Collections, type SaleDocument } from '../collections';
-import { applyChange, saleFields, seatDocument } from './change';
+import { applyChange, saleFields, seatDocument, stockDocuments } from './change';
 
 /** Controlli che il contratto del messaggio non può fare da solo. */
 function isConsistent(snapshot: SaleSnapshot) {
@@ -100,10 +100,13 @@ export class SaleMessages {
         );
         if (seatMap)
           await this.c.seatMaps.insertOne({ _id: eventId, map: seatMap as VenueMap }, { session });
-        await this.c.seats.insertMany(
-          seats.map((seat) => seatDocument(eventId, seat)),
-          { session },
-        );
+        if (seats.length)
+          await this.c.seats.insertMany(
+            seats.map((seat) => seatDocument(eventId, seat)),
+            { session },
+          );
+        const stock = stockDocuments(eventId, parsed.data);
+        if (stock.length) await this.c.stock.insertMany(stock, { session });
       }
       return failure
         ? message(

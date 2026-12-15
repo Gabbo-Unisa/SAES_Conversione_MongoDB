@@ -1,6 +1,7 @@
 import type { ClientSession, Db } from 'mongodb';
 import {
   message,
+  messageData,
   ORDER_EVENTS,
   orderCancelledSchema,
   orderCompletedSchema,
@@ -56,22 +57,24 @@ export async function markPaid(
       ORDER_EVENTS.paid,
       order._id,
       paid.version,
-      orderPaidSchema.parse({
-        orderId: order._id,
-        reservationId: order.reservationId,
-        eventId: order.eventId,
-        organizerId: order.organizerId,
-        buyerSubject: order.buyerSubject,
-        title: order.title,
-        items: order.items,
-        currency: order.currency,
-        totalMinor: order.totalMinor,
-        commissionBasisPoints: commission.basisPoints,
-        commissionMinor: commission.commissionMinor,
-        netMinor: commission.netMinor,
-        paidAt: now.toISOString(),
-        payment: { attemptId: payment.attemptId, providerPaymentId: payment.providerPaymentId },
-      }),
+      messageData(
+        orderPaidSchema.parse({
+          orderId: order._id,
+          reservationId: order.reservationId,
+          eventId: order.eventId,
+          organizerId: order.organizerId,
+          buyerSubject: order.buyerSubject,
+          title: order.title,
+          items: order.items,
+          currency: order.currency,
+          totalMinor: order.totalMinor,
+          commissionBasisPoints: commission.basisPoints,
+          commissionMinor: commission.commissionMinor,
+          netMinor: commission.netMinor,
+          paidAt: now.toISOString(),
+          payment: { attemptId: payment.attemptId, providerPaymentId: payment.providerPaymentId },
+        }),
+      ),
     ),
   );
 }

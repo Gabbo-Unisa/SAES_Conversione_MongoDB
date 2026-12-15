@@ -47,27 +47,30 @@ export class IssueTickets {
       if (await tickets.findOne({ orderId }, { session, projection: { _id: 1 } })) return;
       const issuedAt = new Date();
       await tickets.insertMany(
-        items.map(({ seatId, row, number, sectorName, categoryName }): TicketDocument => {
-          const id = randomUUID();
-          const qr = this.credentials.issue(id);
-          return {
-            _id: id,
-            orderId,
-            eventId,
-            organizerId,
-            buyerSubject,
-            seatId,
-            row,
-            number,
-            sectorName,
-            categoryName,
-            qrHash: qr.qrHash,
-            qrKeyId: qr.qrKeyId,
-            qrEncrypted: new Binary(qr.qrEncrypted),
-            issuedAt,
-            entry: null,
-          };
-        }),
+        items.map(
+          ({ seatId, row, number, sectorName, unnumbered, categoryName }): TicketDocument => {
+            const id = randomUUID();
+            const qr = this.credentials.issue(id);
+            return {
+              _id: id,
+              orderId,
+              eventId,
+              organizerId,
+              buyerSubject,
+              seatId,
+              row,
+              number,
+              sectorName,
+              ...(unnumbered ? { unnumbered } : {}),
+              categoryName,
+              qrHash: qr.qrHash,
+              qrKeyId: qr.qrKeyId,
+              qrEncrypted: new Binary(qr.qrEncrypted),
+              issuedAt,
+              entry: null,
+            };
+          },
+        ),
         { session },
       );
       await enqueue(

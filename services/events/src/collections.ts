@@ -1,6 +1,6 @@
 import type { ClientSession, Db } from 'mongodb';
 import type { AlertOutcome, SaleChangeRefusal } from '@eventflow/event-contracts';
-import type { EventConfiguration } from './events/configuration';
+import type { EventConfiguration, SeatLayout } from './events/configuration';
 
 /** Copia locale degli organizzatori, aggiornata dai messaggi organizzatore.* di Identity. */
 export type OrganizerDocument = { _id: string; name: string; version: number; updatedAt: Date };
@@ -31,6 +31,8 @@ export type TicketCategory = {
   name: string;
   description?: string;
   priceMinor: number;
+  /** Solo senza posti numerati: quanti biglietti ci sono. Con la mappa la quantità sono i suoi posti. */
+  quantity?: number;
   salesStartsAt?: Date;
   salesEndsAt?: Date;
 };
@@ -130,8 +132,8 @@ export type EventDocument = {
   updatedAt: Date;
 };
 
-/** La disposizione dei posti di un evento; l'id è quello dell'evento. */
-export type LayoutDocument = { _id: string; layout: EventConfiguration['layout'] };
+/** La disposizione dei posti; null se l'evento non ha posti numerati (tutte le categorie hanno la quantità). */
+export type LayoutDocument = { _id: string; layout: SeatLayout | null };
 
 export type CoverDocument = {
   _id: string;

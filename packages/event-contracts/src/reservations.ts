@@ -37,11 +37,24 @@ export const reservationExpiredSchema = z.strictObject({
 });
 
 const subject = z.string().min(1).max(255);
-export const seatIdSchema = z.string().regex(/^(?:[A-Z][A-Z0-9]{0,3}-)?r\d{1,2}-s\d{1,2}$/);
+/**
+ * Il codice di un posto della mappa («A-r3-s12»). I biglietti senza posto numerato (UC-EVT-03) non
+ * hanno un posto: ognuno ha un numero d'ordine dentro la prenotazione («U1», «U2»…), che serve solo a
+ * distinguerlo dagli altri.
+ */
+export const seatIdSchema = z
+  .string()
+  .regex(/^(?:(?:[A-Z][A-Z0-9]{0,3}-)?r\d{1,2}-s\d{1,2}|U\d{1,3})$/);
+export const unnumberedTicketId = (index: number) => `U${index}`;
+export const isUnnumberedTicketId = (seatId: string) => /^U\d{1,3}$/.test(seatId);
 
-/** Un biglietto prenotato: posto, categoria e prezzo fissati al momento della prenotazione. */
+/**
+ * Un biglietto prenotato: posto, categoria e prezzo fissati al momento della prenotazione. Se la
+ * categoria non ha posti numerati, unnumbered è true e fila, numero e settore non hanno significato.
+ */
 export const reservedSeatSchema = z.strictObject({
   seatId: seatIdSchema,
+  unnumbered: z.literal(true).optional(),
   row: z.number().int().positive(),
   number: z.number().int().positive(),
   /** Vuoto nelle sale senza settori. */

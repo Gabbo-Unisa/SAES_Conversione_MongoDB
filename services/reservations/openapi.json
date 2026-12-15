@@ -549,6 +549,11 @@
           "seatId": {
             "type": "string"
           },
+          "unnumbered": {
+            "type": "boolean",
+            "const": true,
+            "description": "Biglietto di una categoria senza posti numerati: fila, numero e settore non hanno significato."
+          },
           "sectorName": {
             "type": "string",
             "maxLength": 40,
@@ -1133,6 +1138,11 @@
             "type": "string",
             "enum": ["SCHEDULED", "OPEN", "CLOSED"]
           },
+          "available": {
+            "type": ["integer", "null"],
+            "minimum": 0,
+            "description": "Biglietti ancora disponibili nelle categorie senza posti numerati; null se i posti sono sulla mappa."
+          },
           "salesStartsAt": {
             "type": "string",
             "format": "date-time"
@@ -1148,6 +1158,7 @@
           "description",
           "priceMinor",
           "state",
+          "available",
           "salesStartsAt",
           "salesEndsAt"
         ],

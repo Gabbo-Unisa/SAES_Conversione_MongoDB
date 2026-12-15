@@ -430,3 +430,14 @@ I percorsi `services/booking/...` scritti nelle tabelle qui sopra non esistono p
 | `services/events/src/events/alert-outcomes.ts` | nostro | Salva l'esito degli avvisi |
 | `packages/service-runtime/src/{mail,mail-transport}.ts` | EventFlow, modificati | Invii di seguito quando la coda è piena; mittente di Notification |
 | `tests/notification/*`, `tests/helpers/notification-messages.mjs`, `tests/reservations/holders.integration.mjs` | nostri; il test della coda viene da quello di Ticket (EventFlow, riscritto) | Coda, servizio vero, copia una tantum, chi va avvisato |
+
+### Passo 7a: biglietti senza posto numerato
+
+| File | Origine | Note |
+|---|---|---|
+| `services/reservations/src/{collections,mongo-schema}.ts`, `reservations/{reserve,release}.ts`, `sales/{change,messages,sale-reader}.ts` | EventFlow, modificati | Raccolta `stock` con un contatore per categoria (in prenotazione e venduti), aggiornato con un'unica operazione condizionata; posti finti `U1…Un` negli elementi della prenotazione |
+| `services/events/src/events/{configuration,view,draft.service}.ts`, `publication/{change,checks,stale-changes}.ts`, `import-catalog.ts` | EventFlow, modificati | La categoria ha una quantità oppure i posti sulla mappa; la piantina diventa facoltativa |
+| `packages/event-contracts/src/{sales,reservations,seat-map}.ts` | EventFlow, modificati | Quantità (1–50.000), identificativi `U…`, rifiuto `QUANTITY_IN_USE`, etichetta «Posto non numerato» |
+| `services/{orders,tickets}/src/*` | EventFlow, modificati | Il segno `unnumbered` arriva fino al biglietto e al varco |
+| `apps/organizer/src/{event-configuration,sale-change,seat-grid}.tsx`, `apps/storefront/app/booking/{seat-picker,ticket-quantities}.tsx` | EventFlow, modificati | Campo quantità, interruttore della mappa, biglietti disponibili al cliente |
+| `tests/reservations/unnumbered.integration.mjs` | nostro | Contatore, gara sugli ultimi biglietti, scadenza e conferma insieme, riduzione della quantità |

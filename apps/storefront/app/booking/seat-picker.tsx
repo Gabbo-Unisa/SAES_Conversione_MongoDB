@@ -131,7 +131,8 @@ function Selection({ sale, seen, api, buyer, live }: Props & { api: BuyerApi; bu
   // La vendita si aggiorna da sola: se cambiano data, luogo o prezzi il cliente deve accorgersene e
   // confermarli, non trovarseli cambiati sotto gli occhi (UC-ACQ-01, flusso 5d).
   const [accepted, setAccepted] = useState({ event: seen, categories: sale.categories });
-  const [mode, setMode] = useState<'seats' | 'quantities'>('seats');
+  // Senza mappa dei posti i biglietti si scelgono solo per quantità.
+  const [mode, setMode] = useState<'seats' | 'quantities'>(sale.seatMap ? 'seats' : 'quantities');
   // I posti scelti, com'erano al momento della scelta.
   const [selected, setSelected] = useState<Sale['seats']>([]);
   const changes = [
@@ -246,18 +247,20 @@ function Selection({ sale, seen, api, buyer, live }: Props & { api: BuyerApi; bu
         Puoi prenotare al massimo {sale.maxTickets} biglietti, contando tutte le categorie. La
         prenotazione dura {sale.reservationMinutes} minuti.
       </p>
-      <div className="choice-mode" role="group" aria-label="Come scegliere i biglietti">
-        <button type="button" aria-pressed={mode === 'seats'} onClick={() => setMode('seats')}>
-          Scelgo i posti
-        </button>
-        <button
-          type="button"
-          aria-pressed={mode === 'quantities'}
-          onClick={() => setMode('quantities')}
-        >
-          Scelgo solo quanti biglietti
-        </button>
-      </div>
+      {sale.seatMap && (
+        <div className="choice-mode" role="group" aria-label="Come scegliere i biglietti">
+          <button type="button" aria-pressed={mode === 'seats'} onClick={() => setMode('seats')}>
+            Scelgo i posti
+          </button>
+          <button
+            type="button"
+            aria-pressed={mode === 'quantities'}
+            onClick={() => setMode('quantities')}
+          >
+            Scelgo solo quanti biglietti
+          </button>
+        </div>
+      )}
       {mode === 'seats' ? (
         <SaleSeats sale={sale} selectedIds={chosenIds} disabled={disabled} onSelect={select} />
       ) : (

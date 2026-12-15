@@ -25,12 +25,12 @@ const sealed = { bsonType: ['binData', 'null'] };
 const rate = integer(0, MAX_COMMISSION_BASIS_POINTS);
 const provider = { enum: ['fake', 'stripe'] };
 
-/** Oggetto con tutti e soli i campi elencati. */
-const exact = (properties: Record<string, object>) => ({
+/** Oggetto con i soli campi elencati: tutti obbligatori, tranne quelli di `optional`. */
+const exact = (properties: Record<string, object>, optional: Record<string, object> = {}) => ({
   bsonType: 'object',
   required: Object.keys(properties),
   additionalProperties: false,
-  properties,
+  properties: { ...properties, ...optional },
 });
 const nullable = (schema: object) => ({ oneOf: [{ bsonType: 'null' }, schema] });
 
@@ -61,15 +61,18 @@ export const ordersSchema: SchemaDefinition = {
           bsonType: 'array',
           minItems: 1,
           maxItems: TICKETS_PER_RESERVATION_LIMIT,
-          items: exact({
-            seatId: text(64),
-            sectorName: text(60, 0),
-            row: integer(1),
-            number: integer(1),
-            categoryId: text(32),
-            categoryName: text(60),
-            priceMinor: integer(0, MAX_SEAT_PRICE_MINOR),
-          }),
+          items: exact(
+            {
+              seatId: text(64),
+              sectorName: text(60, 0),
+              row: integer(1),
+              number: integer(1),
+              categoryId: text(32),
+              categoryName: text(60),
+              priceMinor: integer(0, MAX_SEAT_PRICE_MINOR),
+            },
+            { unnumbered: { bsonType: 'bool', enum: [true] } },
+          ),
         },
         currency: { enum: ['EUR'] },
         totalMinor: integer(0, MAX_ORDER_TOTAL_MINOR),

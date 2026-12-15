@@ -47,7 +47,7 @@ export async function requestSaleChange(
   const { request, listing } = changeRequest(event, title, configuration, version);
   await collections(db).pendingLayouts.replaceOne(
     { _id: event._id },
-    { layout },
+    { layout: layout ?? null },
     { session, upsert: true },
   );
   await enqueue(db, session, request);

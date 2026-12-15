@@ -533,7 +533,7 @@ Booking non c'è più. Al suo posto ci sono due servizi, ognuno con il suo datab
 
 | Servizio | Database | Cosa tiene |
 |---|---|---|
-| Reservation (`services/reservations`) | `reservations` | eventi in vendita (`sales`), piantine (`seat_maps`), posti (`seats`), prenotazioni (`reservations`) |
+| Reservation (`services/reservations`) | `reservations` | eventi in vendita (`sales`), piantine (`seat_maps`), posti (`seats`), contatori dei biglietti senza posto numerato (`stock`), prenotazioni (`reservations`) |
 | Order (`services/orders`) | `orders` | ordini (`orders`), pagamenti arrivati troppo tardi (`late_payments`) |
 | Payment (`services/payments`) | `payments` | tentativi di pagamento (`attempts`), un documento di controllo per ordine (`orders`), notifiche di Stripe (`webhooks`), pagamenti simulati (`fake_payments`) |
 

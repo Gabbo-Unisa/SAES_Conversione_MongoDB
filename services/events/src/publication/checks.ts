@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { provisionSchema, type EventEnvelope } from '@eventflow/event-contracts';
-import type { CategoryDocument, EventDocument, LayoutDocument } from '../collections';
+import type { CategoryDocument, EventDocument } from '../collections';
 import {
   configurationSchema,
   listingFields,
@@ -8,6 +8,7 @@ import {
   splitConfiguration,
   storedView,
   type EventConfiguration,
+  type SeatLayout,
 } from '../events/configuration';
 
 /** Cosa manca per pubblicare, e in quale parte dell'evento si corregge. */
@@ -24,7 +25,8 @@ export type PublicationProblem = {
 export function checkPublication(
   event: EventDocument,
   category: CategoryDocument | undefined,
-  layout: LayoutDocument['layout'] | undefined,
+  // null: nessun posto numerato. undefined: la disposizione non è stata ancora salvata.
+  layout: SeatLayout | null | undefined,
   now: Date,
 ) {
   const problems: PublicationProblem[] = [];
@@ -38,7 +40,7 @@ export function checkPublication(
       'La categoria scelta non è più disponibile: scegli una categoria di evento attiva.',
     );
   if (!event.coverId) problem('cover', 'Carica la locandina.');
-  if (!event.configuration || !layout) {
+  if (!event.configuration || layout === undefined) {
     problem('sales', 'Compila luogo, date, categorie di biglietto e posti.');
     return { problems, sale: null };
   }
@@ -46,7 +48,10 @@ export function checkPublication(
     problem('sales', 'L’inizio dell’evento deve essere nel futuro.');
   else if (event.configuration.salesEndsAt <= now)
     problem('sales', 'La fine della vendita deve essere nel futuro.');
-  const parsed = configurationSchema.safeParse({ ...storedView(event.configuration), layout });
+  const parsed = configurationSchema.safeParse({
+    ...storedView(event.configuration),
+    ...(layout ? { layout } : {}),
+  });
   if (!parsed.success) {
     for (const issue of parsed.error.issues) problem('sales', issue.message);
     return { problems, sale: null };
@@ -61,7 +66,7 @@ export function prepareSale(
 ) {
   const seats = materializeSeats(configuration);
   const seatIds = new Set(seats.map((seat) => seat.seatId));
-  const { map } = configuration.layout;
+  const map = configuration.layout?.map;
   const snapshot = provisionSchema.parse({
     organizationId: event.organizerId,
     title: event.title,

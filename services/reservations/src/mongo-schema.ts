@@ -1,5 +1,6 @@
 import {
   LIVE_RESERVATION_STATES,
+  MAX_CATEGORY_QUANTITY,
   MAX_ORDER_TOTAL_MINOR,
   MAX_SEAT_PRICE_MINOR,
   RESERVATION_STATES,
@@ -69,7 +70,12 @@ export const reservationsSchema: SchemaDefinition = {
             minItems: 1,
             items: exact(
               { id: text(32), name: text(60), priceMinor: price },
-              { description: text(300), salesStartsAt: date, salesEndsAt: date },
+              {
+                description: text(300),
+                quantity: integer(1, MAX_CATEGORY_QUANTITY),
+                salesStartsAt: date,
+                salesEndsAt: date,
+              },
             ),
           },
           paused: { bsonType: 'bool' },
@@ -129,6 +135,20 @@ export const reservationsSchema: SchemaDefinition = {
       },
     ],
   },
+  stock: {
+    validator: {
+      $jsonSchema: exact({
+        _id: text(120),
+        eventId: uuid,
+        categoryId: text(32),
+        quantity: integer(1, MAX_CATEGORY_QUANTITY),
+        held: integer(0),
+        sold: integer(0),
+      }),
+      $expr: { $lte: [{ $add: ['$held', '$sold'] }, '$quantity'] },
+    },
+    indexes: [{ name: 'stock_event', key: { eventId: 1, categoryId: 1 } }],
+  },
   reservations: {
     validator: {
       $jsonSchema: exact(
@@ -145,7 +165,10 @@ export const reservationsSchema: SchemaDefinition = {
             bsonType: 'array',
             minItems: 1,
             maxItems: TICKETS_PER_RESERVATION_LIMIT,
-            items: exact({ ...place, categoryName: text(60), priceMinor: price }),
+            items: exact(
+              { ...place, categoryName: text(60), priceMinor: price },
+              { unnumbered: { bsonType: 'bool', enum: [true] } },
+            ),
           },
           currency: { enum: ['EUR'] },
           totalMinor: integer(0, MAX_ORDER_TOTAL_MINOR),

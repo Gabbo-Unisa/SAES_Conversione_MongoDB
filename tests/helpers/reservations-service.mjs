@@ -31,6 +31,8 @@ export function saleSnapshot({
 } = {}) {
   const now = Date.now();
   const kinds = categories ?? [{ id: 'standard', name: 'Platea', priceMinor: 2500 }];
+  // I posti stanno solo nelle categorie senza quantità: le altre contano i biglietti.
+  const seated = kinds.filter((kind) => kind.quantity === undefined);
   return {
     organizationId: organizerId,
     title: 'Concerto di prova',
@@ -48,7 +50,7 @@ export function saleSnapshot({
       seatId: `r${Math.floor(i / 50) + 1}-s${(i % 50) + 1}`,
       row: Math.floor(i / 50) + 1,
       number: (i % 50) + 1,
-      categoryId: kinds[Math.floor((i * kinds.length) / seats)].id,
+      categoryId: seated[Math.floor((i * seated.length) / seats)].id,
     })),
     ...overrides,
   };

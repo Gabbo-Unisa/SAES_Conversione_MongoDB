@@ -273,3 +273,86 @@ test('dopo la pubblicazione descrizione e categoria cambiano subito, poi sempre 
     'EVENT_ENDED',
   );
 });
+
+/** Una categoria con la quantità: i suoi biglietti non hanno un posto sulla mappa (UC-EVT-03). */
+const withQuantities = (changes = {}) => {
+  const { layout, ...rest } = configuration();
+  assert.ok(layout);
+  return {
+    ...rest,
+    categories: [
+      { id: 'standard', name: 'Platea', priceMinor: 2500, quantity: 120 },
+      { id: 'front', name: 'Prima fila', priceMinor: 4000, quantity: 30 },
+    ],
+    ...changes,
+  };
+};
+
+test('senza posti numerati la mappa manca e ogni categoria ha la sua quantità', async () => {
+  const event = await draft();
+  const input = withQuantities();
+  const saved = await event.configure(0, input);
+  assert.equal(saved.status, 200, JSON.stringify(saved.body));
+  assert.deepEqual(saved.body.configuration, input);
+  assert.equal('layout' in saved.body.configuration, false);
+  assert.deepEqual((await events.ok(event.path, owner.auth)).configuration, input);
+  assert.deepEqual(materializeSeats(input), []);
+  // Il numero di biglietti in vendita è la somma delle quantità.
+  const { events: list } = await events.ok(owner.path, owner.auth);
+  assert.equal(list.find((item) => item.id === event.id).configuration.categories.length, 2);
+});
+
+test('evento misto: una categoria a quantità e una con i posti sulla mappa', async () => {
+  const event = await draft();
+  const input = configuration({
+    categories: [
+      { id: 'standard', name: 'Platea', priceMinor: 2500 },
+      { id: 'floor', name: 'Parterre', priceMinor: 1500, quantity: 50 },
+    ],
+    layout: {
+      rows: 2,
+      columns: 3,
+      defaultCategoryId: 'standard',
+      overrides: [{ row: 2, number: 3, categoryId: 'standard', disabled: true }],
+    },
+  });
+  const saved = await event.configure(0, input);
+  assert.equal(saved.status, 200, JSON.stringify(saved.body));
+  assert.ok(materializeSeats(input).every((seat) => seat.categoryId === 'standard'));
+});
+
+test('quantità e mappa non si contraddicono: ogni errore è rifiutato e la bozza resta com’era', async () => {
+  const event = await draft();
+  const mixed = () =>
+    configuration({
+      categories: [
+        { id: 'standard', name: 'Platea', priceMinor: 2500 },
+        { id: 'floor', name: 'Parterre', priceMinor: 1500, quantity: 50 },
+      ],
+      layout: { rows: 1, columns: 3, defaultCategoryId: 'standard', overrides: [] },
+    });
+  for (const change of [
+    // Senza mappa ogni categoria ha la quantità.
+    () => withQuantities({ categories: [{ id: 'standard', name: 'Platea', priceMinor: 2500 }] }),
+    () => withQuantities({ categories: [{ id: 'a', name: 'A', priceMinor: 100, quantity: 0 }] }),
+    () => withQuantities({ categories: [{ id: 'a', name: 'A', priceMinor: 100, quantity: 1.5 }] }),
+    () =>
+      withQuantities({ categories: [{ id: 'a', name: 'A', priceMinor: 100, quantity: 50_001 }] }),
+    // Con la mappa, la categoria predefinita e quelle dei posti non hanno quantità.
+    () => {
+      const input = mixed();
+      input.categories[0].quantity = 10;
+      return input;
+    },
+    () => {
+      const input = mixed();
+      input.layout.overrides.push({ row: 1, number: 1, categoryId: 'floor', disabled: false });
+      return input;
+    },
+  ]) {
+    const input = change();
+    const result = await event.configure(0, input);
+    assert.equal(result.status, 422, `${JSON.stringify(input)}: ${JSON.stringify(result.body)}`);
+  }
+  assert.equal((await events.ok(event.path, owner.auth)).configuration, null);
+});

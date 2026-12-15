@@ -2744,6 +2744,12 @@
                 "id": { "type": "string", "maxLength": 32 },
                 "name": { "type": "string", "maxLength": 60 },
                 "priceMinor": { "type": "integer", "minimum": 0, "maximum": 100000000 },
+                "quantity": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 50000,
+                  "description": "Biglietti senza posto numerato. Senza quantità la categoria ha i suoi posti sulla mappa."
+                },
                 "description": { "type": "string", "minLength": 1, "maxLength": 300 },
                 "salesStartsAt": {
                   "type": "string",
@@ -2758,7 +2764,10 @@
             "minItems": 1,
             "maxItems": 20
           },
-          "layout": { "$ref": "#/components/schemas/EventLayout" }
+          "layout": {
+            "$ref": "#/components/schemas/EventLayout",
+            "description": "Manca se tutte le categorie hanno la quantità: allora l'evento non ha posti numerati."
+          }
         },
         "required": [
           "venueName",
@@ -2770,8 +2779,7 @@
           "salesStartsAt",
           "salesEndsAt",
           "currency",
-          "categories",
-          "layout"
+          "categories"
         ],
         "additionalProperties": false
       },
@@ -3123,6 +3131,12 @@
           "id": { "type": "string" },
           "name": { "type": "string" },
           "priceMinor": { "type": "integer", "minimum": 0, "maximum": 100000000 },
+          "quantity": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50000,
+            "description": "Biglietti senza posto numerato. Senza quantità la categoria ha i suoi posti sulla mappa."
+          },
           "seats": { "type": "integer", "minimum": 0 },
           "description": { "type": "string", "minLength": 1, "maxLength": 300 },
           "salesStartsAt": {
@@ -3443,7 +3457,23 @@
                 "properties": {
                   "code": {
                     "type": "string",
-                    "enum": ["SEATS_IN_USE", "INVALID_SNAPSHOT", "EVENT_STARTED"]
+                    "enum": ["SEATS_IN_USE", "QUANTITY_IN_USE", "INVALID_SNAPSHOT", "EVENT_STARTED"]
+                  },
+                  "quantities": {
+                    "type": "array",
+                    "maxItems": 20,
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "categoryName": { "type": "string" },
+                        "sold": { "type": "integer", "minimum": 0 },
+                        "reserved": { "type": "integer", "minimum": 0 },
+                        "requested": { "type": "integer", "minimum": 0 }
+                      },
+                      "required": ["categoryName", "sold", "reserved", "requested"],
+                      "additionalProperties": false
+                    },
+                    "description": "Categorie con la quantità che scenderebbe sotto i biglietti già venduti e riservati."
                   },
                   "seatCount": { "type": "integer", "minimum": 0 },
                   "seats": {
@@ -3581,6 +3611,11 @@
         "type": "object",
         "properties": {
           "seatId": { "type": "string" },
+          "unnumbered": {
+            "type": "boolean",
+            "const": true,
+            "description": "Biglietto di una categoria senza posti numerati: fila, numero e settore non hanno significato."
+          },
           "sectorName": {
             "type": "string",
             "maxLength": 40,
@@ -3794,6 +3829,11 @@
           "description": { "type": ["string", "null"] },
           "priceMinor": { "type": "integer", "minimum": 0 },
           "state": { "type": "string", "enum": ["SCHEDULED", "OPEN", "CLOSED"] },
+          "available": {
+            "type": ["integer", "null"],
+            "minimum": 0,
+            "description": "Biglietti ancora disponibili nelle categorie senza posti numerati; null se i posti sono sulla mappa."
+          },
           "salesStartsAt": { "type": "string", "format": "date-time" },
           "salesEndsAt": { "type": "string", "format": "date-time" }
         },
@@ -3803,6 +3843,7 @@
           "description",
           "priceMinor",
           "state",
+          "available",
           "salesStartsAt",
           "salesEndsAt"
         ],
@@ -4172,6 +4213,7 @@
             "properties": {
               "categoryName": { "type": "string" },
               "sectorName": { "type": "string" },
+              "unnumbered": { "type": "boolean", "const": true },
               "row": { "type": "integer" },
               "number": { "type": "integer" }
             },
@@ -4286,6 +4328,7 @@
         "properties": {
           "id": { "type": "string", "format": "uuid" },
           "sectorName": { "type": "string" },
+          "unnumbered": { "type": "boolean", "const": true },
           "row": { "type": "integer" },
           "number": { "type": "integer" },
           "categoryName": { "type": "string" },
@@ -4309,6 +4352,7 @@
                 },
                 "categoryName": { "type": "string" },
                 "sectorName": { "type": "string" },
+                "unnumbered": { "type": "boolean", "const": true },
                 "row": { "type": "integer" },
                 "number": { "type": "integer" },
                 "status": { "type": "string", "enum": ["EMESSO", "UTILIZZATO"] },
@@ -4360,6 +4404,7 @@
         "properties": {
           "id": { "type": "string", "format": "uuid" },
           "sectorName": { "type": "string" },
+          "unnumbered": { "type": "boolean", "const": true },
           "row": { "type": "integer" },
           "number": { "type": "integer" },
           "categoryName": { "type": "string" },

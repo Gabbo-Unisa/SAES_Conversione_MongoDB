@@ -198,3 +198,37 @@ test('sospensione e ripresa della vendita: vale solo l’ultimo comando', async 
     'NOT_PUBLISHED',
   );
 });
+
+test('un evento a soli biglietti senza posto numerato si pubblica con le quantità', async () => {
+  const config = {
+    // Nessuna mappa: l'helper altrimenti aggiungerebbe quella predefinita.
+    layout: undefined,
+    categories: [
+      { id: 'standard', name: 'Platea', priceMinor: 2500, quantity: 120 },
+      { id: 'front', name: 'Prima fila', priceMinor: 4000, quantity: 30 },
+    ],
+  };
+  const draft = await events.readyDraft(owner, { config });
+  const { problems, summary } = await check(draft);
+  assert.deepEqual(problems, []);
+  assert.equal(summary.capacity, 150);
+  assert.deepEqual(
+    summary.categories.map(({ id, seats }) => [id, seats]),
+    [
+      ['standard', 120],
+      ['front', 30],
+    ],
+  );
+  assert.equal((await publish(draft)).status, 201);
+  const { data } = await events.provisionRequest(draft.id);
+  assert.deepEqual(data.seats, []);
+  assert.deepEqual(
+    data.categories.map(({ id, quantity }) => [id, quantity]),
+    [
+      ['standard', 120],
+      ['front', 30],
+    ],
+  );
+  await events.confirm(draft.id);
+  assert.equal((await events.ok(draft.path, owner.auth)).state, 'PUBBLICATO');
+});

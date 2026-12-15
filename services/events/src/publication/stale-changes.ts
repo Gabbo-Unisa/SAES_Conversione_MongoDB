@@ -69,7 +69,7 @@ export class StaleChanges implements OnModuleInit, OnModuleDestroy {
       if (!pending) throw new Error('Manca la disposizione dei posti da applicare');
       const configuration = configurationSchema.parse({
         ...storedView(next.configuration),
-        layout: pending.layout,
+        ...(pending.layout ? { layout: pending.layout } : {}),
       });
       const { request } = changeRequest(event, next.title, configuration, version);
       await enqueue(this.db, session, request);

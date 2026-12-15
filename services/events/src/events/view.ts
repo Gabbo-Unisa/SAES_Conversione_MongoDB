@@ -6,7 +6,7 @@ import type {
   PublicationFields,
   SaleChange,
 } from '../collections';
-import { storedView, type EventConfiguration } from './configuration';
+import { storedView, type SeatLayout } from './configuration';
 
 /** Stato dell'evento adesso: In corso e Concluso si ricavano da inizio e fine. */
 export const stateOf = (
@@ -88,14 +88,18 @@ export function eventView(
 export function eventDetail(
   event: EventDocument,
   category: CategoryDocument | null | undefined,
-  layout: EventConfiguration['layout'] | undefined,
+  layout: SeatLayout | null | undefined,
   now: Date,
 ) {
   const view = eventView(event, category, now);
-  if (view.configuration && !layout)
+  // null: l'evento non ha posti numerati. undefined: la disposizione non è stata letta.
+  if (view.configuration && layout === undefined)
     throw new Error(`Manca la disposizione dei posti: ${event._id}`);
   return {
     ...view,
-    configuration: view.configuration && layout ? { ...view.configuration, layout } : null,
+    configuration:
+      view.configuration && layout !== undefined
+        ? { ...view.configuration, ...(layout ? { layout } : {}) }
+        : null,
   };
 }

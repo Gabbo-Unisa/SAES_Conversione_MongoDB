@@ -20,6 +20,8 @@ export type TicketDocument = {
   row: number;
   number: number;
   sectorName: string;
+  /** Vero se la categoria non ha posti numerati: seatId è solo il numero d'ordine nell'acquisto. */
+  unnumbered?: true;
   categoryName: string;
   /** Impronta SHA-256 del codice: il codice in chiaro non si salva mai. */
   qrHash: string;

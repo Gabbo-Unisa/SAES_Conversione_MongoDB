@@ -676,6 +676,7 @@
               "sectorName": {
                 "type": "string"
               },
+              "unnumbered": { "type": "boolean", "const": true },
               "row": {
                 "type": "integer"
               },
@@ -871,6 +872,7 @@
           "sectorName": {
             "type": "string"
           },
+          "unnumbered": { "type": "boolean", "const": true },
           "row": {
             "type": "integer"
           },
@@ -944,6 +946,7 @@
                 "sectorName": {
                   "type": "string"
                 },
+                "unnumbered": { "type": "boolean", "const": true },
                 "row": {
                   "type": "integer"
                 },
@@ -1027,6 +1030,7 @@
           "sectorName": {
             "type": "string"
           },
+          "unnumbered": { "type": "boolean", "const": true },
           "row": {
             "type": "integer"
           },

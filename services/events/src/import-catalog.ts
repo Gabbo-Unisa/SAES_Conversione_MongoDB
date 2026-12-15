@@ -111,7 +111,7 @@ export function convertEvent(row: EventRow, defaultCategoryId: string) {
     createdAt: row.createdAt,
     updatedAt: row.createdAt,
   };
-  return { event, layout: split && { _id: row.id, layout: split.layout } };
+  return { event, layout: split && { _id: row.id, layout: split.layout ?? null } };
 }
 
 /**

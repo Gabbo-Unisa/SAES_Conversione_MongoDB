@@ -17,6 +17,8 @@ export type TicketCategory = {
   name: string;
   description?: string;
   priceMinor: number;
+  /** Solo nelle categorie senza posti numerati: i biglietti si contano (vedi StockDocument). */
+  quantity?: number;
   salesStartsAt?: Date;
   salesEndsAt?: Date;
 };
@@ -69,6 +71,22 @@ export type SeatDocument = {
   reservationId: string | null;
 };
 
+/**
+ * I biglietti di una categoria senza posti numerati (UC-EVT-03): quanti ce ne sono, quanti sono
+ * riservati (held) e quanti venduti (sold). Prenotare, scadere, vendere e cambiare la quantità sono
+ * aggiornamenti condizionati di questo solo documento, nella stessa transazione della prenotazione.
+ * Il validatore di MongoDB rifiuta qualunque scrittura che porti held + sold sopra la quantità.
+ */
+export type StockDocument = {
+  /** «evento:categoria», vedi stockKey. */
+  _id: string;
+  eventId: string;
+  categoryId: string;
+  quantity: number;
+  held: number;
+  sold: number;
+};
+
 /** Il pagamento in corso (o concluso) di una prenotazione. */
 export type ReservationPaymentFields = { orderId: string; startedAt: Date; deadline: Date };
 
@@ -108,6 +126,7 @@ export function collections(db: Db) {
     sales: db.collection<SaleDocument>('sales'),
     seatMaps: db.collection<SeatMapDocument>('seat_maps'),
     seats: db.collection<SeatDocument>('seats'),
+    stock: db.collection<StockDocument>('stock'),
     reservations: db.collection<ReservationDocument>('reservations'),
     backfills: db.collection<BackfillDocument>('backfills'),
   };
@@ -115,3 +134,4 @@ export function collections(db: Db) {
 export type Collections = ReturnType<typeof collections>;
 
 export const seatKey = (eventId: string, seatId: string) => `${eventId}:${seatId}`;
+export const stockKey = (eventId: string, categoryId: string) => `${eventId}:${categoryId}`;

@@ -1,7 +1,6 @@
 'use client';
 import { useMemo } from 'react';
 import type { Schemas } from '@eventflow/api-client';
-import { categoryPalette } from '@eventflow/seat-map';
 import { categoryNote, formatPrice } from '../format';
 
 type Quantities = ReadonlyMap<string, number>;
@@ -22,22 +21,30 @@ export function TicketQuantities({
   onChange: (quantities: Quantities) => void;
 }) {
   const categories = useMemo(() => {
+    // Con i posti sulla mappa i biglietti liberi si contano dai posti; senza posti numerati li dice
+    // direttamente la vendita (available).
     const free = new Map<string, number>();
     for (const seat of sale.seats)
       if (seat.state === 'LIBERO') free.set(seat.categoryId, (free.get(seat.categoryId) ?? 0) + 1);
-    return categoryPalette(sale.seats).map((item) => ({
-      ...item,
-      free: free.get(item.id) ?? 0,
-      category: sale.categories.find(({ id }) => id === item.id),
+    return sale.categories.map((category) => ({
+      id: category.id,
+      name: category.name,
+      priceMinor: category.priceMinor,
+      unnumbered: category.available !== null,
+      free: category.available ?? free.get(category.id) ?? 0,
+      category,
     }));
   }, [sale.seats, sale.categories]);
   const total = [...quantities.values()].reduce((sum, quantity) => sum + quantity, 0);
   const set = (id: string, quantity: number) => onChange(new Map(quantities).set(id, quantity));
   return (
     <>
-      <p className="muted">I posti li assegna il sistema: li vedi subito nella prenotazione.</p>
+      <p className="muted">
+        I posti numerati li assegna il sistema: li vedi subito nella prenotazione. I biglietti senza
+        posto numerato valgono per l’ingresso, senza un posto assegnato.
+      </p>
       <ul className="price-list ticket-quantities">
-        {categories.map(({ id, name, priceMinor, free, category }) => {
+        {categories.map(({ id, name, priceMinor, free, unnumbered, category }) => {
           const onSale = category?.state === 'OPEN';
           const quantity = onSale ? (quantities.get(id) ?? 0) : 0;
           return (
@@ -48,7 +55,9 @@ export function TicketQuantities({
                   {formatPrice(priceMinor)} ·{' '}
                   {onSale
                     ? free
-                      ? `posti liberi: ${free}`
+                      ? unnumbered
+                        ? `biglietti disponibili: ${free}`
+                        : `posti liberi: ${free}`
                       : 'esauriti'
                     : categoryNote(category, sale.event.timeZone)}
                 </small>

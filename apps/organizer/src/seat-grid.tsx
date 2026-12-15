@@ -6,7 +6,7 @@ import { VenueEditor } from './venue/editor';
 import { SectorEditor } from './venue/sectors';
 import { theaterLayout } from './venue/theater';
 
-type Layout = Schemas['EventConfiguration']['layout'];
+type Layout = NonNullable<Schemas['EventConfiguration']['layout']>;
 type Category = { id: string; name: string; price: string };
 export function SeatGrid({
   layout,

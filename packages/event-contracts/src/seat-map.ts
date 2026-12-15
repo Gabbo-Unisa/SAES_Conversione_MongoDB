@@ -123,8 +123,17 @@ export function sectorTitle(label: string) {
   return /^settore\b/i.test(name) ? name : `Settore ${name}`;
 }
 
-/** "Settore Tribuna Est · Fila 3, posto 12", oppure "Fila 3, posto 12" nelle sale senza settori. */
-export function seatLabel(seat: { sectorName?: string | null; row: number; number: number }) {
+/**
+ * "Settore Tribuna Est · Fila 3, posto 12", oppure "Fila 3, posto 12" nelle sale senza settori.
+ * I biglietti di una categoria senza posti numerati non hanno un posto da mostrare.
+ */
+export function seatLabel(seat: {
+  sectorName?: string | null;
+  row: number;
+  number: number;
+  unnumbered?: boolean | null;
+}) {
+  if (seat.unnumbered) return 'Posto non numerato';
   const place = `Fila ${seat.row}, posto ${seat.number}`;
   return seat.sectorName ? `${sectorTitle(seat.sectorName)} · ${place}` : place;
 }

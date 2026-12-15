@@ -48,6 +48,7 @@ export const ticketsSchema: SchemaDefinition = {
           row: { bsonType: 'int', minimum: 1 },
           number: { bsonType: 'int', minimum: 1 },
           sectorName: { bsonType: 'string', maxLength: 60 },
+          unnumbered: { bsonType: 'bool', enum: [true] },
           categoryName: text(60),
           qrHash: { bsonType: 'string', pattern: '^[0-9a-f]{64}$' },
           qrKeyId: { bsonType: 'string', pattern: '^[a-z0-9-]{1,32}$' },
