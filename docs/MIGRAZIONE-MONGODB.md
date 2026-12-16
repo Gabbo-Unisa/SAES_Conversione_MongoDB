@@ -914,11 +914,11 @@ modulo dell'organizzatore riparte dalla bozza parziale.
 
 **Luogo e mappa (UC-EVT-01, 3b; UC-EVT-05, 3a).** L'elenco dei luoghi dice anche da quale evento
 copiare (`sourceEventId`, l'ultimo fatto in quel luogo). Scegliendo un luogo il modulo copia la
-mappa di quell'evento; i posti che avevano una categoria assente nel nuovo evento passano alla prima
-categoria con posti sulla mappa, e il modulo lo dice. **Limite, da dichiarare:** la mappa del luogo
-non è una raccolta a sé (resta dentro l'evento) e un posto «senza categoria» non esiste come stato:
-un posto non assegnato si disattiva, e un posto disattivato non è prenotabile. DA VERIFICARE con il
-professore se la raccolta a sé serve.
+mappa di quell'evento; i posti che avevano una categoria assente nel nuovo evento si disattivano (non sono prenotabili
+finché non li si assegna a una categoria, UC-EVT-05 7a) e il modulo lo dice. **Non fatto:** salvare la
+mappa del luogo da sola, senza un evento (UC-EVT-05, flusso principale e 5a). La mappa resta dentro
+l’evento. Il requisito UC-EVT-05 resta quindi aperto nel piano; se serve la raccolta a sé è DA
+DECIDERE.
 
 **Google (UC-ACC-03, 5b).** Better Auth non collega più da solo un account Google a un account già
 esistente (`disableImplicitLinking`). Se l'email coincide, Identity torna con `account_not_linked`:
@@ -926,8 +926,8 @@ il sito porta alla pagina di accesso con la password e poi a `/collega-google`, 
 conferma (`/link-social`) o annulla (la sessione resta valida, Google non si collega). Con un
 account nuovo, o già collegato, non cambia nulla. **Non provato con Google vero:** i test coprono il
 riconoscimento dell'errore e la pagina; il giro completo con Google lo deve provare l'utente. Il
-nome esatto del codice d'errore nel reindirizzamento è DA VERIFICARE (il sito accetta
-`account_not_linked` e `account not linked`).
+codice d’errore nel reindirizzamento è `account_not_linked`, letto dal codice di Better Auth
+(1.7.30).
 
 **Cliente.** Il periodo di vendita di ogni categoria si vede nel dettaglio dell'evento e nella
 scelta delle quantità. Se alla conferma alcuni posti sono stati presi da altri, il sito li nomina e

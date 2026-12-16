@@ -182,10 +182,10 @@ dell'organizzatore (denominazione, email).
 
 - [x] Cruscotto dell'organizzatore (UC-REP-02): nella tabella per evento i posti venduti devono
       seguire il periodo scelto.
-- [x] Mappa dei posti legata al luogo (UC-EVT-05): riusando un luogo si copia la mappa dell'ultimo
-      evento fatto lì (UC-EVT-01, 3b; UC-EVT-05, 3a). Fatto in parte: la mappa non è una raccolta
-      a sé, sta nell'evento; i posti senza categoria non sono uno stato a parte (vedi
-      `docs/MIGRAZIONE-MONGODB.md`, passo 7d).
+- [ ] Mappa dei posti legata al luogo (UC-EVT-05): **fatto solo in parte, resta aperto.** Fatto:
+      riusando un luogo si copia la mappa dell'ultimo evento fatto lì (UC-EVT-01, 3b; UC-EVT-05,
+      3a) e i posti senza una categoria valida si disattivano (7a). Manca: salvare la mappa del
+      luogo da sola, senza un evento (flusso principale e 5a): oggi la mappa sta nell'evento.
 - [x] Google con un account già esistente (UC-ACC-03, 5b): prima la password dell'account, poi la
       conferma del collegamento. Oggi il collegamento è automatico.
 - [x] Periodo di vendita di ogni categoria visibile al cliente (UC-CAT-01, passo 6).

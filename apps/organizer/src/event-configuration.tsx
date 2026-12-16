@@ -17,6 +17,7 @@ import { localTimeToUtc, parsePrice, utcToLocal } from './event-time';
 import { SaleChangeNote, settleSaleChange } from './sale-change';
 import { SeatGrid } from './seat-grid';
 import { theaterCategories, theaterLayout } from './venue/theater';
+import { fitLayoutToCategories } from './venue-copy';
 import { formatInZone } from './zone-time';
 
 const dateFields = Object.keys(dateLabels) as DateField[];
@@ -337,17 +338,12 @@ function ConfigurationForm({
       ).configuration?.layout;
       if (!copied) return;
       const known = new Set(numbered.map((category) => category.id));
-      const fit = (categoryId: string) => (known.has(categoryId) ? categoryId : target.id);
-      const moved = [copied.defaultCategoryId, ...copied.overrides.map((seat) => seat.categoryId)];
-      setLayout({
-        ...copied,
-        defaultCategoryId: fit(copied.defaultCategoryId),
-        overrides: copied.overrides.map((seat) => ({ ...seat, categoryId: fit(seat.categoryId) })),
-      });
+      const fitted = fitLayoutToCategories(copied, known, target.id);
+      setLayout(fitted.layout);
       setVenueNote(
         `Ho copiato la mappa dei posti di «${venue.name}».` +
-          (moved.some((categoryId) => !known.has(categoryId))
-            ? ` I posti con una categoria che qui non c’è sono passati a «${target.name}»: controllali.`
+          (fitted.withoutCategory
+            ? ` ${fitted.withoutCategory} posti avevano una categoria che qui non c’è: sono disattivati e non si possono prenotare finché non li assegni a una categoria.`
             : ''),
       );
     } catch {
@@ -654,7 +650,8 @@ function ConfigurationForm({
       {saveDraft.isSuccess && (
         <p ref={scrollHere} className="notice" role="status">
           Bozza salvata. I campi mancanti si completano più tardi: per pubblicare servono tutti i
-          dati, i biglietti e i posti.
+          dati, i biglietti e i posti. La mappa dei posti non è compresa: si salva con le
+          impostazioni complete.
         </p>
       )}
       {save.data && (
