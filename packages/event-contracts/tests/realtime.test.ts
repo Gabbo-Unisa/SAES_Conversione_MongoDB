@@ -28,12 +28,12 @@ describe('realtime invalidation', () => {
   it('isolates delivery from existing domain consumers', () => {
     // Nessuna coda durevole per il tempo reale: ogni copia del BFF ha la sua coda temporanea.
     expect(Object.keys(commerceRoutes)).not.toContain('realtime');
-    expect(realtimeEventTypes).toContain('RealtimeInvalidated.v1');
+    expect(realtimeEventTypes).toContain('dati.invalidati');
     for (const types of Object.values(commerceRoutes))
-      expect(types).not.toContain('RealtimeInvalidated.v1');
+      expect(types).not.toContain('dati.invalidati');
   });
   it('only pure browser hints may be published without a destination queue', () => {
-    expect(bestEffortEventTypes).toEqual(['RealtimeInvalidated.v1']);
+    expect(bestEffortEventTypes).toEqual(['dati.invalidati']);
     // Gli altri eventi del tempo reale hanno sempre anche una coda durevole di un servizio.
     const durable = new Set(Object.values(commerceRoutes).flat());
     for (const type of realtimeEventTypes)

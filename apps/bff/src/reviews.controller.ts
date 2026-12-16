@@ -5,6 +5,7 @@ import { ApiError, parseInput } from '@eventflow/service-runtime';
 import { AuthService } from './auth/auth.service';
 import { requireProxySession } from './auth/proxy-session';
 import { upstreamUrl } from './upstream-url';
+import { guardedFetch } from './guarded-fetch';
 
 const REVIEWS_API_RATE = { scope: 'reviews', limit: 60 };
 const REVIEWS_PROXY_TIMEOUT_MS = 5_000;
@@ -47,7 +48,7 @@ export class ReviewsController {
   private async forward(request: Request, response: Response, session?: { accessToken: string }) {
     let upstream: globalThis.Response;
     try {
-      upstream = await fetch(
+      upstream = await guardedFetch(
         upstreamUrl(this.auth.config.REVIEWS_URL, request.path, request.originalUrl),
         {
           method: request.method,

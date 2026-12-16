@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { ApiError, parseInput } from '@eventflow/service-runtime';
 import { AuthService } from './auth/auth.service';
 import { upstreamUrl } from './upstream-url';
+import { guardedFetch } from './guarded-fetch';
 
 @Controller('api/v1')
 export class PublicController {
@@ -49,7 +50,7 @@ export class PublicController {
   private async request(url: URL, response: Response) {
     let upstream: globalThis.Response;
     try {
-      upstream = await fetch(url, {
+      upstream = await guardedFetch(url, {
         headers: {
           'x-request-id': response.locals.requestId,
           traceparent: response.locals.traceparent,

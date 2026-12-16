@@ -254,7 +254,7 @@ test('un pagamento diverso da quello richiesto si ferma e aspetta una persona', 
 
 test('la pagina si aggiorna solo quando lo stato cambia davvero', async () => {
   const order = await service.payable();
-  const hints = () => service.messages(order.orderId, 'RealtimeInvalidated.v1');
+  const hints = () => service.messages(order.orderId, 'dati.invalidati');
   const initial = (await hints()).length;
   assert.equal(initial, 2);
   await service.process(order);

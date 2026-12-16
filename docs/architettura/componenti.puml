@@ -1,0 +1,182 @@
+@startuml
+title cmp Piattaforma di ticketing - architettura realizzata nel codice
+skinparam shadowing false
+skinparam componentStyle uml2
+skinparam defaultFontName Arial
+skinparam ArrowFontSize 10
+skinparam packageStyle rectangle
+skinparam component {
+  BackgroundColor #EEF3FA
+  BorderColor #274472
+}
+skinparam component<<assente>> {
+  BackgroundColor #E0E0E0
+  BorderColor #777777
+  FontColor #555555
+}
+skinparam database {
+  BackgroundColor #E8F5E9
+  BorderColor #2E7D32
+}
+skinparam node {
+  BackgroundColor #F7FBF7
+  BorderColor #2E7D32
+}
+skinparam rectangle {
+  BackgroundColor #FFF8EC
+  BorderColor #B45F06
+}
+!pragma layout smetana
+skinparam nodesep 60
+skinparam ranksep 90
+
+' ---------- sistemi esterni ----------
+component "Google Identity Provider" as GOOGLE <<sistema esterno>> #F2F2F2
+component "Stripe (modalità test)" as STRIPE <<sistema esterno>> #F2F2F2
+component "Server SMTP" as SMTP <<sistema esterno>> #F2F2F2
+
+' ---------- client ----------
+component "Web Cliente\n(Next.js)" as WEBC <<web app>>
+component "Web Organizzatore\ne Web Amministratore\n(React, un'unica app)" as WEBO <<web app>>
+component "App Cliente\n(PWA: il sito dei clienti,\ninstallabile sul telefono)" as APPC <<web app>>
+component "App Staff\n(PWA: area addetti\ncon la lettura dei QR)" as APPS <<web app>>
+
+' ---------- gateway ----------
+package "Back-end della piattaforma" {
+  component "API Gateway (BFF)\nsessioni, token, limiti,\ntempo reale" as GW <<gateway>>
+  interface "API REST (HTTPS)" as IGW
+  GW -up- IGW
+
+  component "Identity\n(Better Auth)" as ID <<microservizio>>
+  component "Event" as EV <<microservizio>>
+  component "Reservation" as RS <<microservizio>>
+  component "Order" as OR <<microservizio>>
+  component "Payment" as PY <<microservizio>>
+  component "Ticket" as TK <<microservizio>>
+  component "Notification" as NT <<microservizio>>
+  component "Analytics" as AN <<microservizio>>
+  component "Review" as RV <<microservizio>>
+
+  interface "API Identity" as IID
+  interface "API Event" as IEV
+  interface "API Reservation" as IRS
+  interface "API Order" as IOR
+  interface "API Payment" as IPY
+  interface "API Ticket" as ITK
+  interface "API Analytics" as IAN
+  interface "API Review" as IRV
+  ID -up- IID
+  EV -up- IEV
+  RS -up- IRS
+  OR -up- IOR
+  PY -up- IPY
+  TK -up- ITK
+  AN -up- IAN
+  RV -up- IRV
+
+  component "RabbitMQ\nexchange topic durevole\noutbox + inbox, coda errori" as MQ <<message broker>> #FDEBD0
+  interface "AMQP" as IMQ
+  MQ -up- IMQ
+
+  node "MongoDB replica set rs0 (3 copie)" as MONGO {
+    database "db identity" as DBID
+    database "db events" as DBEV
+    database "db reservations" as DBRS
+    database "db orders" as DBOR
+    database "db payments" as DBPY
+    database "db tickets" as DBTK
+    database "db notification" as DBNT
+    database "db analytics" as DBAN
+    database "db reviews" as DBRV
+    database "db bff" as DBGW
+  }
+}
+
+' ---------- client -> gateway ----------
+WEBC ..> IGW : «use» REST
+WEBO ..> IGW : «use» REST
+APPC ..> IGW : «use» REST
+APPS ..> IGW : «use» REST
+
+' ---------- gateway -> servizi (sincrone) ----------
+GW ..> IID : «use»
+GW ..> IEV : «use»
+GW ..> IRS : «use»
+GW ..> IOR : «use»
+GW ..> IPY : «use»
+GW ..> ITK : «use»
+GW ..> IAN : «use»
+GW ..> IRV : «use»
+
+' ---------- chiamate sincrone tra servizi ----------
+OR ..> IRS : «use» REST\nstato prenotazione\n(con Circuit Breaker)
+OR ..> IPY : «use» REST\navvia pagamento\n(con Circuit Breaker)
+NT ..> IOR : «use» REST\ndati di consegna\n(con Circuit Breaker)
+NT ..> IRS : «use» REST\ntitolari dei posti\n(con Circuit Breaker)
+NT ..> IID : «use» REST\ncontatti\n(con Circuit Breaker)
+
+' ---------- esterni ----------
+ID ..> GOOGLE : OpenID Connect
+STRIPE ..> GW : webhook
+PY ..> STRIPE : API di test
+NT ..> SMTP : SMTP
+
+' ---------- messaggi asincroni ----------
+ID ..> IMQ
+EV ..> IMQ
+RS ..> IMQ
+OR ..> IMQ
+PY ..> IMQ
+TK ..> IMQ
+NT ..> IMQ
+AN ..> IMQ
+RV ..> IMQ
+
+' ---------- un database per servizio ----------
+ID -- DBID
+EV -- DBEV
+RS -- DBRS
+OR -- DBOR
+PY -- DBPY
+TK -- DBTK
+NT -- DBNT
+AN -- DBAN
+RV -- DBRV
+GW -- DBGW
+
+note right of MQ
+  <b>Messaggi principali (chi li pubblica)</b>
+  Event: evento.creato, evento.modificato, evento.pubblicato,
+         vendita.attivazione-richiesta, vendita.disponibilita-richiesta,
+         vendita.modifica-richiesta
+  Reservation: prenotazione.scaduta, vendita.attivata,
+         vendita.attivazione-fallita, vendita.disponibilita-cambiata,
+         vendita.modificata, vendita.modifica-rifiutata
+  Payment: pagamento.esito
+  Order: ordine.pagato, ordine.completato, ordine.annullato
+  Ticket: biglietti.emessi, ingresso.registrato
+  Reservation, Order, Payment, Ticket: dati.invalidati (solo tempo reale)
+  Identity: organizzatore.registrato/modificato,
+         addetto.creato/modificato/disattivato/riattivato
+  Notification: avvisi.esito
+  <b>Chi li riceve</b>
+  Event: vendita.* (le risposte di Reservation), organizzatore.*, avvisi.esito
+  Reservation: vendita.*-richiesta
+  Order: pagamento.esito, prenotazione.scaduta, biglietti.emessi
+  Payment: ordine.annullato
+  Ticket: ordine.pagato, addetto.*, evento.*
+  Notification: ordine.completato, evento.modificato
+  Analytics: evento.*, organizzatore.*, ordine.completato, ingresso.registrato
+  Review: evento.*, ingresso.registrato
+  Gateway: aggiornamenti in tempo reale (coda temporanea per copia)
+end note
+
+legend bottom
+  | Elemento | Significato |
+  | linea tratteggiata con «use» | chiamata sincrona (REST/HTTP) |
+  | linea tratteggiata verso AMQP | pubblica o riceve messaggi tramite il broker |
+  | Circuit Breaker | chiamate sincrone protette: dopo 5 guasti di fila il circuito si apre e si risponde subito 503 |
+  | AMQP | publish/subscribe verso RabbitMQ; il gateway riceve anche gli aggiornamenti in tempo reale |
+  | database | database logico privato (utente MongoDB dedicato); cluster fisico condiviso |
+endlegend
+@enduml

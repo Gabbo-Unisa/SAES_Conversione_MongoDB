@@ -171,7 +171,7 @@ export async function eventsService({ namespace, ...overrides } = {}) {
         .collection('outbox')
         .find({
           'envelope.aggregateId': eventId,
-          'envelope.eventType': 'SaleProvisionRequested.v1',
+          'envelope.eventType': 'vendita.attivazione-richiesta',
         })
         .sort({ 'envelope.occurredAt': -1 })
         .limit(1)
@@ -182,7 +182,7 @@ export async function eventsService({ namespace, ...overrides } = {}) {
     async function confirm(eventId) {
       const { publication } = await data.events.findOne({ _id: eventId });
       await messages.handle(
-        message('reservations', 'SaleProvisioned.v1', eventId, publication.version, {
+        message('reservations', 'vendita.attivata', eventId, publication.version, {
           snapshotHash: publication.snapshotHash,
         }),
       );

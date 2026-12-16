@@ -1,0 +1,68 @@
+@startuml
+title sd Completare l'acquisto (UC-ACQ-03) - flusso realizzato nel codice
+note over OR : le chiamate sincrone di Order passano dal Circuit Breaker\n(se il servizio non risponde: 503 subito)
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam sequenceMessageAlign center
+autonumber
+
+actor Cliente
+participant "API Gateway (BFF)" as GW
+participant "Order" as OR
+participant "Reservation" as RS
+participant "Payment" as PY
+queue "RabbitMQ" as MQ
+participant "Ticket" as TK
+participant "Notification" as NT
+participant "Analytics" as AN
+
+== Avvio del pagamento (sincrono) ==
+Cliente -> GW : paga la prenotazione
+GW -> OR : POST avvia acquisto
+activate OR
+OR -> OR : crea ordine IN_ATTESA
+OR -> RS : POST /internal/reservations/{id}/payment
+RS --> OR : prenotazione IN_PAGAMENTO
+OR -> PY : POST /internal/payment-attempts\n(scadenza: 2 minuti)
+PY --> OR : attemptId
+OR --> GW : ordine in attesa
+deactivate OR
+
+== Esito del pagamento (asincrono) ==
+PY -> PY : verifica l'esito presso il provider\n(simulato o Stripe)
+PY ->> MQ : pagamento.esito (outbox)
+MQ ->> OR : pagamento.esito (inbox)
+activate OR
+OR -> RS : POST /internal/reservations/{id}/payment-outcome
+RS --> OR : converted = vero / falso
+
+alt esito ACCETTATO e prenotazione convertita
+  OR -> OR : ordine PAGATO\n(lordo, aliquota, commissione, netto)
+  OR ->> MQ : ordine.pagato
+  MQ ->> TK : ordine.pagato
+  activate TK
+  TK -> TK : emette i biglietti
+  TK ->> MQ : biglietti.emessi
+  deactivate TK
+  MQ ->> OR : biglietti.emessi
+  OR -> OR : ordine COMPLETATO
+  OR ->> MQ : ordine.completato
+  MQ ->> NT : ordine.completato
+  MQ ->> AN : ordine.completato
+  NT -> OR : GET /internal/orders/{id}/delivery-context
+  NT -> NT : compone e invia l'email
+else esito RIFIUTATO (la prenotazione torna ATTIVA)
+  OR -> OR : ordine ANNULLATO (PAGAMENTO_RIFIUTATO)
+  OR ->> MQ : ordine.annullato
+  MQ ->> PY : ordine.annullato (chiude il tentativo)
+else esito ACCETTATO ma tardivo (prenotazione non convertita)
+  OR -> OR : ordine ANNULLATO (TEMPO_SCADUTO)\nesito registrato per la verifica
+  OR ->> MQ : ordine.annullato
+end
+deactivate OR
+
+== Scadenza della prenotazione (UC-ACQ-04) ==
+RS ->> MQ : prenotazione.scaduta
+MQ ->> OR : prenotazione.scaduta
+OR -> OR : annulla l'ordine ancora in attesa
+@enduml

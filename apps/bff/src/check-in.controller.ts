@@ -3,6 +3,7 @@ import type { Request, Response } from 'express';
 import { ApiError } from '@eventflow/service-runtime';
 import { AuthService } from './auth/auth.service';
 import { requireProxySession } from './auth/proxy-session';
+import { guardedFetch } from './guarded-fetch';
 
 const CHECK_IN_RATE = { scope: 'check-in', limit: 120 };
 const CHECK_IN_TIMEOUT_MS = 12_000;
@@ -42,7 +43,7 @@ export class CheckInProxy {
     let status: number;
     let body: unknown;
     try {
-      const result = await fetch(new URL(path, this.auth.config.TICKETS_URL), {
+      const result = await guardedFetch(new URL(path, this.auth.config.TICKETS_URL), {
         method: request.method,
         redirect: 'error',
         signal: AbortSignal.timeout(CHECK_IN_TIMEOUT_MS),

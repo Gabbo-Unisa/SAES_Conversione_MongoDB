@@ -16,7 +16,7 @@ const publication = async () => (await events.data.events.findOne({ _id: draft.i
 const provisionRequests = () =>
   events.db
     .collection('outbox')
-    .find({ 'envelope.eventType': 'SaleProvisionRequested.v1' })
+    .find({ 'envelope.eventType': 'vendita.attivazione-richiesta' })
     .toArray();
 
 const replies = () => reservations.db.collection('outbox');
@@ -56,7 +56,7 @@ test('un conflitto è registrato e l’evento resta privato, senza toccare i pos
   assert.equal(failed.attempt, 1);
   assert.deepEqual([...new Set(await prices())], [1]);
   assert.equal((await events.request(`/api/v1/events/${draft.id}`)).status, 404);
-  const refusal = await replies().findOne({ 'envelope.eventType': 'SaleProvisionFailed.v1' });
+  const refusal = await replies().findOne({ 'envelope.eventType': 'vendita.attivazione-fallita' });
   failure = refusal.envelope;
 });
 
@@ -114,6 +114,6 @@ test('dati incoerenti sono rifiutati da Reservation senza lasciare posti a metà
   assert.equal(await reservations.data.sales.findOne({ _id: request.aggregateId }), null);
   assert.equal(await seats({ eventId: request.aggregateId }), 0);
   const { envelope } = await replies().findOne({ 'envelope.causationId': request.eventId });
-  assert.equal(envelope.eventType, 'SaleProvisionFailed.v1');
+  assert.equal(envelope.eventType, 'vendita.attivazione-fallita');
   assert.equal(envelope.data.code, 'INVALID_SNAPSHOT');
 });

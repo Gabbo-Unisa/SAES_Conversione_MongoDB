@@ -22,6 +22,7 @@ import {
 import { ApiError } from '@eventflow/service-runtime';
 import { AuthService } from './auth/auth.service';
 import type { Session } from './auth/identity-client';
+import { guardedFetch } from './guarded-fetch';
 
 const COVER_UPLOAD_RATE_LIMIT = 8;
 const COVER_PROXY_TIMEOUT_MS = 20_000;
@@ -94,7 +95,7 @@ export class CoverProxyController {
   private async forward(request: Request, response: Response, token?: string, body?: FormData) {
     let upstream: globalThis.Response;
     try {
-      upstream = await fetch(new URL(request.path, this.auth.config.EVENTS_URL), {
+      upstream = await guardedFetch(new URL(request.path, this.auth.config.EVENTS_URL), {
         method: request.method,
         headers: {
           ...(token ? { authorization: `Bearer ${token}` } : {}),

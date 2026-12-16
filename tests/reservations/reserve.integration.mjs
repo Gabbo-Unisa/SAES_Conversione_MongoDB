@@ -247,7 +247,7 @@ test('si prenota solo a vendite aperte; una sospensione non tocca le prenotazion
   const token = await service.buyer('sospesa');
   const made = await service.reserve(token, sale.id, ['r1-s1']);
   await service.app.get(SaleMessages).handle(
-    message('events', 'SaleAvailabilityRequested.v1', sale.id, 1, {
+    message('events', 'vendita.disponibilita-richiesta', sale.id, 1, {
       commandVersion: 1,
       paused: true,
     }),

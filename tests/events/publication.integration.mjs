@@ -12,7 +12,7 @@ before(async () => {
 });
 after(() => events?.close());
 
-const requests = (eventId, eventType = 'SaleProvisionRequested.v1') =>
+const requests = (eventId, eventType = 'vendita.attivazione-richiesta') =>
   events.db
     .collection('outbox')
     .countDocuments({ 'envelope.aggregateId': eventId, 'envelope.eventType': eventType });
@@ -24,7 +24,7 @@ const stored = async (id) => (await events.data.events.findOne({ _id: id })).pub
 async function refuse(id, causationId) {
   const { version, requestId, snapshotHash } = await stored(id);
   await events.messages.handle({
-    ...message('reservations', 'SaleProvisionFailed.v1', id, version, {
+    ...message('reservations', 'vendita.attivazione-fallita', id, version, {
       snapshotHash,
       code: 'SNAPSHOT_CONFLICT',
     }),
@@ -120,7 +120,7 @@ test('una conferma per altri posti o da un altro servizio è respinta', async ()
   const draft = await events.readyDraft(owner);
   await publish(draft);
   const confirmation = (producer, snapshotHash) =>
-    message(producer, 'SaleProvisioned.v1', draft.id, 1, { snapshotHash });
+    message(producer, 'vendita.attivata', draft.id, 1, { snapshotHash });
   const { snapshotHash } = await stored(draft.id);
   await assert.rejects(events.messages.handle(confirmation('reservations', 'a'.repeat(64))));
   await assert.rejects(events.messages.handle(confirmation('payments', snapshotHash)));
@@ -175,7 +175,10 @@ test('sospensione e ripresa della vendita: vale solo l’ultimo comando', async 
     events.request(`${live.path}/availability`, owner.auth, 'PUT', { paused, expectedVersion });
   const acknowledge = (commandVersion, paused) =>
     events.messages.handle(
-      message('reservations', 'SaleAvailabilityChanged.v1', live.id, 1, { commandVersion, paused }),
+      message('reservations', 'vendita.disponibilita-cambiata', live.id, 1, {
+        commandVersion,
+        paused,
+      }),
     );
   const first = await change(true, 0);
   assert.equal(first.status, 200);

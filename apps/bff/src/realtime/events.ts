@@ -34,14 +34,14 @@ const orderMessages: Record<
 export function realtimeHints(event: EventEnvelope): RealtimeHint[] {
   const invalid = () => new PermanentMessageError('Messaggio per il tempo reale non valido');
   const id = event.aggregateId;
-  if (event.eventType === 'RealtimeInvalidated.v1') {
+  if (event.eventType === 'dati.invalidati') {
     const result = realtimeHintSchema.safeParse(event.data);
     // Ogni servizio avvisa solo delle sue cose: Reservation dei posti, gli altri di un ordine.
     if (!result.success || result.data.id !== id) throw invalid();
     if (result.data.scope !== realtimeScopeOf(event.producer)) throw invalid();
     return [result.data];
   }
-  if (event.eventType === 'SaleAvailabilityChanged.v1') {
+  if (event.eventType === 'vendita.disponibilita-cambiata') {
     if (event.producer !== 'reservations' || !availabilitySchema.safeParse(event.data).success)
       throw invalid();
     return [{ scope: 'sale', id }];

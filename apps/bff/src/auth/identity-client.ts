@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { ApiError } from '@eventflow/service-runtime';
 import type { AuthConfig } from './config';
+import { guardedFetch } from '../guarded-fetch';
 
 /** Indirizzo di Better Auth dentro Identity (uguale a quello pubblico dietro al gateway). */
 export const IDENTITY_BASE_PATH = '/api/v1/identity';
@@ -102,14 +103,17 @@ export class IdentityClient {
     this.cache.delete(key);
     let response: Response;
     try {
-      response = await fetch(`${this.config.IDENTITY_URL}${IDENTITY_BASE_PATH}/get-session`, {
-        headers: {
-          cookie: `${cookieName}=${sessionToken}`,
-          ...(report ? { [ACTIVITY_HEADER]: '1' } : {}),
+      response = await guardedFetch(
+        `${this.config.IDENTITY_URL}${IDENTITY_BASE_PATH}/get-session`,
+        {
+          headers: {
+            cookie: `${cookieName}=${sessionToken}`,
+            ...(report ? { [ACTIVITY_HEADER]: '1' } : {}),
+          },
+          redirect: 'error',
+          signal: AbortSignal.timeout(3000),
         },
-        redirect: 'error',
-        signal: AbortSignal.timeout(3000),
-      });
+      );
     } catch {
       throw unavailable();
     }
@@ -162,17 +166,20 @@ export class IdentityClient {
   async signOut(cookieName: string, sessionToken: string): Promise<string[]> {
     this.cache.delete(digest(sessionToken));
     try {
-      const response = await fetch(`${this.config.IDENTITY_URL}${IDENTITY_BASE_PATH}/sign-out`, {
-        method: 'POST',
-        headers: {
-          cookie: `${cookieName}=${sessionToken}`,
-          origin: this.config.PUBLIC_ORIGIN,
-          'content-type': 'application/json',
+      const response = await guardedFetch(
+        `${this.config.IDENTITY_URL}${IDENTITY_BASE_PATH}/sign-out`,
+        {
+          method: 'POST',
+          headers: {
+            cookie: `${cookieName}=${sessionToken}`,
+            origin: this.config.PUBLIC_ORIGIN,
+            'content-type': 'application/json',
+          },
+          body: '{}',
+          redirect: 'error',
+          signal: AbortSignal.timeout(3000),
         },
-        body: '{}',
-        redirect: 'error',
-        signal: AbortSignal.timeout(3000),
-      });
+      );
       await response.body?.cancel();
       return response.ok ? response.headers.getSetCookie() : [];
     } catch {

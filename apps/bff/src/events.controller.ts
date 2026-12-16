@@ -5,6 +5,7 @@ import { AuthService } from './auth/auth.service';
 import { requireProxySession } from './auth/proxy-session';
 import { managementService } from './events.routes';
 import { upstreamUrl } from './upstream-url';
+import { guardedFetch } from './guarded-fetch';
 
 const EVENTS_API_RATE = { scope: 'api', limit: 120 };
 const EVENTS_PROXY_TIMEOUT_MS = 5_000;
@@ -46,7 +47,7 @@ export class EventsController {
     const idempotencyKey = request.header('idempotency-key');
     try {
       const base = this.auth.config[`${service}_URL`];
-      upstream = await fetch(upstreamUrl(base, request.path, request.originalUrl), {
+      upstream = await guardedFetch(upstreamUrl(base, request.path, request.originalUrl), {
         method: request.method,
         headers: {
           authorization: `Bearer ${session.accessToken}`,

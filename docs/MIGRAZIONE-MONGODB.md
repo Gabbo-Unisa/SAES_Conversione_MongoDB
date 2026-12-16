@@ -230,7 +230,7 @@ Cosa c'è di nuovo:
   copia apre una sua coda temporanea: esclusiva, sparisce quando la copia si ferma, tiene al massimo
   1000 avvisi e scarta i più vecchi. RabbitMQ manda ogni avviso a tutte le code, e ogni copia avvisa
   i suoi browser.
-- **Avvisi senza garanzia di consegna.** `RealtimeInvalidated.v1` ora non ha più una coda durevole.
+- **Avvisi senza garanzia di consegna.** `dati.invalidati` ora non ha più una coda durevole.
   Se nessuna copia del BFF è collegata, l'avviso si perde. Va bene così: dice solo al browser «rileggi
   i dati», e il browser li rilegge comunque quando si ricollega. Chi lo pubblica non riceve errore.
   Gli altri messaggi restano con la conferma di consegna (`mandatory`).
@@ -934,3 +934,34 @@ scelta delle quantità. Se alla conferma alcuni posti sono stati presi da altri,
 tiene gli altri scelti (UC-ACQ-02, 5a). Nel cruscotto dell'organizzatore la tabella per evento mostra
 i biglietti venduti nel periodo scelto (UC-REP-02). Dalla ricerca dell'amministratore il nome
 dell'organizzatore apre la sua scheda con i suoi eventi.
+
+## Passo 7e: architettura
+
+**Circuit Breaker.** `packages/service-runtime/src/circuit-breaker.ts`. Stati Closed, Open e
+Half-Open; soglia 5 guasti di fila, attesa 10 secondi, una sola chiamata di prova (valori iniziali,
+non misurati). Un 4xx non è un guasto. Lo usano Order (Reservation e Payment), Notification (Order,
+Reservation, Identity) e il gateway (`apps/bff/src/guarded-fetch.ts`, un circuito per servizio e per
+copia). Con il circuito aperto il gateway e Order rispondono 503 subito; Notification fa tornare in
+coda il messaggio. Provato con test unitari (stati, prova unica, 4xx, 5xx, gateway). Provato anche sul sito in esecuzione (16/12): con Event fermato le prime 5 richieste al gateway
+rispondono 503 dopo circa 3 secondi ciascuna, dalla sesta in 5 millisecondi; riavviato Event, dopo
+circa 20 secondi risponde di nuovo 200. Non provato: Order verso Reservation e Payment, Notification.
+
+**Nomi dei messaggi.** I nove messaggi in inglese sono ora in italiano: `vendita.attivazione-richiesta`,
+`vendita.attivata`, `vendita.attivazione-fallita`, `vendita.disponibilita-richiesta`,
+`vendita.disponibilita-cambiata`, `vendita.modifica-richiesta`, `vendita.modificata`,
+`vendita.modifica-rifiutata`, `dati.invalidati`. Il controllo sul formato del nome ora ammette il
+trattino. I messaggi con il nome vecchio ancora in coda al momento del cambio non vengono più
+riconosciuti: si cambia a code vuote (e con la coda vuota, in `docker compose up -d`, non resta nulla).
+
+**Contratti.** Aggiunti `/internal/events/{eventId}/holders` (Reservation) e
+`/internal/users/contacts` (Identity). Gli indirizzi `/internal` di Identity non entrano nel contratto
+pubblico (il generatore li filtra, come per gli altri servizi).
+
+**Diagrammi.** In `docs/architettura/`: `componenti` e `acquisto` (sorgente PlantUML e PNG),
+partiti da quelli disegnati nell'altra sessione e aggiornati (Review, PWA, Circuit Breaker, nomi nuovi).
+
+**Non fatto.** Il nome «eventflow» nei pacchetti e nelle variabili `EVENTFLOW_*` (1224 occorrenze in
+408 file, anche nei nomi dei destinatari dei token tra servizi): resta da fare con un cambio unico,
+perché il solo scambio di testo romperebbe pacchetti e dati già creati. Le risposte 204 alle
+eliminazioni (due indirizzi): l'assegnazione dello staff restituisce l'elenco aggiornato e la pagina lo
+usa, quindi il cambio tocca anche gateway e pagine.

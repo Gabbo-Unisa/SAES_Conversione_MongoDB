@@ -64,7 +64,7 @@ test('solo gli ordini pagati validi emettono biglietti, una volta sola', async (
   );
   const hints = await fixture.db
     .collection('outbox')
-    .find({ 'envelope.eventType': 'RealtimeInvalidated.v1' })
+    .find({ 'envelope.eventType': 'dati.invalidati' })
     .toArray();
   assert.equal(hints.length, 1);
   assert.deepEqual(realtimeHintSchema.parse(hints[0].envelope.data), {
@@ -101,7 +101,7 @@ test('solo gli ordini pagati validi emettono biglietti, una volta sola', async (
     again.map(({ _id, qrHash }) => [_id, qrHash]),
     issued.map(({ _id, qrHash }) => [_id, qrHash]),
   );
-  assert.equal(await count('outbox', { 'envelope.eventType': 'RealtimeInvalidated.v1' }), 1);
+  assert.equal(await count('outbox', { 'envelope.eventType': 'dati.invalidati' }), 1);
   assert.equal((await announced()).length, 1);
   assert.equal(await count('inbox'), 2);
 
@@ -122,7 +122,7 @@ test('annunci dello stesso ordine in parallelo: un solo gruppo di biglietti', as
   assert.equal(await count('tickets', { orderId }), 3);
   assert.equal(
     await count('outbox', {
-      'envelope.eventType': 'RealtimeInvalidated.v1',
+      'envelope.eventType': 'dati.invalidati',
       'envelope.data.id': orderId,
     }),
     1,

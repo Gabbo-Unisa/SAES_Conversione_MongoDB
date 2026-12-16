@@ -55,7 +55,7 @@ test('ai browser arriva solo «ricarica»: niente dati dell’ordine, del client
   assert.deepEqual(realtimeHints(realtimeInvalidation('reservations', eventId)), sale);
   const paused = { commandVersion: 1, paused: true };
   assert.deepEqual(
-    realtimeHints(message('reservations', 'SaleAvailabilityChanged.v1', eventId, 1, paused)),
+    realtimeHints(message('reservations', 'vendita.disponibilita-cambiata', eventId, 1, paused)),
     sale,
   );
 });

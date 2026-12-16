@@ -2,6 +2,7 @@ import { ApiError } from '@eventflow/service-runtime';
 import type { Request } from 'express';
 import type { RealtimeHint } from '@eventflow/event-contracts';
 import { AuthService } from '../auth/auth.service';
+import { guardedFetch } from '../guarded-fetch';
 
 export class UpdatesAccess {
   constructor(private readonly auth: AuthService) {}
@@ -45,7 +46,7 @@ export class UpdatesAccess {
   private async probe(base: string, path: string, token?: string) {
     let response: globalThis.Response;
     try {
-      response = await fetch(new URL(path, base), {
+      response = await guardedFetch(new URL(path, base), {
         headers: token ? { authorization: `Bearer ${token}` } : {},
         redirect: 'error',
         signal: AbortSignal.timeout(2000),

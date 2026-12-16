@@ -3,7 +3,7 @@ import { eventEnvelopeSchema } from '../src/index';
 
 const event = {
   eventId: 'ad348a25-6932-410c-a4c8-74fcf15b5225',
-  eventType: 'SaleProvisioned.v1',
+  eventType: 'vendita.attivata',
   schemaVersion: 1,
   aggregateId: 'a7df5402-04be-4dbd-9981-eb2ef9e41941',
   aggregateVersion: 1,

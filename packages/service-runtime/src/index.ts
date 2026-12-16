@@ -7,6 +7,12 @@ export {
 } from './config';
 export { localServiceOrigin, localServicePorts } from './local-services';
 export { HealthModule, Readiness, probeIdentity } from './health.module';
+export {
+  CircuitBreaker,
+  CircuitOpenError,
+  type CircuitBreakerOptions,
+  type CircuitState,
+} from './circuit-breaker';
 export { ApiError, ApiExceptionFilter, parseInput, requestContext, accessLog } from './http';
 export { TokenVerifier, type UserIdentity } from './identity';
 export { routeIdentityRequests } from './identity-routing';

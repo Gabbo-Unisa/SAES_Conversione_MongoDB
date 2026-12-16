@@ -74,7 +74,7 @@ export class PublicationService {
     // accetta solo la stessa revisione: ogni modifica, anche della mappa, la fa crescere.
     const { problems, sale } = await this.check(event);
     if (problems.length || !sale) throw incomplete(problems);
-    const request = message('events', 'SaleProvisionRequested.v1', eventId, 1, sale.data);
+    const request = message('events', 'vendita.attivazione-richiesta', eventId, 1, sale.data);
     const publication: PublicationFields = {
       state: 'PROVISIONING',
       version: 1,
@@ -145,7 +145,7 @@ export class PublicationService {
       await this.claimCategory(session, event);
       const request = message(
         'events',
-        'SaleProvisionRequested.v1',
+        'vendita.attivazione-richiesta',
         eventId,
         publication.version,
         sale.data,
@@ -205,7 +205,7 @@ export class PublicationService {
       await enqueue(
         this.db,
         session,
-        message('events', 'SaleAvailabilityRequested.v1', eventId, publication.version, {
+        message('events', 'vendita.disponibilita-richiesta', eventId, publication.version, {
           commandVersion: next.commandVersion,
           paused,
         }),

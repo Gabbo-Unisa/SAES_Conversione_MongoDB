@@ -52,15 +52,15 @@ export class SaleConfirmations {
   async handle(event: EventEnvelope) {
     if (event.producer !== 'reservations') throw new PermanentMessageError('Mittente non previsto');
     switch (event.eventType) {
-      case 'SaleProvisioned.v1':
+      case 'vendita.attivata':
         return this.provisioned(event);
-      case 'SaleProvisionFailed.v1':
+      case 'vendita.attivazione-fallita':
         return this.failed(event);
-      case 'SaleAvailabilityChanged.v1':
+      case 'vendita.disponibilita-cambiata':
         return this.availability(event);
-      case 'SaleChanged.v1':
+      case 'vendita.modificata':
         return this.changed(event);
-      case 'SaleChangeRefused.v1':
+      case 'vendita.modifica-rifiutata':
         return this.changeRefused(event);
       default:
         throw new PermanentMessageError('Messaggio non previsto per Event');

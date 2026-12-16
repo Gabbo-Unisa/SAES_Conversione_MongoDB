@@ -171,7 +171,7 @@ test('ridurre la quantità sotto i biglietti già presi è rifiutato, con i nume
   const token = await first.buyer('riduzione');
   assert.equal((await first.reserve(token, sale.id, tickets(4))).status, 201);
   const answer = await first.change(sale.id, { ...sale.snapshot, categories: standing(3) });
-  assert.equal(answer.eventType, 'SaleChangeRefused.v1');
+  assert.equal(answer.eventType, 'vendita.modifica-rifiutata');
   assert.equal(answer.data.code, 'QUANTITY_IN_USE');
   assert.deepEqual(answer.data.quantities, [
     { categoryName: 'Platea', sold: 0, reserved: 4, requested: 3 },
@@ -180,12 +180,12 @@ test('ridurre la quantità sotto i biglietti già presi è rifiutato, con i nume
   // Scendere fino ai biglietti presi è ammesso, e anche salire.
   assert.equal(
     (await first.change(sale.id, { ...sale.snapshot, categories: standing(4) }, 2)).eventType,
-    'SaleChanged.v1',
+    'vendita.modificata',
   );
   assert.equal((await stockOf(sale.id)).quantity, 4);
   assert.equal(
     (await first.change(sale.id, { ...sale.snapshot, categories: standing(20) }, 3)).eventType,
-    'SaleChanged.v1',
+    'vendita.modificata',
   );
   assert.equal((await stockOf(sale.id)).quantity, 20);
 });
@@ -208,7 +208,7 @@ test('riduzione della quantità e prenotazioni insieme: mai più biglietti della
     assert.ok(stock.held + stock.sold <= stock.quantity, JSON.stringify(stock));
     assert.equal(
       stock.quantity,
-      answer.eventType === 'SaleChanged.v1' ? 5 : 10,
+      answer.eventType === 'vendita.modificata' ? 5 : 10,
       JSON.stringify([answer.eventType, stock]),
     );
   }
@@ -223,7 +223,7 @@ test('una categoria a quantità non si toglie e non passa alla mappa se ha bigli
   const removed = await first.change(sale.id, { ...sale.snapshot, categories: other });
   assert.deepEqual(
     [removed.eventType, removed.data.code],
-    ['SaleChangeRefused.v1', 'QUANTITY_IN_USE'],
+    ['vendita.modifica-rifiutata', 'QUANTITY_IN_USE'],
   );
   assert.deepEqual(removed.data.quantities, [
     { categoryName: 'Platea', sold: 0, reserved: 2, requested: 0 },
@@ -238,7 +238,7 @@ test('una categoria a quantità non si toglie e non passa alla mappa se ha bigli
     },
     2,
   );
-  assert.equal(seated.eventType, 'SaleChangeRefused.v1');
+  assert.equal(seated.eventType, 'vendita.modifica-rifiutata');
   assert.equal(seated.data.code, 'QUANTITY_IN_USE');
   // Nulla è cambiato: il contatore è intatto e non è nato nessun posto.
   const stock = await stockOf(sale.id);
@@ -248,7 +248,7 @@ test('una categoria a quantità non si toglie e non passa alla mappa se ha bigli
   const free = await unnumbered(10);
   assert.equal(
     (await first.change(free.id, { ...free.snapshot, categories: other })).eventType,
-    'SaleChanged.v1',
+    'vendita.modificata',
   );
   assert.equal(
     await first.data.stock.countDocuments({ eventId: free.id, categoryId: 'standard' }),

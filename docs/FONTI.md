@@ -510,3 +510,12 @@ I percorsi `services/booking/...` scritti nelle tabelle qui sopra non esistono p
 | `apps/storefront/app/booking/{seat-conflict.ts,seat-picker.tsx,ticket-quantities.tsx}`, `apps/storefront/app/{format.ts,sale-panel.tsx}` | nostri / EventFlow, modificati | Posti persi alla conferma, periodo di vendita per categoria |
 | `apps/organizer/src/{event-configuration,sales-statistics,admin-events,admin-organizers,admin,check-in,staff-area,app}.tsx` | EventFlow, modificati | Bozza incompleta, copia della mappa del luogo, tabella per periodo, link all'organizzatore, nome del luogo |
 | `tests/events/drafts.integration.mjs`, `tests/tickets/assignments.integration.mjs`, `tests/helpers/tickets-world.mjs`, `apps/storefront/tests/{seat-conflict,google-cancel,format}.test.mjs` | nostri | Bozza parziale, luoghi, assegnazioni oltre 200, posti persi, annullo e collegamento Google |
+
+### Passo 7e: architettura
+
+| File | Origine | Note |
+|---|---|---|
+| `packages/service-runtime/src/circuit-breaker.ts`, `apps/bff/src/guarded-fetch.ts` | nostri | Circuit Breaker (stati Closed, Open, Half-Open come negli appunti di Availability) |
+| `services/orders/src/purchase/clients.ts`, `services/notification/src/clients.ts`, controller di `apps/bff/src/*` | EventFlow, modificati | Le chiamate sincrone passano dal circuito |
+| `docs/architettura/{componenti,acquisto}.puml` e `.png` | nostri (partiti dai diagrammi dell'altra sessione) | Diagrammi dell'architettura realizzata |
+| `docs/ARCHITECTURE-DOCUMENT.md` | nostro | Bozza del documento di architettura |

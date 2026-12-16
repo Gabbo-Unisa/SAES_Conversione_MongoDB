@@ -68,7 +68,7 @@ test('otto addetti sullo stesso biglietto: un solo ingresso, gli altri vedono qu
   assert.equal(await tickets().countDocuments({ eventId, entry: { $ne: null } }), 1);
   // Un avviso in tempo reale per l'emissione e uno per l'ingresso: il cliente vede «Utilizzato».
   const hints = await fixture.db.collection('outbox').countDocuments({
-    'envelope.eventType': 'RealtimeInvalidated.v1',
+    'envelope.eventType': 'dati.invalidati',
     'envelope.data.id': orderId,
   });
   assert.equal(hints, 2);

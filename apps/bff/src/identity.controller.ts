@@ -5,6 +5,7 @@ import { AuthService } from './auth/auth.service';
 import { requireProxySession } from './auth/proxy-session';
 import { isIdentityRoute } from './identity.routes';
 import { upstreamUrl } from './upstream-url';
+import { guardedFetch } from './guarded-fetch';
 
 const IDENTITY_API_RATE = { scope: 'identity', limit: 60 };
 // La creazione di un account cifra la password: qualche secondo di margine.
@@ -31,7 +32,7 @@ export class IdentityController {
     const session = await requireProxySession(this.auth, request, IDENTITY_API_RATE);
     let upstream: globalThis.Response;
     try {
-      upstream = await fetch(
+      upstream = await guardedFetch(
         upstreamUrl(this.auth.config.IDENTITY_URL, request.path, request.originalUrl),
         {
           method: request.method,

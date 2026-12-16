@@ -7,16 +7,19 @@ import {
   type ReservationOutcome,
   type startPaymentInput,
 } from '@eventflow/event-contracts';
-import { ApiError, type ClientCredentials } from '@eventflow/service-runtime';
+import { ApiError, CircuitBreaker, type ClientCredentials } from '@eventflow/service-runtime';
 
 const REQUEST_TIMEOUT_MS = 5000;
 const errorSchema = z.object({ code: z.string(), message: z.string() });
 
 /**
  * Chiamata sincrona a un altro servizio, con il token di Order. I rifiuti (4xx) arrivano a chi
- * chiama così come sono; tutto il resto diventa «non disponibile, riprova».
+ * chiama così come sono; tutto il resto diventa «non disponibile, riprova». Se il servizio non
+ * risponde più, il Circuit Breaker apre il circuito e le chiamate falliscono subito con lo stesso
+ * messaggio, senza aspettare il timeout.
  */
 async function call<T>(
+  breaker: CircuitBreaker,
   credentials: ClientCredentials,
   url: URL,
   body: unknown,
@@ -26,17 +29,22 @@ async function call<T>(
   let response: Response;
   let data: unknown;
   try {
-    response = await fetch(url, {
-      method: 'POST',
-      redirect: 'error',
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-      headers: {
-        authorization: `Bearer ${await credentials.token()}`,
-        'content-type': 'application/json',
-      },
-      body: JSON.stringify(body),
-    });
-    data = await response.json();
+    ({ response, data } = await breaker.run(async () => {
+      const reply = await fetch(url, {
+        method: 'POST',
+        redirect: 'error',
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+        headers: {
+          authorization: `Bearer ${await credentials.token()}`,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify(body),
+      });
+      const content: unknown = await reply.json();
+      // Un 5xx è un guasto del servizio e conta per il circuito; un 4xx è una risposta valida.
+      if (reply.status >= 500) throw unavailable();
+      return { response: reply, data: content };
+    }));
   } catch {
     throw unavailable();
   }
@@ -53,6 +61,8 @@ async function call<T>(
 
 /** «Stato prenotazione» nel diagramma: Reservation decide di chi sono i posti. */
 export class ReservationsClient {
+  private readonly breaker = new CircuitBreaker('reservations');
+
   constructor(
     private readonly url: string,
     private readonly credentials: ClientCredentials,
@@ -81,6 +91,7 @@ export class ReservationsClient {
 
   private post<T>(path: string, body: unknown, answer: z.ZodType<T>) {
     return call(
+      this.breaker,
       this.credentials,
       new URL(path, this.url),
       body,
@@ -97,6 +108,8 @@ export class ReservationsClient {
 
 /** Payment: apre il tentativo di pagamento di un ordine. */
 export class PaymentsClient {
+  private readonly breaker = new CircuitBreaker('payments');
+
   constructor(
     private readonly url: string,
     private readonly credentials: ClientCredentials,
@@ -104,6 +117,7 @@ export class PaymentsClient {
 
   start(input: z.infer<typeof startPaymentInput>) {
     return call(
+      this.breaker,
       this.credentials,
       new URL('/internal/payment-attempts', this.url),
       input,

@@ -6,6 +6,7 @@ import { AuthService } from './auth/auth.service';
 import { requireProxySession } from './auth/proxy-session';
 import { orderRoute, type OrderUpstream } from './orders.routes';
 import { upstreamUrl } from './upstream-url';
+import { guardedFetch } from './guarded-fetch';
 
 const ORDERS_API_RATE = { scope: 'orders', limit: 120 };
 const ORDER_PROXY_TIMEOUT_MS = 12_000;
@@ -38,7 +39,7 @@ export class OrdersController {
     try {
       const url = upstreamUrl(this.auth.config[`${service}_URL`], path, request.originalUrl);
       const key = request.header('idempotency-key');
-      upstream = await fetch(url, {
+      upstream = await guardedFetch(url, {
         method: request.method,
         redirect: 'error',
         signal: AbortSignal.timeout(ORDER_PROXY_TIMEOUT_MS),
@@ -91,14 +92,17 @@ export class OrdersController {
   private async requirePublished(id: string, response: Response) {
     let status: number;
     try {
-      const result = await fetch(new URL(`/api/v1/events/${id}`, this.auth.config.EVENTS_URL), {
-        redirect: 'error',
-        signal: AbortSignal.timeout(ORDER_PUBLICATION_CHECK_TIMEOUT_MS),
-        headers: {
-          'x-request-id': response.locals.requestId,
-          traceparent: response.locals.traceparent,
+      const result = await guardedFetch(
+        new URL(`/api/v1/events/${id}`, this.auth.config.EVENTS_URL),
+        {
+          redirect: 'error',
+          signal: AbortSignal.timeout(ORDER_PUBLICATION_CHECK_TIMEOUT_MS),
+          headers: {
+            'x-request-id': response.locals.requestId,
+            traceparent: response.locals.traceparent,
+          },
         },
-      });
+      );
       status = result.status;
       await result.body?.cancel();
     } catch {

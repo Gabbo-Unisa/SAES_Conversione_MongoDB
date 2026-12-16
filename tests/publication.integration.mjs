@@ -23,7 +23,7 @@ const publication = async () =>
 const coverIsPublic = async () =>
   (await events.data.covers.findOne({ _id: draft.coverId })).isPublic;
 const provisionRequests = () =>
-  outbox.countDocuments({ 'envelope.eventType': 'SaleProvisionRequested.v1' });
+  outbox.countDocuments({ 'envelope.eventType': 'vendita.attivazione-richiesta' });
 const publish = () =>
   events.request(`${draft.path}/publication`, owner.auth, 'POST', { revision: draft.revision });
 const sale = (id = draft.id) => reservations.data.sales.findOne({ _id: id });
@@ -60,7 +60,7 @@ test('se Reservation è fermo la pubblicazione resta in attesa e si completa al 
   });
   assert.equal(frozen.body.code, 'SALE_FROZEN');
   const row = await eventually(
-    () => outbox.findOne({ 'envelope.eventType': 'SaleProvisionRequested.v1' }),
+    () => outbox.findOne({ 'envelope.eventType': 'vendita.attivazione-richiesta' }),
     (item) => !!item?.sentAt,
   );
   envelope = row.envelope;
@@ -79,7 +79,7 @@ test('messaggi ripetuti non duplicano i posti e non cambiano i prezzi già in ve
   const request = await outbox.findOne({ _id: envelope.eventId });
   const replies = reservations.db.collection('outbox');
   const receipt = await eventually(
-    () => replies.findOne({ 'envelope.eventType': 'SaleProvisioned.v1' }),
+    () => replies.findOne({ 'envelope.eventType': 'vendita.attivata' }),
     (row) => !!row?.sentAt,
   );
   // Come se la conferma di RabbitMQ fosse andata persa: i due messaggi ripartono.
@@ -105,7 +105,7 @@ test('messaggi ripetuti non duplicano i posti e non cambiano i prezzi già in ve
     },
   });
   const { envelope: rejection } = await replies.findOne({ 'envelope.causationId': rejectedId });
-  assert.equal(rejection.eventType, 'SaleProvisionFailed.v1');
+  assert.equal(rejection.eventType, 'vendita.attivazione-fallita');
   assert.equal(rejection.data.code, 'SNAPSHOT_CONFLICT');
   await assert.rejects(
     handler.handle({ ...envelope, eventId: randomUUID(), aggregateVersion: 2 }),
@@ -227,7 +227,7 @@ test('sospensione e ripresa: si vede la conferma in attesa e vale solo l’ultim
     assert.equal(pending.acknowledgedVersion, 1);
     // Reservation riceve i comandi in ordine inverso, con un doppione.
     const commands = (
-      await outbox.find({ 'envelope.eventType': 'SaleAvailabilityRequested.v1' }).toArray()
+      await outbox.find({ 'envelope.eventType': 'vendita.disponibilita-richiesta' }).toArray()
     )
       .map((row) => row.envelope)
       .sort((a, b) => b.data.commandVersion - a.data.commandVersion);
@@ -282,7 +282,7 @@ test('le vendite aprono all’ora di inizio (compresa) e chiudono a quella di fi
       ...envelope,
       eventId: randomUUID(),
       aggregateId: id,
-      eventType: 'SaleAvailabilityRequested.v1',
+      eventType: 'vendita.disponibilita-richiesta',
       data: { commandVersion, paused },
     });
   const result = await saleView(id);

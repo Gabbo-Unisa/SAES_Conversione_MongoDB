@@ -7,6 +7,7 @@ import {
   searchQuerySchema,
 } from '@eventflow/event-contracts';
 import { AuthService } from './auth/auth.service';
+import { guardedFetch } from './guarded-fetch';
 
 @Controller('api/v1/search')
 export class SearchProxy {
@@ -49,7 +50,7 @@ export class SearchProxy {
     }
   }
   private async fetch(url: URL, response: Response) {
-    const result = await fetch(url, {
+    const result = await guardedFetch(url, {
       redirect: 'error',
       signal: AbortSignal.timeout(2000),
       headers: {

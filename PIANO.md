@@ -205,29 +205,31 @@ Confronto con gli appunti del corso fatto il 15/12 da un'altra sessione: l'archi
 (database e utente per servizio, outbox e inbox, saga dell'acquisto con annullamento, gateway senza
 Redis, limiti di tempo sulle chiamate). Restano questi punti.
 
-- [ ] **Circuit Breaker** sulle chiamate sincrone, con gli stati Closed, Open e Half-Open degli
+- [x] **Circuit Breaker** sulle chiamate sincrone, con gli stati Closed, Open e Half-Open degli
       appunti di Availability. Uno solo, in `packages/service-runtime`, usato da Order verso
       Reservation e Payment, da Notification verso Order, Reservation e Identity, e dal gateway.
       Quando è aperto, risposta subito con un messaggio chiaro (503) invece di attendere.
-- [ ] **Chiamate di Notification** verso Order, Reservation e Identity: restano, perché servono dati
+- [x] **Chiamate di Notification** verso Order, Reservation e Identity: restano, perché servono dati
       aggiornati al momento dell'invio (email del cliente, chi ha posti in quel momento). Con il
       Circuit Breaker e i ritentativi dei messaggi un servizio fermo ritarda le email, non le perde.
       Da motivare nell'Architecture Document.
-- [ ] **Un solo replica set di MongoDB** per tutti i servizi (database separati, 3 copie dei dati):
+- [x] **Un solo replica set di MongoDB** (motivato in `docs/ARCHITECTURE-DOCUMENT.md`; la disposizione sulle VM resta da decidere) per tutti i servizi (database separati, 3 copie dei dati):
       da motivare nell'Architecture Document, con la disposizione delle copie sulle 2 VM (passo 8).
-- [ ] **Nomi dei messaggi**: gli 8 messaggi `Sale*` e `RealtimeInvalidated.v1` sono in inglese,
-      contro la convenzione di `CLAUDE.md`. Vanno rinominati in italiano (`vendita.*`), svuotando
-      prima le code. `prezzi.aggiornati`, citato in `CLAUDE.md`, nel codice non esiste: al suo posto
+- [x] **Nomi dei messaggi**: gli 8 messaggi `Sale*` e `RealtimeInvalidated.v1` erano in inglese,
+      contro la convenzione di `CLAUDE.md`. Ora sono in italiano: `vendita.attivazione-richiesta`,
+      `vendita.attivata`, `vendita.attivazione-fallita`, `vendita.disponibilita-richiesta`,
+      `vendita.disponibilita-cambiata`, `vendita.modifica-richiesta`, `vendita.modificata`,
+      `vendita.modifica-rifiutata` e `dati.invalidati`. Prima del cambio si svuotano le code. `prezzi.aggiornati`, citato in `CLAUDE.md`, nel codice non esiste: al suo posto
       c'è il messaggio di vendita cambiata. Cambiare `CLAUDE.md` lo decide l'utente.
 - [ ] **Nome del progetto**: `package.json` e le variabili `EVENTFLOW_*` si chiamano ancora
       «eventflow».
-- [ ] **Diagramma dei componenti** da aggiornare: Event → Reservation è con messaggi, non REST;
+- [x] **Diagramma dei componenti** aggiornato (`docs/architettura/componenti.puml` e `.png`, più `acquisto.puml` e `.png`): Event → Reservation è con messaggi, non REST;
       chiamate di Notification; servizio Review; App Cliente e App Staff come PWA; area
       organizzatori e amministratori in un'unica app web. L'altra sessione ha già disegnato in
       PlantUML componenti e sequenza dell'acquisto, nella sua cartella temporanea
       `C:\Users\gabbi\AppData\Local\Temp\claude\s\078025978963\scratchpad\`: vanno copiati in
       `docs/architettura/` prima che la cartella venga svuotata.
-- [ ] **Architecture Document** (consegna): viste, comportamenti (sequenze), interfacce (contratti
+- [ ] **Architecture Document** (consegna): bozza in `docs/ARCHITECTURE-DOCUMENT.md`; mancano i tempi massimi (da decidere e misurare) e altre sequenze.: viste, comportamenti (sequenze), interfacce (contratti
       OpenAPI ed elenco dei messaggi), scenari degli attributi di qualità con i numeri che i
       requisiti rimandano lì (ritardo massimo dei cruscotti, tempo dell'esito al varco).
 - [ ] Passo 5 (via PostgreSQL) prima della consegna, così il sistema consegnato è tutto su MongoDB.
@@ -274,7 +276,7 @@ Redis, limiti di tempo sulle chiamate). Restano questi punti.
 - [ ] API, eliminazioni: rispondono 200, mentre nel Lab 2 rispondono 204 senza contenuto. Sono due:
       categoria di evento (Event) e assegnazione dello staff (Ticket). Prima va controllato se le pagine
       web usano il contenuto della risposta.
-- [ ] API, contratti OpenAPI: mancano due indirizzi interni usati da Notification,
+- [x] API, contratti OpenAPI: mancavano due indirizzi interni usati da Notification,
       `/internal/events/{id}/holders` (Reservation) e `/internal/users/contacts` (Identity).
 - [ ] Diagramma dei componenti: mancano le chiamate Notification → Order, → Reservation e →
       Identity (ora nel passo 7e, con gli altri aggiornamenti del diagramma).

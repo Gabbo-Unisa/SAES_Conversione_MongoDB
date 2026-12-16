@@ -25,9 +25,9 @@ test('ogni messaggio dell’acquisto arriva al servizio che lo aspetta', () => {
   expect(commerceRoutes.tickets).toContain('ordine.pagato');
   // Il cambio di stato della prenotazione passa dalle chiamate di Order, non dai messaggi.
   expect(commerceRoutes.reservations).toEqual([
-    'SaleProvisionRequested.v1',
-    'SaleAvailabilityRequested.v1',
-    'SaleChangeRequested.v1',
+    'vendita.attivazione-richiesta',
+    'vendita.disponibilita-richiesta',
+    'vendita.modifica-richiesta',
   ]);
 });
 

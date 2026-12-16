@@ -403,6 +403,66 @@
           }
         }
       }
+    },
+    "/internal/events/{eventId}/holders": {
+      "get": {
+        "operationId": "getEventHolders",
+        "description": "Solo per Notification (eventflow-notification, ruolo event-holders). L’API Gateway non la inoltra. I clienti con una prenotazione Attiva (non scaduta), In pagamento o Convertita in acquisto per l’evento, creata entro l’istante indicato, per gli avvisi di variazione (UC-EVT-02).",
+        "parameters": [
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "subjects": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 255
+                      }
+                    }
+                  },
+                  "required": ["subjects"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {

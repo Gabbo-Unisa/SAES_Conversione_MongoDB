@@ -225,6 +225,6 @@ test('modifica e prenotazioni nello stesso momento: nessun posto prenotato spari
     }
     assert.equal(await first.countSeats(sale.id, 'RISERVATO'), reserved.length);
     const seats = await first.data.seats.countDocuments({ eventId: sale.id });
-    assert.equal(seats, answer.eventType === 'SaleChanged.v1' ? 5 : 10);
+    assert.equal(seats, answer.eventType === 'vendita.modificata' ? 5 : 10);
   }
 });

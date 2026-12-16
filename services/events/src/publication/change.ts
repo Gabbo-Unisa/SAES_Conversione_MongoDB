@@ -10,7 +10,7 @@ import { prepareSale } from './checks';
 /**
  * Chiede a Reservation di modificare un evento in vendita (UC-EVT-02, UC-EVT-03). Va chiamata nella
  * transazione che ha letto l'evento; restituisce i campi da salvare. Titolo, luogo, date, prezzi e
- * posti nuovi diventano visibili solo con la risposta SaleChanged.v1 (confirmations.ts).
+ * posti nuovi diventano visibili solo con la risposta vendita.modificata (confirmations.ts).
  */
 export async function requestSaleChange(
   db: Db,
@@ -73,7 +73,7 @@ export function changeRequest(
   const { data, listing } = prepareSale({ organizerId: event.organizerId, title }, configuration);
   const request = message(
     'events',
-    'SaleChangeRequested.v1',
+    'vendita.modifica-richiesta',
     event._id,
     event.publication.version,
     { ...data, changeVersion },

@@ -32,7 +32,9 @@ const sent = async (event, type) =>
   ).map(({ envelope }) => envelope);
 /** Reservation applica la modifica, oppure la rifiuta. */
 const applied = (event, changeVersion = 1) =>
-  events.messages.handle(message('reservations', 'SaleChanged.v1', event.id, 1, { changeVersion }));
+  events.messages.handle(
+    message('reservations', 'vendita.modificata', event.id, 1, { changeVersion }),
+  );
 const refusal = {
   code: 'SEATS_IN_USE',
   seatCount: 1,
@@ -50,7 +52,10 @@ const refusal = {
 };
 const refused = (event, changeVersion = 1) =>
   events.messages.handle(
-    message('reservations', 'SaleChangeRefused.v1', event.id, 1, { changeVersion, ...refusal }),
+    message('reservations', 'vendita.modifica-rifiutata', event.id, 1, {
+      changeVersion,
+      ...refusal,
+    }),
   );
 const moved = {
   venueName: 'Arena del Mare',
@@ -70,7 +75,7 @@ test('luogo, date e prezzi nuovi valgono per tutti solo dopo la conferma di Rese
   // Nell'attesa tutti vedono ancora i dati di prima.
   assert.equal(response.body.configuration.venueName, 'Teatro Verdi');
   assert.equal((await publicView(live)).venueName, 'Teatro Verdi');
-  const [request] = await sent(live, 'SaleChangeRequested.v1');
+  const [request] = await sent(live, 'vendita.modifica-richiesta');
   assert.equal(request.data.changeVersion, 1);
   assert.equal(request.data.venueName, 'Arena del Mare');
   assert.equal(request.data.categories[0].priceMinor, 0);
@@ -117,7 +122,7 @@ test('una modifica per volta, e solo sulla versione che il gestore ha visto', as
   assert.deepEqual(results.map(({ status }) => status).sort(), [200, 409]);
   assert.equal((await configure(live, moved)).body.code, 'CHANGE_PENDING');
   assert.equal((await configure(live, moved, revision)).body.code, 'DRAFT_CHANGED');
-  assert.equal((await sent(live, 'SaleChangeRequested.v1')).length, 1);
+  assert.equal((await sent(live, 'vendita.modifica-richiesta')).length, 1);
 });
 
 test('anche il titolo passa da Reservation, la descrizione cambia subito', async () => {
@@ -130,7 +135,7 @@ test('anche il titolo passa da Reservation, la descrizione cambia subito', async
     [patched.title, patched.description, patched.saleChange.state],
     ['Concerto d’estate', 'Testo nuovo', 'PENDING'],
   );
-  const [request] = await sent(live, 'SaleChangeRequested.v1');
+  const [request] = await sent(live, 'vendita.modifica-richiesta');
   assert.equal(request.data.title, 'Titolo nuovo');
   assert.equal(request.data.seats.length, 5);
   await applied(live);
@@ -160,7 +165,7 @@ test('inizio passato e periodi di vendita troppo lunghi sono rifiutati (5a, 5b)'
       JSON.stringify(late.body),
     /Prima fila/,
   );
-  assert.equal((await sent(live, 'SaleChangeRequested.v1')).length, 0);
+  assert.equal((await sent(live, 'vendita.modifica-richiesta')).length, 0);
 });
 
 test('in corso date e luogo sono fissi; concluso è in sola lettura', async () => {
@@ -183,7 +188,7 @@ test('se la risposta di Reservation si perde, dopo 15 minuti la domanda si ripet
   const live = await events.published(owner);
   assert.equal((await configure(live, moved)).status, 200);
   const changes = events.app.get(StaleChanges);
-  const requests = () => sent(live, 'SaleChangeRequested.v1');
+  const requests = () => sent(live, 'vendita.modifica-richiesta');
   const inMinutes = (minutes) => new Date(Date.now() + minutes * 60_000);
   await changes.sweep(inMinutes(14));
   assert.equal((await requests()).length, 1, 'troppo presto');

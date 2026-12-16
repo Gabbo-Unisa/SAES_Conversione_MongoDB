@@ -26,8 +26,10 @@ test('Identity contract (organizzatori e staff) is covered by its allowlist, and
     const example = path
       .replace('{userId}', '65f0a1b2c3d4e5f60718293a')
       .replace(/\{[^}]+\}/g, 'b8efbbd7-a6bf-42e1-93cb-e252d05e98b1');
+    // Gli indirizzi interni (solo Notification) sono nel contratto ma il gateway non li inoltra mai.
+    const internal = path.startsWith('/internal/');
     for (const method of Object.keys(operations))
-      assert.ok(isIdentityRoute(method.toUpperCase(), example), `${method} ${path}`);
+      assert.equal(isIdentityRoute(method.toUpperCase(), example), !internal, `${method} ${path}`);
   }
   for (const [method, path] of [
     ['DELETE', '/api/v1/staff/65f0a1b2c3d4e5f60718293a'],

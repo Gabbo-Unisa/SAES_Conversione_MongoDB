@@ -2,8 +2,8 @@ import { z } from 'zod';
 
 export const eventEnvelopeSchema = z.strictObject({
   eventId: z.uuid(),
-  // Nomi di EventFlow (SaleProvisioned.v1) o chiavi italiane del gruppo (organizzatore.registrato).
-  eventType: z.string().regex(/^(?:[A-Z][A-Za-z]+\.v1|[a-z]+\.[a-z]+)$/),
+  // Nomi di EventFlow (vendita.attivata) o chiavi italiane del gruppo (organizzatore.registrato).
+  eventType: z.string().regex(/^(?:[A-Z][A-Za-z]+\.v1|[a-z]+\.[a-z]+(?:-[a-z]+)*)$/),
   schemaVersion: z.literal(1),
   aggregateId: z.uuid(),
   aggregateVersion: z.number().int().positive(),

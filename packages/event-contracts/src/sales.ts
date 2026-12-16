@@ -189,16 +189,16 @@ export const messageData = (value: unknown) =>
 
 export const saleRoutes = {
   reservations: [
-    'SaleProvisionRequested.v1',
-    'SaleAvailabilityRequested.v1',
-    'SaleChangeRequested.v1',
+    'vendita.attivazione-richiesta',
+    'vendita.disponibilita-richiesta',
+    'vendita.modifica-richiesta',
   ],
   events: [
-    'SaleProvisioned.v1',
-    'SaleProvisionFailed.v1',
-    'SaleAvailabilityChanged.v1',
-    'SaleChanged.v1',
-    'SaleChangeRefused.v1',
+    'vendita.attivata',
+    'vendita.attivazione-fallita',
+    'vendita.disponibilita-cambiata',
+    'vendita.modificata',
+    'vendita.modifica-rifiutata',
   ],
 };
 export function message(

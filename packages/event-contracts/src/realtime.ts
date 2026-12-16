@@ -25,7 +25,7 @@ export const realtimeScopeOf = (producer: EventEnvelope['producer']) =>
 /** «Ricarica i dati»: i posti di un evento (Reservation) o un ordine (Order, Payment, Ticket). */
 export function realtimeInvalidation(producer: RealtimeProducer, id: string) {
   const data = realtimeHintSchema.parse({ scope: scopes[producer], id });
-  return message(producer, 'RealtimeInvalidated.v1', id, 1, data);
+  return message(producer, 'dati.invalidati', id, 1, data);
 }
 
 /**
@@ -33,8 +33,8 @@ export function realtimeInvalidation(producer: RealtimeProducer, id: string) {
  * sua (passo 3 della migrazione), che esiste solo finché la copia è collegata.
  */
 export const realtimeEventTypes = [
-  'RealtimeInvalidated.v1',
-  'SaleAvailabilityChanged.v1',
+  'dati.invalidati',
+  'vendita.disponibilita-cambiata',
   PAYMENT_EVENTS.outcome,
   ...Object.values(ORDER_EVENTS),
 ];
@@ -45,4 +45,4 @@ export const realtimeEventTypes = [
  * ricollega, rilegge comunque i dati. Per questi eventi la pubblicazione non pretende una coda
  * di destinazione.
  */
-export const bestEffortEventTypes: readonly string[] = ['RealtimeInvalidated.v1'];
+export const bestEffortEventTypes: readonly string[] = ['dati.invalidati'];

@@ -31,7 +31,7 @@ test('il prezzo nuovo vale solo per le prenotazioni successive, e il cliente lo 
   const { body: before } = await service.reserve(early, id, ['r1-s1']);
   const dearer = [{ ...categories[0], priceMinor: 4500 }, categories[1]];
   const answer = await service.change(id, { ...snapshot, categories: dearer });
-  assert.deepEqual([answer.eventType, answer.data], ['SaleChanged.v1', { changeVersion: 1 }]);
+  assert.deepEqual([answer.eventType, answer.data], ['vendita.modificata', { changeVersion: 1 }]);
   const kept = await service.request(`/api/v1/reservations/${before.id}`, early);
   assert.deepEqual([kept.body.totalMinor, kept.body.items[0].priceMinor], [4000, 4000]);
 
@@ -59,7 +59,7 @@ test('data o luogo cambiati: si prenota e si paga solo confermando quelli nuovi'
     venueName: 'Arena di prova',
     startsAt: new Date(Date.parse(snapshot.startsAt) + HOUR).toISOString(),
   };
-  assert.equal((await service.change(id, moved)).eventType, 'SaleChanged.v1');
+  assert.equal((await service.change(id, moved)).eventType, 'vendita.modificata');
 
   // Chi sta ancora prenotando (UC-ACQ-01, 5d).
   const other = await service.buyer();
@@ -93,7 +93,7 @@ test('i posti liberi si tolgono, si aggiungono e cambiano categoria', async () =
     ...snapshot.seats.slice(0, 7).map((s) => (s.number === 5 ? { ...s, categoryId: 'front' } : s)),
     { seatId: 'r1-s9', row: 1, number: 9, categoryId: 'standard' },
   ];
-  assert.equal((await service.change(id, { ...snapshot, seats })).eventType, 'SaleChanged.v1');
+  assert.equal((await service.change(id, { ...snapshot, seats })).eventType, 'vendita.modificata');
   assert.deepEqual(
     await seatIds(id),
     [1, 2, 3, 4, 5, 6, 7, 9].map((number) => `r1-s${number}`),
@@ -119,7 +119,7 @@ test('un posto riservato o venduto non si tocca: rifiuto con l’elenco, e non c
     categories: [categories[1]],
     seats: snapshot.seats.map((seat) => ({ ...seat, categoryId: 'standard' })),
   });
-  assert.equal(answer.eventType, 'SaleChangeRefused.v1');
+  assert.equal(answer.eventType, 'vendita.modifica-rifiutata');
   assert.deepEqual(answer.data, {
     changeVersion: 1,
     code: 'SEATS_IN_USE',
@@ -148,7 +148,7 @@ test('un posto riservato o venduto non si tocca: rifiuto con l’elenco, e non c
     categories[1],
   ];
   const allowed = await service.change(id, { ...snapshot, categories: closed }, 2);
-  assert.equal(allowed.eventType, 'SaleChanged.v1');
+  assert.equal(allowed.eventType, 'vendita.modificata');
 });
 
 test('una prenotazione già scaduta non blocca la modifica: i suoi posti tornano liberi', async () => {
@@ -156,7 +156,7 @@ test('una prenotazione già scaduta non blocca la modifica: i suoi posti tornano
   const { body } = await service.reserve(await service.buyer(), id, ['r1-s8']);
   await service.expireAt(body.id);
   const seats = snapshot.seats.slice(0, 7);
-  assert.equal((await service.change(id, { ...snapshot, seats })).eventType, 'SaleChanged.v1');
+  assert.equal((await service.change(id, { ...snapshot, seats })).eventType, 'vendita.modificata');
   assert.equal((await service.stored(body.id)).state, 'SCADUTA');
   assert.equal(await service.seat(id, 'r1-s8'), null);
 });
@@ -189,7 +189,7 @@ test('ogni categoria ha il suo periodo di vendita, dentro quello dell’evento',
   const refused = await service.change(id, { ...snapshot, categories: outside });
   assert.deepEqual(
     [refused.eventType, refused.data.code],
-    ['SaleChangeRefused.v1', 'INVALID_SNAPSHOT'],
+    ['vendita.modifica-rifiutata', 'INVALID_SNAPSHOT'],
   );
 });
 
@@ -199,8 +199,8 @@ test('lo stesso messaggio due volte vale una volta; una modifica superata è res
   const request = saleChange(id, { ...snapshot, title: 'Titolo nuovo' });
   await messages.handle(request);
   await messages.handle(request);
-  assert.equal((await service.messages(id, 'SaleChanged.v1')).length, 1);
-  assert.equal((await service.change(id, snapshot, 2)).eventType, 'SaleChanged.v1');
+  assert.equal((await service.messages(id, 'vendita.modificata')).length, 1);
+  assert.equal((await service.change(id, snapshot, 2)).eventType, 'vendita.modificata');
   await assert.rejects(messages.handle(saleChange(id, snapshot, 1)), /superata/);
   await assert.rejects(
     messages.handle(saleChange(id, { ...snapshot, organizationId: randomUUID() }, 3)),
@@ -213,16 +213,19 @@ test('se Event ripete la domanda riceve la stessa risposta, anche se i posti son
   const { body } = await service.reserve(await service.buyer(), id, ['r1-s8']);
   const fewer = { ...snapshot, seats: snapshot.seats.slice(0, 7) };
   const first = await service.change(id, fewer);
-  assert.equal(first.eventType, 'SaleChangeRefused.v1');
+  assert.equal(first.eventType, 'vendita.modifica-rifiutata');
   // Il posto torna libero, ma quella modifica è già stata rifiutata.
   await service.expireAt(body.id);
   const again = await service.change(id, fewer);
   assert.deepEqual([again.eventType, again.data], [first.eventType, first.data]);
   assert.equal(await service.data.seats.countDocuments({ eventId: id }), 8);
 
-  assert.equal((await service.change(id, fewer, 2)).eventType, 'SaleChanged.v1');
+  assert.equal((await service.change(id, fewer, 2)).eventType, 'vendita.modificata');
   const repeated = await service.change(id, fewer, 2);
-  assert.deepEqual([repeated.eventType, repeated.data], ['SaleChanged.v1', { changeVersion: 2 }]);
+  assert.deepEqual(
+    [repeated.eventType, repeated.data],
+    ['vendita.modificata', { changeVersion: 2 }],
+  );
 });
 
 test('una modifica elaborata a evento iniziato non sposta più l’evento', async () => {
@@ -237,12 +240,12 @@ test('una modifica elaborata a evento iniziato non sposta più l’evento', asyn
   const refused = await service.change(id, later);
   assert.deepEqual(
     [refused.eventType, refused.data.code],
-    ['SaleChangeRefused.v1', 'EVENT_STARTED'],
+    ['vendita.modifica-rifiutata', 'EVENT_STARTED'],
   );
   // I prezzi invece si possono ancora cambiare.
   const cheaper = categories.map((category) => ({ ...category, priceMinor: 100 }));
   const prices = await service.change(id, { ...snapshot, ...dates, categories: cheaper }, 2);
-  assert.equal(prices.eventType, 'SaleChanged.v1');
+  assert.equal(prices.eventType, 'vendita.modificata');
 
   const other = await sale();
   const past = await service.change(other.id, { ...other.snapshot, ...dates });

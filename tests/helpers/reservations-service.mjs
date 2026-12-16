@@ -1,6 +1,6 @@
 /**
  * Il servizio Reservation vero, su un database MongoDB temporaneo. I posti arrivano come il
- * messaggio vero di Event (SaleProvisionRequested.v1); i token li firma un finto Identity.
+ * messaggio vero di Event (vendita.attivazione-richiesta); i token li firma un finto Identity.
  * Con `namespace` partono anche i lavori di RabbitMQ, su code separate da quelle del sito.
  */
 import assert from 'node:assert/strict';
@@ -57,11 +57,11 @@ export function saleSnapshot({
 }
 
 export const provision = (id, snapshot) =>
-  message('events', 'SaleProvisionRequested.v1', id, 1, snapshot);
+  message('events', 'vendita.attivazione-richiesta', id, 1, snapshot);
 
 /** Event chiede di modificare un evento in vendita (UC-EVT-02, UC-EVT-03). */
 export const saleChange = (id, snapshot, changeVersion = 1) =>
-  message('events', 'SaleChangeRequested.v1', id, 1, { ...snapshot, changeVersion });
+  message('events', 'vendita.modifica-richiesta', id, 1, { ...snapshot, changeVersion });
 
 /** Data e luogo come li vede il cliente: quello che conferma prenotando e pagando. */
 export const seenEvent = ({ startsAt, venueName, city, address }) => ({

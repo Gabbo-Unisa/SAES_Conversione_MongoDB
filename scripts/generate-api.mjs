@@ -42,7 +42,9 @@ const schema = {
     ...tickets.paths,
     ...analytics.paths,
     ...reviews.paths,
-    ...identity.paths,
+    ...Object.fromEntries(
+      Object.entries(identity.paths).filter(([path]) => path.startsWith('/api/v1/')),
+    ),
   },
   components: {
     schemas: {

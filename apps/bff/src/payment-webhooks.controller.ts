@@ -2,6 +2,7 @@ import { Controller, Inject, Post, Req, Res, type RawBodyRequest } from '@nestjs
 import { ApiError } from '@eventflow/service-runtime';
 import type { Request, Response } from 'express';
 import { AUTH_CONFIG, type AuthConfig } from './auth/config';
+import { guardedFetch } from './guarded-fetch';
 
 @Controller('api/v1/webhooks')
 export class PaymentWebhooksController {
@@ -15,7 +16,7 @@ export class PaymentWebhooksController {
     let upstream: globalThis.Response;
     let body: unknown;
     try {
-      upstream = await fetch(new URL('/api/v1/webhooks/stripe', this.config.PAYMENTS_URL), {
+      upstream = await guardedFetch(new URL('/api/v1/webhooks/stripe', this.config.PAYMENTS_URL), {
         method: 'POST',
         redirect: 'error',
         signal: AbortSignal.timeout(12000),

@@ -63,9 +63,9 @@ export class SaleMessages {
 
   async handle(event: EventEnvelope) {
     if (event.producer !== 'events') throw new PermanentMessageError('Mittente non previsto');
-    if (event.eventType === 'SaleProvisionRequested.v1') return this.provision(event);
-    if (event.eventType === 'SaleAvailabilityRequested.v1') return this.availability(event);
-    if (event.eventType === 'SaleChangeRequested.v1') return this.change(event);
+    if (event.eventType === 'vendita.attivazione-richiesta') return this.provision(event);
+    if (event.eventType === 'vendita.disponibilita-richiesta') return this.availability(event);
+    if (event.eventType === 'vendita.modifica-richiesta') return this.change(event);
     throw new PermanentMessageError('Messaggio non previsto per Reservation');
   }
 
@@ -111,7 +111,7 @@ export class SaleMessages {
       return failure
         ? message(
             'reservations',
-            'SaleProvisionFailed.v1',
+            'vendita.attivazione-fallita',
             eventId,
             event.aggregateVersion,
             { snapshotHash, code: failure },
@@ -119,7 +119,7 @@ export class SaleMessages {
           )
         : message(
             'reservations',
-            'SaleProvisioned.v1',
+            'vendita.attivata',
             eventId,
             event.aggregateVersion,
             { snapshotHash },
@@ -149,7 +149,7 @@ export class SaleMessages {
         await this.c.sales.updateOne({ _id: sale._id }, { $set: current }, { session });
       return message(
         'reservations',
-        'SaleAvailabilityChanged.v1',
+        'vendita.disponibilita-cambiata',
         sale._id,
         sale.version,
         current,
@@ -173,8 +173,11 @@ export class SaleMessages {
         throw new PermanentMessageError('La modifica riguarda un’altra vendita');
       const refusal = await this.decide(session, sale, snapshot, changeVersion);
       const [type, data] = refusal
-        ? ['SaleChangeRefused.v1', saleChangeRefusedSchema.parse({ changeVersion, ...refusal })]
-        : ['SaleChanged.v1', saleChangedSchema.parse({ changeVersion })];
+        ? [
+            'vendita.modifica-rifiutata',
+            saleChangeRefusedSchema.parse({ changeVersion, ...refusal }),
+          ]
+        : ['vendita.modificata', saleChangedSchema.parse({ changeVersion })];
       return message('reservations', type as string, sale._id, sale.version, data, event);
     });
   }
