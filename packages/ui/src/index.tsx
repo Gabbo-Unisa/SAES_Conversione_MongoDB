@@ -125,3 +125,31 @@ export function Dialog({
     </DialogPrimitive.Root>
   );
 }
+
+/**
+ * La fascia in alto del biglietto, con logo, nome dell'organizzatore e testo aggiuntivo
+ * (UC-EVT-06). Colore di sfondo e del testo li sceglie chi la usa: il sito stampa il biglietto, la
+ * pagina dell'organizzatore ne mostra l'anteprima. Il QR e il codice stanno fuori dalla fascia,
+ * sempre su fondo bianco.
+ */
+export function TicketBrand({
+  name,
+  logoSrc,
+  color,
+  textColor,
+  text,
+}: {
+  name: string;
+  logoSrc?: string | null | undefined;
+  color: string;
+  textColor: string;
+  text?: string | null | undefined;
+}) {
+  return (
+    <div className="ef-ticket-brand" style={{ background: color, color: textColor }}>
+      {logoSrc && <img src={logoSrc} alt={`Logo di ${name}`} className="ef-ticket-brand-logo" />}
+      <p className="ef-ticket-brand-name">{name}</p>
+      {text && <p className="ef-ticket-brand-text">{text}</p>}
+    </div>
+  );
+}

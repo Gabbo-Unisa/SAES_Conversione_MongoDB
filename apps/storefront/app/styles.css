@@ -785,3 +785,14 @@ summary:focus-visible {
     height: 50mm;
   }
 }
+
+/* La fascia personalizzata dell'organizzatore occupa il bordo superiore del biglietto. */
+.ticket-sheet > .ef-ticket-brand {
+  margin: -24px -24px 16px;
+  border-radius: 14px 14px 0 0;
+}
+@media print {
+  .ticket-sheet > .ef-ticket-brand {
+    border-radius: 0;
+  }
+}

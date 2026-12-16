@@ -22,7 +22,7 @@ riscrive una volta sola: passaggio a MongoDB e allineamento alla traccia insieme
 | 6b | Notification | Fatto, **da validare** | vedi `git log` |
 | 7a | Requisiti Must ancora aperti | Da fare | |
 | 7b | Servizio Review (recensioni) | Fatto | |
-| 7c | Pagina pubblica dell'organizzatore e biglietti personalizzati | Da fare | |
+| 7c | Pagina pubblica dell'organizzatore e biglietti personalizzati | Fatto | |
 | 7d | Completamenti Should e Could | Da fare | |
 | 7e | Architettura: Circuit Breaker, nomi dei messaggi, diagrammi, documento | Da fare, anche in parallelo | |
 | 8 | DevOps | Da fare, anche in parallelo dopo il 4c. Chi lo fa: **DA VERIFICARE** (forse un collega) | |
@@ -172,11 +172,11 @@ Scelta: niente servizio nuovo. È contenuto del catalogo, quindi sta in Event, c
 eventi e conserva le immagini delle locandine. Identity resta il padrone dei dati legali
 dell'organizzatore (denominazione, email).
 
-- [ ] Profilo pubblico: nome visualizzato, logo, immagine di testata, descrizione, colori, recapiti.
-- [ ] Pagina pubblica con i suoi eventi Pubblicati e In corso, aperta dal dettaglio dell'evento.
-- [ ] Modello del biglietto: logo, colori, testo aggiuntivo. QR, codice in chiaro, evento, data,
+- [x] Profilo pubblico: nome visualizzato, logo, immagine di testata, descrizione, colori, recapiti.
+- [x] Pagina pubblica con i suoi eventi Pubblicati e In corso, aperta dal dettaglio dell'evento.
+- [x] Modello del biglietto: logo, colori, testo aggiuntivo. QR, codice in chiaro, evento, data,
       luogo, categoria e posto restano sempre leggibili.
-- [ ] Anteprima prima del salvataggio; immagini controllate come le locandine (UC-EVT-06, 5a).
+- [x] Anteprima prima del salvataggio; immagini controllate come le locandine (UC-EVT-06, 5a).
 
 #### 7d. Completamenti Should e Could
 

@@ -16,6 +16,18 @@ export class PublicController {
     response.setHeader('cache-control', upstream.headers.get('cache-control') ?? 'no-store');
     response.status(upstream.status).json(await upstream.json());
   }
+  /** Pagina pubblica dell'organizzatore e modello dei suoi biglietti (UC-EVT-06). */
+  @Get(['organizers/:id/page', 'organizers/:id/ticket-template']) async organizer(
+    @Req() request: Request,
+    @Res() response: Response,
+  ) {
+    const upstream = await this.request(
+      upstreamUrl(this.auth.config.EVENTS_URL, request.path, request.originalUrl),
+      response,
+    );
+    response.setHeader('cache-control', 'no-store');
+    response.status(upstream.status).json(await upstream.json());
+  }
   @Get('sales/:id') async sale(@Param('id') rawId: string, @Res() response: Response) {
     const id = parseInput(z.uuid(), rawId);
     const published = await this.request(

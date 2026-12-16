@@ -1,0 +1,57 @@
+/* Pagina pubblica dell'organizzatore: i colori li sceglie lui, il testo si adatta per restare leggibile. */
+.organizer-hero {
+  overflow: hidden;
+  border-radius: 16px;
+  border: 2px solid var(--org-primary);
+}
+.organizer-header-image {
+  display: block;
+  width: 100%;
+  max-height: 260px;
+  object-fit: cover;
+}
+.organizer-title {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 24px;
+  background: var(--org-primary);
+  color: var(--org-primary-text);
+}
+.organizer-title h1 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.organizer-logo {
+  max-width: 140px;
+  max-height: 72px;
+  object-fit: contain;
+}
+.organizer-about {
+  margin: 20px 0;
+}
+.organizer-description {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  max-width: 70ch;
+}
+.organizer-contacts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding: 0;
+  list-style: none;
+}
+.organizer-contacts a {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--org-accent);
+  color: var(--org-accent-text);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.organizer-events-title {
+  padding-bottom: 6px;
+  border-bottom: 4px solid var(--org-accent);
+}

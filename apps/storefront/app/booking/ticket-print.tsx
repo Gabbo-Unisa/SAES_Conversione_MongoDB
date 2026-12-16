@@ -2,7 +2,8 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ApiRequestError, unwrap } from '@eventflow/api-client';
-import { Alert, Button } from '@eventflow/ui';
+import { readableTextColor } from '@eventflow/event-contracts';
+import { Alert, Button, TicketBrand } from '@eventflow/ui';
 import { BookingProvider, BuyerOnly, useBuyer, type BuyerApi } from './client';
 import { useEvent } from './event-facts';
 import { ticketQrPath, useTicketCode } from './ticket-access';
@@ -36,6 +37,23 @@ function Printable({ api, buyer, orderId, ticketId }: Ids & { api: BuyerApi; buy
   const ticket = tickets.data?.find((item) => item.id === ticketId);
   const code = useTicketCode(api, buyer, orderId, ticketId, Boolean(ticket));
   const event = useEvent(api, order.data?.eventId ?? '', Boolean(order.data));
+  // Il modello dell'organizzatore (UC-EVT-06): se non si riesce a leggerlo, il biglietto esce semplice.
+  const organizerId = event.data?.organizer.id;
+  const template = useQuery({
+    enabled: Boolean(organizerId),
+    queryKey: ['ticket-template', organizerId],
+    queryFn: async ({ signal }) => {
+      try {
+        const result = await api.client.GET('/api/v1/organizers/{id}/ticket-template', {
+          params: { path: { id: organizerId ?? '' } },
+          signal,
+        });
+        return result.data ?? null;
+      } catch {
+        return null;
+      }
+    },
+  });
   const back = (
     <>
       <a className="back-link" href="/tickets">
@@ -71,7 +89,7 @@ function Printable({ api, buyer, orderId, ticketId }: Ids & { api: BuyerApi; buy
         <p>{back}</p>
       </>
     );
-  if (!ticket || code.data === undefined || !event.data)
+  if (!ticket || code.data === undefined || !event.data || template.data === undefined)
     return <p role="status">Preparo il biglietto…</p>;
 
   return (
@@ -106,6 +124,19 @@ function Printable({ api, buyer, orderId, ticketId }: Ids & { api: BuyerApi; buy
         ticket={ticket}
         code={code.data}
         qrSrc={ticketQrPath(orderId, ticketId)}
+        brand={
+          template.data && (
+            <TicketBrand
+              name={event.data.organizer.name}
+              logoSrc={
+                template.data.logoId ? `/api/v1/organizer-images/${template.data.logoId}` : null
+              }
+              color={template.data.color}
+              textColor={readableTextColor(template.data.color)}
+              text={template.data.text}
+            />
+          )
+        }
         onQrLoad={() => setQr('ready')}
         onQrError={() => setQr('failed')}
       />

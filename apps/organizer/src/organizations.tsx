@@ -8,6 +8,7 @@ import { Team } from './team';
 import { SalesStatistics } from './sales-statistics';
 import { OrganizerOrders } from './organizer-orders';
 import { StaffArea } from './staff-area';
+import { OrganizerPage } from './organizer-page';
 
 /**
  * L'organizzatore del gestore o dell'addetto. Gli organizzatori li registra l'amministratore della
@@ -66,6 +67,7 @@ const managerSections = [
   { key: 'orders', label: 'Ordini e biglietti' },
   { key: 'statistics', label: 'Statistiche' },
   { key: 'team', label: 'Staff' },
+  { key: 'branding', label: 'Pagina e biglietti' },
 ] as const;
 type Section = (typeof managerSections)[number]['key'];
 
@@ -113,6 +115,8 @@ function Organization({ id }: { id: string }) {
         <SalesStatistics key={id} id={id} eventId={salesEvent} />
       ) : tab === 'team' ? (
         <Team />
+      ) : tab === 'branding' ? (
+        <OrganizerPage key={id} id={id} />
       ) : (
         <Events
           id={id}

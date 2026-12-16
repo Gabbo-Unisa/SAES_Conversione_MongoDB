@@ -681,3 +681,96 @@ footer {
   gap: 8px;
   align-items: center;
 }
+
+/* Pagina pubblica e modello dei biglietti (UC-EVT-06): modulo e anteprima affiancati. */
+.branding-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+@media (max-width: 800px) {
+  .branding-layout {
+    grid-template-columns: 1fr;
+  }
+}
+.branding-layout textarea {
+  width: 100%;
+  font: inherit;
+}
+.image-picker img {
+  display: block;
+  max-width: 220px;
+  max-height: 120px;
+  margin-bottom: 8px;
+  object-fit: contain;
+  border: 1px solid #d8d8d8;
+  border-radius: 8px;
+}
+.page-preview {
+  border: 2px solid;
+  border-radius: 12px;
+  overflow: hidden;
+  background: white;
+  color: #1a1a1a;
+}
+.page-preview-header {
+  display: block;
+  width: 100%;
+  max-height: 140px;
+  object-fit: cover;
+}
+.page-preview-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+}
+.page-preview-title img {
+  max-height: 48px;
+  max-width: 120px;
+  object-fit: contain;
+}
+.page-preview-title h5 {
+  margin: 0;
+  font-size: 20px;
+  overflow-wrap: anywhere;
+}
+.page-preview-text,
+.page-preview-contacts,
+.page-preview > p {
+  margin: 12px 16px;
+  overflow-wrap: anywhere;
+}
+.page-preview-accent {
+  display: inline-block;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-weight: 600;
+}
+.page-preview-contacts {
+  padding-left: 18px;
+}
+.ticket-preview {
+  max-width: 360px;
+  border: 2px solid #d8d8d8;
+  border-radius: 14px;
+  background: white;
+  color: #1a1a1a;
+}
+.ticket-preview-body {
+  padding: 16px;
+  text-align: center;
+}
+.ticket-preview-body p {
+  margin: 6px 0;
+}
+.ticket-preview-qr {
+  display: grid;
+  place-items: center;
+  width: 120px;
+  height: 120px;
+  margin: 12px auto 8px;
+  border: 2px dashed #1a1a1a;
+  font-weight: 700;
+}

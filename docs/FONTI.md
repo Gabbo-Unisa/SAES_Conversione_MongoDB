@@ -485,3 +485,16 @@ I percorsi `services/booking/...` scritti nelle tabelle qui sopra non esistono p
 | `scripts/reviews-backfill.mjs` | nostro, sul modello di `scripts/analytics-backfill.mjs` | Travaso una tantum di eventi e ingressi di prima |
 | `compose.yaml`, `scripts/{mongo-setup,smoke,generate-api,local-env}.mjs`, `scripts/deploy/secrets.mjs`, `services/identity/src/auth.ts`, `pnpm-lock.yaml`, `package.json` | EventFlow, modificati | Il servizio nuovo, il suo utente MongoDB, il suo destinatario dei token |
 | `tests/reviews/*`, `tests/helpers/reviews-service.mjs`, `apps/bff/tests/reviews-proxy.test.mjs`, `apps/storefront/tests/reviews.test.mjs` | nostri | Regole, doppio invio simultaneo, filtro dei messaggi, travaso, proxy |
+
+### Passo 7c: pagina pubblica e biglietti personalizzati
+
+| File | Origine | Note |
+|---|---|---|
+| `services/events/src/organizer-page/{images,pages,organizer-page.controller}.ts` | nostri, sul modello di `services/events/src/covers/*` | Immagini controllate come le locandine, pagina e modello dell'organizzatore |
+| `services/events/src/{collections,mongo-schema,app.module}.ts`, `services/events/src/covers/image.ts`, `services/events/openapi.json` | EventFlow, modificati | Tre raccolte nuove, rotte nuove, messaggi d'errore validi anche per logo e testata |
+| `packages/event-contracts/src/{organizer-page,browser,index}.ts` | nostri | Regole condivise (colori, indirizzi, limiti) e calcolo del colore del testo leggibile |
+| `packages/ui/src/{index.tsx,styles.css}` | EventFlow, modificati | Fascia del biglietto (`TicketBrand`), usata dal sito e dall'anteprima del gestore |
+| `apps/bff/src/{events.routes,public.controller,covers.controller}.ts` | EventFlow, modificati | Rotte nuove, upload delle immagini con gli stessi controlli di sessione e CSRF delle locandine |
+| `apps/organizer/src/{organizer-page.tsx,organizations.tsx,styles.css}` | nostri / EventFlow, modificati | Scheda «Pagina e biglietti» con anteprima |
+| `apps/storefront/app/organizers/[id]/*`, `apps/storefront/app/{catalog-api.ts,styles.css}`, `apps/storefront/app/events/[id]/page.tsx`, `apps/storefront/app/booking/{ticket-sheet,ticket-print}.tsx` | nostri / EventFlow, modificati | Pagina pubblica, link dal dettaglio dell'evento, modello applicato alla stampa |
+| `tests/events/organizer-page.integration.mjs`, `packages/event-contracts/tests/organizer-page.test.ts`, `apps/storefront/tests/ticket-sheet.test.mjs` | nostri | Regole, immagini, isolamento dei tenant, pulizia, contrasto del testo |

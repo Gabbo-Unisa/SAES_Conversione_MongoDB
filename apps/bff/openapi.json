@@ -1062,6 +1062,258 @@
         }
       }
     },
+    "/api/v1/organizations/{id}/page": {
+      "get": {
+        "operationId": "getOrganizerPage",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/OrganizerPageSettings" }
+              }
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "saveOrganizerPage",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/OrganizerPageInput" } }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/OrganizerPageSettings" }
+              }
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{id}/ticket-template": {
+      "get": {
+        "operationId": "getTicketTemplate",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/TicketTemplate" } }
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "saveTicketTemplate",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/TicketTemplateInput" } }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/TicketTemplate" } }
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{id}/images/{kind}": {
+      "post": {
+        "operationId": "uploadOrganizerImage",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": { "enum": ["logo", "header", "ticket-logo"] }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": { "file": { "type": "string", "format": "binary" } },
+                "required": ["file"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/OrganizerImageUploaded" }
+              }
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/organizers/{id}/page": {
+      "get": {
+        "operationId": "getPublicOrganizerPage",
+        "security": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/PublicOrganizerPage" }
+              }
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/organizers/{id}/ticket-template": {
+      "get": {
+        "operationId": "getPublicTicketTemplate",
+        "security": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/TicketTemplate" } }
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/organizer-images/{id}": {
+      "get": {
+        "operationId": "publicOrganizerImage",
+        "security": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Validated WebP image",
+            "content": { "image/webp": { "schema": { "type": "string", "format": "binary" } } }
+          },
+          "default": {
+            "description": "Request failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/sales/{id}": {
       "get": {
         "operationId": "getPublicSale",
@@ -3643,6 +3895,126 @@
           "sent": { "type": "integer", "minimum": 0 }
         },
         "required": ["version", "changedAt", "outcome", "recipients", "sent"],
+        "additionalProperties": false
+      },
+      "OrganizerPageInput": {
+        "type": "object",
+        "properties": {
+          "displayName": { "oneOf": [{ "type": "null" }, { "type": "string", "maxLength": 100 }] },
+          "description": { "oneOf": [{ "type": "null" }, { "type": "string", "maxLength": 2000 }] },
+          "primaryColor": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+          "accentColor": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+          "contactEmail": { "oneOf": [{ "type": "null" }, { "type": "string", "maxLength": 200 }] },
+          "contactPhone": { "oneOf": [{ "type": "null" }, { "type": "string", "maxLength": 30 }] },
+          "website": { "oneOf": [{ "type": "null" }, { "type": "string", "maxLength": 200 }] },
+          "logoId": { "oneOf": [{ "type": "null" }, { "type": "string", "format": "uuid" }] },
+          "headerId": { "oneOf": [{ "type": "null" }, { "type": "string", "format": "uuid" }] }
+        },
+        "required": [
+          "displayName",
+          "description",
+          "primaryColor",
+          "accentColor",
+          "contactEmail",
+          "contactPhone",
+          "website",
+          "logoId",
+          "headerId"
+        ],
+        "additionalProperties": false
+      },
+      "OrganizerPageSettings": {
+        "type": "object",
+        "properties": {
+          "organizerName": { "type": "string" },
+          "displayName": { "oneOf": [{ "type": "null" }, { "type": "string", "maxLength": 100 }] },
+          "description": { "oneOf": [{ "type": "null" }, { "type": "string", "maxLength": 2000 }] },
+          "primaryColor": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+          "accentColor": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+          "contactEmail": { "oneOf": [{ "type": "null" }, { "type": "string", "maxLength": 200 }] },
+          "contactPhone": { "oneOf": [{ "type": "null" }, { "type": "string", "maxLength": 30 }] },
+          "website": { "oneOf": [{ "type": "null" }, { "type": "string", "maxLength": 200 }] },
+          "logoId": { "oneOf": [{ "type": "null" }, { "type": "string", "format": "uuid" }] },
+          "headerId": { "oneOf": [{ "type": "null" }, { "type": "string", "format": "uuid" }] },
+          "updatedAt": {
+            "oneOf": [{ "type": "null" }, { "type": "string", "format": "date-time" }]
+          }
+        },
+        "required": [
+          "organizerName",
+          "displayName",
+          "description",
+          "primaryColor",
+          "accentColor",
+          "contactEmail",
+          "contactPhone",
+          "website",
+          "logoId",
+          "headerId",
+          "updatedAt"
+        ],
+        "additionalProperties": false
+      },
+      "PublicOrganizerPage": {
+        "type": "object",
+        "properties": {
+          "organizerId": { "type": "string", "format": "uuid" },
+          "name": { "type": "string" },
+          "displayName": { "oneOf": [{ "type": "null" }, { "type": "string", "maxLength": 100 }] },
+          "description": { "oneOf": [{ "type": "null" }, { "type": "string", "maxLength": 2000 }] },
+          "primaryColor": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+          "accentColor": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+          "contactEmail": { "oneOf": [{ "type": "null" }, { "type": "string", "maxLength": 200 }] },
+          "contactPhone": { "oneOf": [{ "type": "null" }, { "type": "string", "maxLength": 30 }] },
+          "website": { "oneOf": [{ "type": "null" }, { "type": "string", "maxLength": 200 }] },
+          "logoId": { "oneOf": [{ "type": "null" }, { "type": "string", "format": "uuid" }] },
+          "headerId": { "oneOf": [{ "type": "null" }, { "type": "string", "format": "uuid" }] }
+        },
+        "required": [
+          "organizerId",
+          "name",
+          "displayName",
+          "description",
+          "primaryColor",
+          "accentColor",
+          "contactEmail",
+          "contactPhone",
+          "website",
+          "logoId",
+          "headerId"
+        ],
+        "additionalProperties": false
+      },
+      "TicketTemplateInput": {
+        "type": "object",
+        "properties": {
+          "logoId": { "oneOf": [{ "type": "null" }, { "type": "string", "format": "uuid" }] },
+          "color": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+          "text": { "oneOf": [{ "type": "null" }, { "type": "string", "maxLength": 200 }] }
+        },
+        "required": ["logoId", "color", "text"],
+        "additionalProperties": false
+      },
+      "TicketTemplate": {
+        "type": "object",
+        "properties": {
+          "logoId": { "oneOf": [{ "type": "null" }, { "type": "string", "format": "uuid" }] },
+          "color": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+          "text": { "oneOf": [{ "type": "null" }, { "type": "string", "maxLength": 200 }] },
+          "updatedAt": {
+            "oneOf": [{ "type": "null" }, { "type": "string", "format": "date-time" }]
+          }
+        },
+        "required": ["logoId", "color", "text", "updatedAt"],
+        "additionalProperties": false
+      },
+      "OrganizerImageUploaded": {
+        "type": "object",
+        "properties": {
+          "imageId": { "type": "string", "format": "uuid" },
+          "kind": { "enum": ["LOGO", "HEADER", "TICKET_LOGO"] }
+        },
+        "required": ["imageId", "kind"],
         "additionalProperties": false
       },
       "PublicSale": {

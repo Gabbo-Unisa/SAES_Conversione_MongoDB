@@ -17,6 +17,12 @@ import { DraftController } from './events/draft.controller';
 import { DraftService } from './events/draft.service';
 import { EventMessages } from './messages';
 import { OrganizerController } from './organizers/organizer.controller';
+import {
+  OrganizerPageController,
+  PublicOrganizerPageController,
+} from './organizer-page/organizer-page.controller';
+import { OrganizerImages } from './organizer-page/images';
+import { OrganizerPages } from './organizer-page/pages';
 import { Organizers } from './organizers/organizers';
 import { SaleConfirmations } from './publication/confirmations';
 import { PublicationController } from './publication/publication.controller';
@@ -56,6 +62,8 @@ export class AppModule {
           ? []
           : [
               OrganizerController,
+              OrganizerPageController,
+              PublicOrganizerPageController,
               DraftController,
               CoverController,
               PublicCoverController,
@@ -95,6 +103,16 @@ export class AppModule {
           inject: [MONGO_DATABASE, MONGO_CLIENT, CoverStorage],
           useFactory: (db: Db, client: MongoClient, storage: CoverStorage) =>
             new CoverService(db, client, storage),
+        },
+        {
+          provide: OrganizerImages,
+          inject: [MONGO_DATABASE, CoverStorage],
+          useFactory: (db: Db, storage: CoverStorage) => new OrganizerImages(db, storage),
+        },
+        {
+          provide: OrganizerPages,
+          inject: [MONGO_DATABASE, OrganizerImages],
+          useFactory: (db: Db, images: OrganizerImages) => new OrganizerPages(db, images),
         },
         {
           provide: PublicCatalog,

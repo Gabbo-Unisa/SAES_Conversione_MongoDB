@@ -809,6 +809,30 @@ email di Ticket in Notification: quelle sospese partono, quelle già spedite non
 altri ordini già completati si segnano come gestiti: non ricevono una seconda conferma. La coda di
 Notification si crea nel setup, prima che partano i servizi.
 
+## Passo 7c: pagina pubblica e biglietti personalizzati
+
+Stanno in Event, senza servizio nuovo: sono contenuto del catalogo e le immagini passano già da lì.
+Tre raccolte nuove nel database di Event.
+
+| Raccolta | Contenuto |
+|---|---|
+| `organizer_pages` | la pagina pubblica (un documento per organizzatore): nome visualizzato, descrizione, colori, recapiti, logo e testata |
+| `ticket_templates` | il modello dei biglietti (logo, colore, testo) |
+| `organizer_images` | i dati delle immagini caricate; il file sta nell'archivio S3 come le locandine |
+
+**Immagini.** Passano dagli stessi controlli delle locandine (formato vero, dimensione, decodifica,
+nuova codifica in WebP senza metadati). Ogni immagine ha uno scopo (logo, testata, logo dei
+biglietti) e la pagina usa solo immagini dello stesso organizzatore e dello scopo giusto: altrimenti
+risponde 422 e dice quale campo correggere. Quelle caricate e mai usate si tolgono dopo un'ora, e
+un organizzatore ne tiene al massimo 20.
+
+**Biglietto.** Il sito legge il modello quando si apre la versione stampabile: nessun messaggio e
+nessuna copia in Ticket. La fascia sta in cima; QR e codice restano su fondo bianco. Il colore del
+testo sulla fascia è bianco o nero, scelto per avere almeno 4,5 : 1 di contrasto.
+
+**Rotte.** Del gestore: `/organizations/{id}/page`, `/ticket-template`, `/images/{kind}`. Pubbliche:
+`/organizers/{id}/page`, `/organizers/{id}/ticket-template`, `/organizer-images/{id}`.
+
 ## Passo 7b: il servizio Review
 
 Le recensioni stanno in un servizio a sé, `reviews`, con il suo database e il suo utente MongoDB.

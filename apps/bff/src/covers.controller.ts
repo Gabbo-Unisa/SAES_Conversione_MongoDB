@@ -70,6 +70,23 @@ export class CoverProxyController {
   preview(@Req() request: CoverRequest, @Res() response: Response) {
     return this.forward(request, response, request.session.accessToken);
   }
+  /** Logo, testata e logo dei biglietti dell'organizzatore (UC-EVT-06). */
+  @Post('organizations/:id/images/:kind')
+  @UseGuards(CoverSessionGuard)
+  @UseInterceptors(FileInterceptor(COVER_UPLOAD_FIELD, { limits: COVER_MULTIPART_LIMITS }))
+  uploadImage(
+    @Req() request: CoverRequest,
+    @Res() response: Response,
+    @UploadedFile() file: ImageUpload | undefined,
+  ) {
+    return this.upload(request, response, file);
+  }
+  @Get('organizer-images/:id') publicOrganizerImage(
+    @Req() request: Request,
+    @Res() response: Response,
+  ) {
+    return this.forward(request, response);
+  }
   @Get('covers/:id') publicCover(@Req() request: Request, @Res() response: Response) {
     return this.forward(request, response);
   }

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { Schemas } from '@eventflow/api-client';
 import { seatLabel } from '@eventflow/event-contracts';
 import { formatEventDateTime, venueAddress } from '../format';
@@ -5,12 +6,15 @@ import { formatEventDateTime, venueAddress } from '../format';
 /**
  * Il biglietto come esce dalla stampante (UC-ACQ-05, 4a): dati dell'evento e del posto, il QR e
  * sotto il codice completo in chiaro. Il biglietto è al portatore: non porta il nome di nessuno.
+ * `brand` è la fascia personalizzata dall'organizzatore (UC-EVT-06): sta in cima e non tocca il
+ * resto, quindi QR, codice e dati restano sempre su fondo bianco e leggibili.
  */
 export function TicketSheet({
   event,
   ticket,
   code,
   qrSrc,
+  brand,
   onQrLoad,
   onQrError,
 }: {
@@ -18,13 +22,14 @@ export function TicketSheet({
   ticket: Schemas['OrderTicket'];
   code: string;
   qrSrc: string;
+  brand?: ReactNode;
   onQrLoad?: () => void;
   onQrError?: () => void;
 }) {
   const seat = seatLabel(ticket);
   return (
     <section className="ticket-sheet" aria-label={`Biglietto: ${seat}`}>
-      <p className="ticket-sheet-brand">SAES-OPS</p>
+      {brand ?? <p className="ticket-sheet-brand">SAES-OPS</p>}
       <h1>{event.title}</h1>
       <dl>
         <dt>Data e ora</dt>

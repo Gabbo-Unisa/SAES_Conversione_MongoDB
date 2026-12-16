@@ -1,4 +1,12 @@
-import { ALERT_OUTCOMES } from '@eventflow/event-contracts';
+import {
+  ALERT_OUTCOMES,
+  MAX_PAGE_DESCRIPTION_LENGTH,
+  MAX_PAGE_DISPLAY_NAME_LENGTH,
+  MAX_PAGE_PHONE_LENGTH,
+  MAX_PAGE_WEBSITE_LENGTH,
+  MAX_TICKET_TEXT_LENGTH,
+  ORGANIZER_IMAGE_KINDS,
+} from '@eventflow/event-contracts';
 import { applySchema, messagingSchema, type SchemaDefinition } from '@eventflow/mongo';
 import type { Db } from 'mongodb';
 
@@ -221,6 +229,52 @@ export const eventsSchema: SchemaDefinition = {
       }),
     },
     indexes: [{ name: 'covers_event', key: { eventId: 1 } }],
+  },
+  // Immagini della pagina pubblica e dei biglietti: l'oggetto sta nell'archivio, qui i suoi dati.
+  organizer_images: {
+    validator: {
+      $jsonSchema: exact({
+        _id: uuid,
+        organizerId: uuid,
+        kind: { enum: [...ORGANIZER_IMAGE_KINDS] },
+        objectKey: text(250),
+        width: integer(1),
+        height: integer(1),
+        bytes: integer(1),
+        createdAt: date,
+      }),
+    },
+    indexes: [{ name: 'organizer_images_organizer', key: { organizerId: 1 } }],
+  },
+  organizer_pages: {
+    validator: {
+      $jsonSchema: exact({
+        _id: uuid,
+        displayName: nullable(text(MAX_PAGE_DISPLAY_NAME_LENGTH)),
+        description: nullable(text(MAX_PAGE_DESCRIPTION_LENGTH)),
+        primaryColor: { bsonType: 'string', pattern: '^#[0-9a-f]{6}$' },
+        accentColor: { bsonType: 'string', pattern: '^#[0-9a-f]{6}$' },
+        contactEmail: nullable(text(200)),
+        contactPhone: nullable(text(MAX_PAGE_PHONE_LENGTH)),
+        website: nullable(text(MAX_PAGE_WEBSITE_LENGTH)),
+        logoId: optionalUuid,
+        headerId: optionalUuid,
+        updatedAt: date,
+      }),
+    },
+    indexes: [],
+  },
+  ticket_templates: {
+    validator: {
+      $jsonSchema: exact({
+        _id: uuid,
+        logoId: optionalUuid,
+        color: { bsonType: 'string', pattern: '^#[0-9a-f]{6}$' },
+        text: nullable(text(MAX_TICKET_TEXT_LENGTH)),
+        updatedAt: date,
+      }),
+    },
+    indexes: [],
   },
   publication_retries: {
     validator: { $jsonSchema: exact({ _id: uuid, eventId: uuid, attempt: integer(2) }) },

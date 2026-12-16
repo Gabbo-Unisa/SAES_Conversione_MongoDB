@@ -87,7 +87,9 @@ export default async function EventPage({ params }: Props) {
             </div>
             <div>
               <dt>Organizzatore</dt>
-              <dd>{event.organizer.name}</dd>
+              <dd>
+                <Link href={`/organizers/${event.organizer.id}`}>{event.organizer.name}</Link>
+              </dd>
             </div>
           </dl>
           {!ended && (

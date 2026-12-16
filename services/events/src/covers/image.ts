@@ -18,7 +18,7 @@ export async function approveImage(buffer: Buffer, contentType: string) {
     throw new ApiError(
       413,
       'IMAGE_TOO_LARGE',
-      `La locandina può pesare al massimo ${MAX_COVER_SIZE_MIB} MiB.`,
+      `L’immagine può pesare al massimo ${MAX_COVER_SIZE_MIB} MiB.`,
     );
   const detected = buffer.subarray(0, pngSignature.length).equals(pngSignature)
     ? 'image/png'
@@ -41,7 +41,7 @@ export async function approveImage(buffer: Buffer, contentType: string) {
       throw new ApiError(
         415,
         'INVALID_IMAGE',
-        'Carica una locandina statica JPEG, PNG o WebP con il tipo di file corretto.',
+        'Carica un’immagine statica JPEG, PNG o WebP con il tipo di file corretto.',
       );
     // Re-encoding forces pixel decoding and removes metadata and trailing untrusted content.
     const result = await image
@@ -61,7 +61,7 @@ export async function approveImage(buffer: Buffer, contentType: string) {
     throw new ApiError(
       422,
       'IMAGE_DECODE_FAILED',
-      'Il file è danneggiato, ha una risoluzione troppo alta o non è una locandina valida.',
+      'Il file è danneggiato, ha una risoluzione troppo alta o non è un’immagine valida.',
     );
   }
 }

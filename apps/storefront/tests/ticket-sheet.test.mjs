@@ -66,3 +66,16 @@ test('a ticket without a numbered seat says so instead of a row and a seat', () 
   assert.ok(!html.includes('Fila 1'));
   assert.ok(html.includes(`src="${props.qrSrc}"`));
 });
+
+// UC-EVT-06: la fascia dell'organizzatore sta in cima; tutto il resto resta leggibile e uguale.
+test('the organizer brand band replaces the default brand and leaves every ticket fact in place', () => {
+  const brand = createElement('div', { className: 'ef-ticket-brand' }, 'Teatro Verdi');
+  const html = render({ brand });
+  assert.ok(html.includes('Teatro Verdi'));
+  assert.ok(!html.includes('SAES-OPS'));
+  for (const text of ['Concerto di prova', 'Platea', 'Fila 2, posto 5', 'Emesso'])
+    assert.ok(html.includes(text), text);
+  assert.ok(html.includes(`src="${props.qrSrc}"`));
+  assert.ok(html.indexOf('Teatro Verdi') < html.indexOf('Concerto di prova'));
+  assert.ok(html.indexOf(props.qrSrc) < html.indexOf(`>${code}</code>`));
+});

@@ -20,6 +20,12 @@ const routes: [string[], RegExp][] = [
   [['PUT'], new RegExp(`^${org}/events/${uuid}/configuration$`)],
   [['GET', 'POST'], new RegExp(`^${org}/events/${uuid}/cover$`)],
   [['GET'], new RegExp(`^/api/v1/covers/${uuid}$`)],
+  // Pagina pubblica dell'organizzatore e modello dei biglietti (UC-EVT-06): le impostazioni sono del
+  // gestore, la pagina, il modello e le immagini li legge chiunque.
+  [['GET', 'PUT'], new RegExp(`^${org}/(?:page|ticket-template)$`)],
+  [['POST'], new RegExp(`^${org}/images/[A-Za-z0-9-]{1,40}$`)],
+  [['GET'], new RegExp(`^/api/v1/organizers/${uuid}/(?:page|ticket-template)$`)],
+  [['GET'], new RegExp(`^/api/v1/organizer-images/${uuid}$`)],
   [['GET', 'POST'], new RegExp(`^${org}/events/${uuid}/publication$`)],
   [['POST'], new RegExp(`^${org}/events/${uuid}/publication/retry$`)],
   [['PUT'], new RegExp(`^${org}/events/${uuid}/availability$`)],

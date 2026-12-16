@@ -1,5 +1,11 @@
 import type { ClientSession, Db } from 'mongodb';
-import type { AlertOutcome, SaleChangeRefusal } from '@eventflow/event-contracts';
+import type {
+  AlertOutcome,
+  OrganizerImageKind,
+  OrganizerPageInput,
+  SaleChangeRefusal,
+  TicketTemplateInput,
+} from '@eventflow/event-contracts';
 import type { EventConfiguration, SeatLayout } from './events/configuration';
 
 /** Copia locale degli organizzatori, aggiornata dai messaggi organizzatore.* di Identity. */
@@ -149,6 +155,24 @@ export type CoverDocument = {
 /** Una ripetizione della pubblicazione già eseguita; l'id è la chiave scelta dal browser. */
 export type PublicationRetryDocument = { _id: string; eventId: string; attempt: number };
 
+/** Un'immagine dell'organizzatore (logo, testata della pagina, logo dei biglietti), già controllata. */
+export type OrganizerImageDocument = {
+  _id: string;
+  organizerId: string;
+  kind: OrganizerImageKind;
+  objectKey: string;
+  width: number;
+  height: number;
+  bytes: number;
+  createdAt: Date;
+};
+
+/** La pagina pubblica dell'organizzatore (UC-EVT-06); l'id è quello dell'organizzatore. */
+export type OrganizerPageDocument = OrganizerPageInput & { _id: string; updatedAt: Date };
+
+/** Il modello dei biglietti dell'organizzatore (UC-EVT-06, flusso 1a). */
+export type TicketTemplateDocument = TicketTemplateInput & { _id: string; updatedAt: Date };
+
 /** Lavori da fare una volta sola all'installazione: un documento per ognuno già fatto. */
 export type BackfillDocument = { _id: string; doneAt: Date; count: number };
 
@@ -160,6 +184,9 @@ export function collections(db: Db) {
     layouts: db.collection<LayoutDocument>('layouts'),
     pendingLayouts: db.collection<LayoutDocument>('pending_layouts'),
     covers: db.collection<CoverDocument>('covers'),
+    organizerImages: db.collection<OrganizerImageDocument>('organizer_images'),
+    organizerPages: db.collection<OrganizerPageDocument>('organizer_pages'),
+    ticketTemplates: db.collection<TicketTemplateDocument>('ticket_templates'),
     retries: db.collection<PublicationRetryDocument>('publication_retries'),
     backfills: db.collection<BackfillDocument>('backfills'),
   };

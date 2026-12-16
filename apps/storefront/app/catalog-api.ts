@@ -26,3 +26,24 @@ export function pageLink(search: Search, page: number) {
   if (page > 1) params.set('page', String(page));
   return `/?${params}`;
 }
+
+/** La pagina pubblica di un organizzatore (UC-CAT-01, flusso 6d; UC-EVT-06). */
+export const getOrganizerPage = cache(async (id: string) => {
+  if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
+  const result = await client().GET('/api/v1/organizers/{id}/page', {
+    params: { path: { id } },
+    cache: 'no-store',
+    signal: AbortSignal.timeout(CATALOG_REQUEST_TIMEOUT_MS),
+  });
+  if (result.response.status === 404 || result.response.status === 422) notFound();
+  return unwrap(result);
+});
+/** Il modello dei biglietti dell'organizzatore: se non risponde si stampa il biglietto semplice. */
+export async function getTicketTemplate(id: string) {
+  const result = await client().GET('/api/v1/organizers/{id}/ticket-template', {
+    params: { path: { id } },
+    cache: 'no-store',
+    signal: AbortSignal.timeout(CATALOG_REQUEST_TIMEOUT_MS),
+  });
+  return result.response.ok ? (result.data ?? null) : null;
+}
