@@ -29,20 +29,24 @@ async function call<T>(
   let response: Response;
   let data: unknown;
   try {
+    // Il token si chiede fuori dal circuito: se Identity non risponde non deve aprire quello di
+    // Reservation o Payment.
+    const token = await credentials.token();
     ({ response, data } = await breaker.run(async () => {
       const reply = await fetch(url, {
         method: 'POST',
         redirect: 'error',
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
         headers: {
-          authorization: `Bearer ${await credentials.token()}`,
+          authorization: `Bearer ${token}`,
           'content-type': 'application/json',
         },
         body: JSON.stringify(body),
       });
       const content: unknown = await reply.json();
-      // Un 5xx è un guasto del servizio e conta per il circuito; un 4xx è una risposta valida.
-      if (reply.status >= 500) throw unavailable();
+      // Un 5xx è un guasto del servizio e conta per il circuito; un 4xx è una risposta valida. Il 503
+      // è il servizio che dice che un'altra cosa non funziona: non apre il circuito.
+      if (reply.status >= 500 && reply.status !== 503) throw unavailable();
       return { response: reply, data: content };
     }));
   } catch {

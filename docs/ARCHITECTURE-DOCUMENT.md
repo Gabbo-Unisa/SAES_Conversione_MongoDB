@@ -33,15 +33,23 @@ connessione. Disposizione delle tre copie sulle due VM: **DA DECIDERE** nel pass
 servono dati aggiornati al momento dell'invio: l'email di chi ha comprato (Order), chi ha posti in
 quel momento (Reservation), gli indirizzi dei clienti (Identity). Copiarli in Notification con i
 messaggi vorrebbe dire duplicare dati personali e rischiare indirizzi vecchi. Ogni chiamata passa da
-un Circuit Breaker e i messaggi hanno i ritentativi: se un servizio è fermo l'email arriva in
-ritardo, non si perde.
+un Circuit Breaker e i messaggi hanno i ritentativi con attesa crescente (5 secondi, 30 secondi,
+2 minuti, 10 minuti, poi la coda degli errori, `.dlq`): se un servizio è fermo per qualche minuto
+l'email arriva in ritardo; se resta fermo più di circa 13 minuti il messaggio finisce nella coda degli
+errori, dove non si perde ma va ripreso a mano. Con il circuito aperto un tentativo fallisce subito,
+ma i tentativi sono distanziati dall'attesa, non si consumano tutti insieme.
 
 **Circuit Breaker.** Un'unica classe in `packages/service-runtime` con gli stati Closed, Open e
 Half-Open. Dopo 5 guasti di fila (errore di rete, timeout, risposta 5xx) il circuito si apre e le
 chiamate falliscono subito; dopo 10 secondi ne passa una di prova; se riesce il circuito si chiude.
 I rifiuti 4xx sono risposte valide e non contano come guasti. Lo usano Order (verso Reservation e
 Payment), Notification (verso Order, Reservation e Identity) e il gateway (verso ogni servizio, uno
-per servizio). Quando è aperto, il gateway e Order rispondono subito 503 con un messaggio chiaro.
+per servizio). Quando è aperto, il gateway e Order rispondono subito 503 con un messaggio chiaro. Un 503 risposto da
+un servizio non conta come guasto (è vivo e dice che dipende da altro che non funziona, per esempio
+Order quando Reservation è fermo). Limite noto: il gateway ha un circuito per servizio, non per rotta,
+quindi un servizio che risponde 500 su una sola rotta può chiudere anche le altre per 10 secondi; il
+circuito di Identity è lo stesso della lettura della sessione, quindi, se si apre, tutte le richieste
+autenticate ricevono 503.
 Lo stato è per copia del servizio. I numeri 5 e 10 secondi sono valori iniziali, non misurati.
 
 **Messaggi e non chiamate tra Event e Reservation.** La pubblicazione e le modifiche di una vendita
@@ -75,7 +83,7 @@ Event non resta bloccato se Reservation è fermo.
   - Payment: `pagamento.esito`. Order: `ordine.pagato`, `ordine.completato`, `ordine.annullato`.
   - Ticket: `biglietti.emessi`, `ingresso.registrato`.
   - Identity: `organizzatore.registrato`, `organizzatore.modificato`, `addetto.creato`,
-    `addetto.disattivato`, `addetto.riattivato`.
+    `addetto.modificato`, `addetto.disattivato`, `addetto.riattivato`.
   - Notification: `avvisi.esito`. Solo tempo reale: `dati.invalidati`.
   - `prezzi.aggiornati`, citato in `CLAUDE.md`, nel codice non esiste: il suo posto è preso da
     `vendita.modificata`.

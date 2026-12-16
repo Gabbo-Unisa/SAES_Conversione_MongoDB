@@ -89,10 +89,14 @@ export class CircuitBreaker {
     return value;
   }
 
-  /** `fetch` attraverso il circuito: anche una risposta 5xx conta come guasto del servizio. */
+  /**
+   * `fetch` attraverso il circuito. Una risposta 5xx conta come guasto del servizio, tranne il 503:
+   * un servizio che risponde 503 è vivo e dice che è un’altra cosa a non funzionare (per esempio
+   * Order quando Reservation è fermo), oppure che si sta proteggendo dal troppo carico.
+   */
   fetch(input: string | URL, init?: RequestInit) {
     return this.run(() => fetch(input, init), {
-      isFailedResult: (response) => response.status >= 500,
+      isFailedResult: (response) => response.status >= 500 && response.status !== 503,
     });
   }
 

@@ -66,13 +66,15 @@ export class ServiceRecipients implements Recipients {
   }
 
   private async call(circuit: CircuitBreaker, url: URL, body?: object): Promise<unknown> {
+    // Il token si chiede fuori dal circuito: un guasto di Identity non apre quelli degli altri.
+    const token = await this.identity.token();
     return circuit.run(async () => {
       const response = await fetch(url, {
         ...(body ? { method: 'POST', body: JSON.stringify(body) } : {}),
         redirect: 'error',
         signal: AbortSignal.timeout(callTimeoutMs),
         headers: {
-          authorization: `Bearer ${await this.identity.token()}`,
+          authorization: `Bearer ${token}`,
           ...(body ? { 'content-type': 'application/json' } : {}),
         },
       });

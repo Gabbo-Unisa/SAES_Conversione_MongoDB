@@ -939,7 +939,7 @@ dell'organizzatore apre la sua scheda con i suoi eventi.
 
 **Circuit Breaker.** `packages/service-runtime/src/circuit-breaker.ts`. Stati Closed, Open e
 Half-Open; soglia 5 guasti di fila, attesa 10 secondi, una sola chiamata di prova (valori iniziali,
-non misurati). Un 4xx non è un guasto. Lo usano Order (Reservation e Payment), Notification (Order,
+non misurati). Un 4xx non è un guasto, e nemmeno un 503 risposto dal servizio (è vivo e dice che dipende da altro). Lo usano Order (Reservation e Payment), Notification (Order,
 Reservation, Identity) e il gateway (`apps/bff/src/guarded-fetch.ts`, un circuito per servizio e per
 copia). Con il circuito aperto il gateway e Order rispondono 503 subito; Notification fa tornare in
 coda il messaggio. Provato con test unitari (stati, prova unica, 4xx, 5xx, gateway). Provato anche sul sito in esecuzione (16/12): con Event fermato le prime 5 richieste al gateway
