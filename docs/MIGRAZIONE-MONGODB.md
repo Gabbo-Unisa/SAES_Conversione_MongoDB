@@ -823,8 +823,9 @@ Tre raccolte nuove nel database di Event.
 **Immagini.** Passano dagli stessi controlli delle locandine (formato vero, dimensione, decodifica,
 nuova codifica in WebP senza metadati). Ogni immagine ha uno scopo (logo, testata, logo dei
 biglietti) e la pagina usa solo immagini dello stesso organizzatore e dello scopo giusto: altrimenti
-risponde 422 e dice quale campo correggere. Quelle caricate e mai usate si tolgono dopo un'ora, e
-un organizzatore ne tiene al massimo 20.
+risponde 422 e dice quale campo correggere. Quelle caricate e mai usate si tolgono, al
+prossimo caricamento o salvataggio, se hanno più di un'ora; un organizzatore ne tiene al massimo 20.
+Il nome sul biglietto è quello registrato in Identity, non il nome visualizzato della pagina.
 
 **Biglietto.** Il sito legge il modello quando si apre la versione stampabile: nessun messaggio e
 nessuna copia in Ticket. La fascia sta in cima; QR e codice restano su fondo bianco. Il colore del

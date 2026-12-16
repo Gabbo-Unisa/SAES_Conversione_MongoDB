@@ -38,12 +38,3 @@ export const getOrganizerPage = cache(async (id: string) => {
   if (result.response.status === 404 || result.response.status === 422) notFound();
   return unwrap(result);
 });
-/** Il modello dei biglietti dell'organizzatore: se non risponde si stampa il biglietto semplice. */
-export async function getTicketTemplate(id: string) {
-  const result = await client().GET('/api/v1/organizers/{id}/ticket-template', {
-    params: { path: { id } },
-    cache: 'no-store',
-    signal: AbortSignal.timeout(CATALOG_REQUEST_TIMEOUT_MS),
-  });
-  return result.response.ok ? (result.data ?? null) : null;
-}

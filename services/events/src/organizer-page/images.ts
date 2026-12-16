@@ -13,7 +13,10 @@ import type { CoverStorage } from '../covers/storage';
 
 /** Quante immagini al massimo tiene un organizzatore: il resto è da sostituire o togliere. */
 export const MAX_ORGANIZER_IMAGES = 20;
-/** Un'immagine caricata e mai usata si toglie dopo questo tempo (il tempo di compilare il modulo). */
+/**
+ * Un'immagine caricata e mai usata si toglie, al prossimo caricamento o salvataggio, solo se è più
+ * vecchia di così: il tempo di compilare il modulo.
+ */
 const UNUSED_IMAGE_GRACE_MS = 60 * 60 * 1000;
 
 export type ImageUpload = { buffer: Buffer; mimetype: string; size: number };
@@ -45,7 +48,7 @@ export class OrganizerImages {
       throw new ApiError(
         409,
         'TOO_MANY_IMAGES',
-        'Hai già molte immagini caricate: salva le modifiche e riprova tra poco.',
+        'Hai già caricato troppe immagini: usa quelle che ci sono oppure riprova tra un’ora, quando si tolgono quelle non usate.',
       );
     const approved = await approveImage(file.buffer, file.mimetype);
     const id = randomUUID(),

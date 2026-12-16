@@ -126,7 +126,7 @@ function PageSettings({ id }: { id: string }) {
   const page = usePageData(id);
   if (page.isPending) return <Loading />;
   if (!page.data) return <ErrorMessage error={page.error} />;
-  return <PageForm id={id} saved={page.data} key={page.data.updatedAt ?? 'new'} />;
+  return <PageForm id={id} saved={page.data} />;
 }
 
 function usePageData(id: string) {
@@ -287,14 +287,7 @@ function TemplateSettings({ id, organizerName }: { id: string; organizerName: st
   });
   if (template.isPending) return <Loading />;
   if (!template.data) return <ErrorMessage error={template.error} />;
-  return (
-    <TemplateForm
-      id={id}
-      organizerName={organizerName}
-      saved={template.data}
-      key={template.data.updatedAt ?? 'new'}
-    />
-  );
+  return <TemplateForm id={id} organizerName={organizerName} saved={template.data} />;
 }
 
 function TemplateForm({
@@ -391,10 +384,7 @@ export function OrganizerPage({ id }: { id: string }) {
   const page = usePageData(id);
   let body: ReactNode;
   if (view === 'page') body = <PageSettings id={id} />;
-  else if (page.data)
-    body = (
-      <TemplateSettings id={id} organizerName={page.data.displayName ?? page.data.organizerName} />
-    );
+  else if (page.data) body = <TemplateSettings id={id} organizerName={page.data.organizerName} />;
   else body = page.isPending ? <Loading /> : <ErrorMessage error={page.error} />;
   return (
     <>

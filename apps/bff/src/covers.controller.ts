@@ -56,7 +56,7 @@ export class CoverProxyController {
     @Res() response: Response,
     @UploadedFile() file: ImageUpload | undefined,
   ) {
-    if (!file) throw new ApiError(422, 'FILE_REQUIRED', 'Scegli il file della locandina.');
+    if (!file) throw new ApiError(422, 'FILE_REQUIRED', 'Scegli il file dell’immagine.');
     const body = new FormData();
     body.set(
       COVER_UPLOAD_FIELD,
