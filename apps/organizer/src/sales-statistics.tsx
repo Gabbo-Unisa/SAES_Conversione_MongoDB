@@ -178,8 +178,9 @@ export function SalesStatistics({ id, eventId = '' }: { id: string; eventId?: st
               Periodo {data.from} — {data.to}, UTC.
             </p>
             <p className="muted">
-              Contano solo gli ordini completati, nel giorno del pagamento. I posti venduti e quelli
-              rimasti sono la situazione di adesso e non dipendono dal periodo.
+              Contano solo gli ordini completati, nel giorno del pagamento. I biglietti venduti
+              nella tabella seguono il periodo scelto. I posti venduti finora e quelli non ancora
+              venduti sono invece la situazione di adesso e non dipendono dal periodo.
             </p>
             <p className="muted">
               Ultimo ordine registrato:{' '}
@@ -216,8 +217,8 @@ export function SalesStatistics({ id, eventId = '' }: { id: string; eventId?: st
                   <thead>
                     <tr>
                       <th scope="col">Evento</th>
-                      <th scope="col">Posti venduti</th>
-                      <th scope="col">Non venduti</th>
+                      <th scope="col">Biglietti venduti nel periodo</th>
+                      <th scope="col">Posti non venduti ora</th>
                       <th scope="col">Ordini nel periodo</th>
                       <th scope="col">Vendite lorde</th>
                       <th scope="col">Commissioni</th>
@@ -229,7 +230,7 @@ export function SalesStatistics({ id, eventId = '' }: { id: string; eventId?: st
                     {data.events.map((event) => (
                       <tr key={event.id}>
                         <th scope="row">{event.title}</th>
-                        <td>{event.soldSeats}</td>
+                        <td>{event.tickets}</td>
                         <td>{event.availableSeats}</td>
                         <td>{event.orders}</td>
                         <td>{formatMoney(event.revenueMinor, data.currency)}</td>

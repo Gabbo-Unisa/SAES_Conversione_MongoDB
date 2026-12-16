@@ -10,6 +10,7 @@ import {
 } from './collections';
 import { notAssigned, type StaffActor } from './check-in';
 
+/** Quanti eventi attuali (non conclusi) si mostrano al massimo: un addetto non ne ha così tanti. */
 const ASSIGNED_EVENTS_LIMIT = 200;
 
 /**
@@ -29,20 +30,33 @@ export class AssignedEvents {
   async list(staff: StaffActor) {
     const now = new Date();
     await this.requireActive(staff);
-    const eventIds = (
-      await this.c.assignments
-        .find({ userId: staff.userId, organizerId: staff.organizerId })
-        .limit(ASSIGNED_EVENTS_LIMIT)
-        .toArray()
-    ).map((assignment) => assignment.eventId);
-    const events = await this.c.events
-      .find({
-        _id: { $in: eventIds },
-        organizerId: staff.organizerId,
-        status: 'PUBBLICATO',
-        'schedule.endsAt': { $gt: now },
-      })
-      .sort({ 'schedule.startsAt': 1, _id: 1 })
+    // Il filtro sugli eventi attuali sta nell'unione con le assegnazioni, prima del limite: chi ha
+    // molte assegnazioni vecchie (eventi conclusi) vede comunque tutti gli eventi di oggi.
+    const events = await this.c.assignments
+      .aggregate<EventDocument>([
+        { $match: { userId: staff.userId, organizerId: staff.organizerId } },
+        {
+          $lookup: {
+            from: 'events',
+            localField: 'eventId',
+            foreignField: '_id',
+            pipeline: [
+              {
+                $match: {
+                  organizerId: staff.organizerId,
+                  status: 'PUBBLICATO',
+                  'schedule.endsAt': { $gt: now },
+                },
+              },
+            ],
+            as: 'event',
+          },
+        },
+        { $unwind: '$event' },
+        { $replaceRoot: { newRoot: '$event' } },
+        { $sort: { 'schedule.startsAt': 1, _id: 1 } },
+        { $limit: ASSIGNED_EVENTS_LIMIT },
+      ])
       .toArray();
     return {
       events: events.flatMap((event) =>
@@ -84,6 +98,7 @@ export class AssignedEvents {
       startsAt: schedule.startsAt.toISOString(),
       endsAt: schedule.endsAt.toISOString(),
       timeZone: schedule.timeZone,
+      venueName: schedule.venueName ?? null,
       city: schedule.city,
       address: schedule.address,
       window: windowView(admissionWindow(schedule, this.leadMinutes), now),

@@ -443,6 +443,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/organizations/{id}/events/{eventId}/draft-configuration': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** @description Bozza incompleta di luogo, date e categorie: si salva quello che c’è, dopo aver controllato i dati presenti. Vale finché l’evento non è pubblicato. */
+    put: operations['configureEventDraft'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/sales/{id}': {
     parameters: {
       query?: never;
@@ -1369,6 +1386,7 @@ export interface components {
       createdAt: string;
       saleChange: components['schemas']['SaleChange'] | null;
       changeAlert: components['schemas']['ChangeAlert'] | null;
+      draftConfiguration: null | components['schemas']['PartialEventConfiguration'];
     };
     OrganizerEventDetail: {
       /** Format: uuid */
@@ -1388,6 +1406,7 @@ export interface components {
       createdAt: string;
       saleChange: components['schemas']['SaleChange'] | null;
       changeAlert: components['schemas']['ChangeAlert'] | null;
+      draftConfiguration: null | components['schemas']['PartialEventConfiguration'];
     };
     EventInput: {
       title: string;
@@ -1400,6 +1419,8 @@ export interface components {
       city: string;
       address: string;
       timeZone: string;
+      /** Format: uuid */
+      sourceEventId: string;
     };
     TicketCategory: {
       id: string;
@@ -1657,6 +1678,37 @@ export interface components {
       imageId: string;
       /** @enum {unknown} */
       kind: 'LOGO' | 'HEADER' | 'TICKET_LOGO';
+    };
+    PartialEventConfiguration: {
+      venueName?: string;
+      city?: string;
+      address?: string;
+      timeZone?: string;
+      /** Format: date-time */
+      startsAt?: string;
+      /** Format: date-time */
+      endsAt?: string;
+      /** Format: date-time */
+      salesStartsAt?: string;
+      /** Format: date-time */
+      salesEndsAt?: string;
+      /** @enum {string} */
+      currency?: 'EUR';
+      categories?: {
+        id: string;
+        name: string;
+        priceMinor: number;
+        /** @description Biglietti senza posto numerato. Senza quantità la categoria ha i suoi posti sulla mappa. */
+        quantity?: number;
+        description?: string;
+        /**
+         * Format: date-time
+         * @description Facoltativo: senza vale il periodo dell’evento.
+         */
+        salesStartsAt?: string;
+        /** Format: date-time */
+        salesEndsAt?: string;
+      }[];
     };
     PublicSale: {
       /** Format: uuid */
@@ -2062,6 +2114,7 @@ export interface components {
       /** Format: date-time */
       endsAt: string;
       timeZone: string;
+      venueName: null | string;
       city: string;
       address: string;
       window: components['schemas']['AdmissionWindowView'];
@@ -3597,6 +3650,45 @@ export interface operations {
         };
         content: {
           'image/webp': Blob;
+        };
+      };
+      /** @description Request failed */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+    };
+  };
+  configureEventDraft: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+        eventId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          revision: number;
+          configuration: components['schemas']['PartialEventConfiguration'];
+        };
+      };
+    };
+    responses: {
+      /** @description Success */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['OrganizerEventDetail'];
         };
       };
       /** @description Request failed */

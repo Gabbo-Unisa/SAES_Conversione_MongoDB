@@ -44,6 +44,8 @@ export const announcedEventSchema = z
         startsAt: z.iso.datetime(),
         endsAt: z.iso.datetime(),
         timeZone: z.string().min(1).max(100),
+        /** Facoltativo: i messaggi del formato di prima, ancora in coda, non lo hanno. */
+        venueName: z.string().min(1).max(100).optional(),
         city: z.string().min(1).max(100),
         address: z.string().min(1).max(250),
       })

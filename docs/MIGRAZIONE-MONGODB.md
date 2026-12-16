@@ -894,3 +894,43 @@ Ogni servizio si riscrive una volta sola: passaggio a MongoDB e allineamento all
   riscritti per i testi italiani e per la pagina `/accedi`. Nel passo 4a sono stati tolti quelli
   dei rimborsi e del vecchio varco (`refunds.test.mjs`, `check-in.test.mjs`): il varco nuovo va
   coperto quando si riscrivono.
+
+## Passo 7d: completamenti dei requisiti Should e Could
+
+**Staff.** Il messaggio `evento.pubblicato` e `evento.modificato` porta anche il nome del luogo
+(`venueName`, facoltativo). Ticket lo copia e lo mostra nell'area dello staff. Gli eventi già copiati
+in Ticket prima di questo passo restano senza nome del luogo fino alla prossima modifica dell’evento: il sito mostra solo
+l’indirizzo. L'elenco degli eventi assegnati a un addetto ora è una sola interrogazione con `$lookup`
+(solo eventi Pubblicati non ancora finiti, al massimo 200): prima si leggevano le ultime 200
+assegnazioni e gli eventi attuali potevano restare fuori.
+
+**Bozza parziale (UC-EVT-01, 3a).** Nuova rotta `PUT .../events/{eventId}/draft-configuration`. Salva
+nell'evento il campo `draftConfiguration`: gli stessi dati della configurazione, ognuno controllato
+solo se c'è, e i confronti (fine dopo inizio, vendita dentro l'evento) solo tra i dati presenti. Non
+contiene la mappa dei posti. Si usa solo finché l'evento non ha la configurazione completa:
+con `configuration` già salvata risponde 409 `EVENT_CONFIGURED`, così una bozza parziale non può
+cancellare posti e prezzi. La pubblicazione continua a pretendere la configurazione completa. Il
+modulo dell'organizzatore riparte dalla bozza parziale.
+
+**Luogo e mappa (UC-EVT-01, 3b; UC-EVT-05, 3a).** L'elenco dei luoghi dice anche da quale evento
+copiare (`sourceEventId`, l'ultimo fatto in quel luogo). Scegliendo un luogo il modulo copia la
+mappa di quell'evento; i posti che avevano una categoria assente nel nuovo evento passano alla prima
+categoria con posti sulla mappa, e il modulo lo dice. **Limite, da dichiarare:** la mappa del luogo
+non è una raccolta a sé (resta dentro l'evento) e un posto «senza categoria» non esiste come stato:
+un posto non assegnato si disattiva, e un posto disattivato non è prenotabile. DA VERIFICARE con il
+professore se la raccolta a sé serve.
+
+**Google (UC-ACC-03, 5b).** Better Auth non collega più da solo un account Google a un account già
+esistente (`disableImplicitLinking`). Se l'email coincide, Identity torna con `account_not_linked`:
+il sito porta alla pagina di accesso con la password e poi a `/collega-google`, dove il cliente
+conferma (`/link-social`) o annulla (la sessione resta valida, Google non si collega). Con un
+account nuovo, o già collegato, non cambia nulla. **Non provato con Google vero:** i test coprono il
+riconoscimento dell'errore e la pagina; il giro completo con Google lo deve provare l'utente. Il
+nome esatto del codice d'errore nel reindirizzamento è DA VERIFICARE (il sito accetta
+`account_not_linked` e `account not linked`).
+
+**Cliente.** Il periodo di vendita di ogni categoria si vede nel dettaglio dell'evento e nella
+scelta delle quantità. Se alla conferma alcuni posti sono stati presi da altri, il sito li nomina e
+tiene gli altri scelti (UC-ACQ-02, 5a). Nel cruscotto dell'organizzatore la tabella per evento mostra
+i biglietti venduti nel periodo scelto (UC-REP-02). Dalla ricerca dell'amministratore il nome
+dell'organizzatore apre la sua scheda con i suoi eventi.

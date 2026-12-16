@@ -161,6 +161,8 @@ test('UC-ACS-01: gli eventi dell’addetto, pubblicati o in corso, in ordine di 
   const detail = await w.assigned.detail(person.actor, soon);
   assert.equal(detail.timeZone, 'Europe/Rome');
   assert.equal(detail.city, 'Salerno');
+  assert.equal(detail.venueName, 'Auditorium del Porto');
+  assert.ok(events.every((event) => event.venueName === 'Auditorium del Porto'));
   await assert.rejects(w.assigned.detail(person.actor, notMine), httpError(403, 'NOT_ASSIGNED'));
   // Un altro organizzatore con lo stesso addetto nel token non vede nulla.
   await assert.rejects(
@@ -266,5 +268,33 @@ test('copie di eventi e addetti: i messaggi vecchi o ripetuti non cambiano nulla
   await assert.rejects(
     w.projections.handle({ ...created, eventId: randomUUID(), aggregateId: randomUUID() }),
     PermanentMessageError,
+  );
+});
+
+test('UC-ACS-01: tante assegnazioni vecchie non nascondono gli eventi di oggi', async () => {
+  const organizerId = randomUUID();
+  const person = await w.staff(organizerId);
+  // Duecentocinquanta eventi già conclusi, assegnati prima di quello di oggi.
+  const now = new Date();
+  await assignments().insertMany(
+    Array.from({ length: 250 }, () => {
+      const eventId = randomUUID();
+      return {
+        _id: `${eventId}:${person.userId}`,
+        eventId,
+        organizerId,
+        userId: person.userId,
+        assignedAt: now,
+        assignedBy: 'gestore',
+        touchedAt: now,
+      };
+    }),
+  );
+  const today = await w.event(organizerId, { startsIn: 45, title: 'Oggi' });
+  await w.assignments.assign(organizerId, today, person.userId, 'gestore');
+  const { events } = await w.assigned.list(person.actor);
+  assert.deepEqual(
+    events.map((event) => event.title),
+    ['Oggi'],
   );
 });

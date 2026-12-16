@@ -64,6 +64,22 @@ export class DraftController {
       parseInput(draftInput, body),
     );
   }
+  /** Bozza incompleta di luogo, date e categorie (UC-EVT-01, flusso 3a). */
+  @Put('events/:eventId/draft-configuration') configureDraft(
+    @Req() req: UserRequest,
+    @Param('id') id: string,
+    @Param('eventId') eventId: string,
+    @Body() body: unknown,
+  ) {
+    const input = parseInput(configurationInput, body);
+    return this.drafts.configureDraft(
+      req.actor,
+      uuidParam(id),
+      uuidParam(eventId),
+      input.revision,
+      input.configuration,
+    );
+  }
   @Put('events/:eventId/configuration') configure(
     @Req() req: UserRequest,
     @Param('id') id: string,

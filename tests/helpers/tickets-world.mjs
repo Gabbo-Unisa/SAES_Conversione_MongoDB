@@ -29,6 +29,7 @@ export function schedule(startsIn, lasts = 180) {
     startsAt: new Date(now + startsIn * MINUTE).toISOString(),
     endsAt: new Date(now + (startsIn + lasts) * MINUTE).toISOString(),
     timeZone: 'Europe/Rome',
+    venueName: 'Auditorium del Porto',
     city: 'Salerno',
     address: 'Via Giovanni Paolo II, 132',
   };

@@ -36,6 +36,8 @@ export type Schedule = {
   startsAt: Date;
   endsAt: Date;
   timeZone: string;
+  /** Manca negli eventi copiati prima che il messaggio lo portasse: si completa alla prima modifica. */
+  venueName?: string;
   city: string;
   address: string;
 };

@@ -180,22 +180,23 @@ dell'organizzatore (denominazione, email).
 
 #### 7d. Completamenti Should e Could
 
-- [ ] Cruscotto dell'organizzatore (UC-REP-02): nella tabella per evento i posti venduti devono
+- [x] Cruscotto dell'organizzatore (UC-REP-02): nella tabella per evento i posti venduti devono
       seguire il periodo scelto.
-- [ ] Mappa dei posti legata al luogo (UC-EVT-05): si salva, si riusa e si copia; i posti nuovi
-      restano senza categoria finché l'organizzatore non li assegna (UC-EVT-05, 7a). Riusare un luogo porta con
-      sé la mappa (UC-EVT-01, 3b).
-- [ ] Google con un account già esistente (UC-ACC-03, 5b): prima la password dell'account, poi la
+- [x] Mappa dei posti legata al luogo (UC-EVT-05): riusando un luogo si copia la mappa dell'ultimo
+      evento fatto lì (UC-EVT-01, 3b; UC-EVT-05, 3a). Fatto in parte: la mappa non è una raccolta
+      a sé, sta nell'evento; i posti senza categoria non sono uno stato a parte (vedi
+      `docs/MIGRAZIONE-MONGODB.md`, passo 7d).
+- [x] Google con un account già esistente (UC-ACC-03, 5b): prima la password dell'account, poi la
       conferma del collegamento. Oggi il collegamento è automatico.
-- [ ] Periodo di vendita di ogni categoria visibile al cliente (UC-CAT-01, passo 6).
-- [ ] Bozza salvabile anche con solo la data o solo il luogo (UC-EVT-01, 3a).
-- [ ] Nome del luogo nell'area dello staff (UC-ACS-01): manca già nel messaggio tra Event e Ticket.
-- [ ] Dalla ricerca dell'amministratore si apre la pagina dell'organizzatore (UC-ADM-04, 5a).
-- [ ] Posti persi durante la prenotazione: dire quali sono e tenere gli altri scelti (UC-ACQ-02, 5a).
-- [ ] Ritocchi: «biglietto non trovato» invita a ricontrollare il codice; nessun addetto da
+- [x] Periodo di vendita di ogni categoria visibile al cliente (UC-CAT-01, passo 6).
+- [x] Bozza salvabile anche con solo la data o solo il luogo (UC-EVT-01, 3a).
+- [x] Nome del luogo nell'area dello staff (UC-ACS-01): manca già nel messaggio tra Event e Ticket.
+- [x] Dalla ricerca dell’amministratore si apre la pagina dell'organizzatore (UC-ADM-04, 5a).
+- [x] Posti persi durante la prenotazione: dire quali sono e tenere gli altri scelti (UC-ACQ-02, 5a).
+- [x] Ritocchi: «biglietto non trovato» invita a ricontrollare il codice; nessun addetto da
       aggiungere propone la gestione dello staff; un cliente che apre `/organizer/` viene rimandato
       alla sua area; dopo «annulla» su Google si torna alla pagina di partenza.
-- [ ] Addetto con più di 200 assegnazioni: gli eventi attuali possono sparire dall'elenco
+- [x] Addetto con più di 200 assegnazioni: gli eventi attuali possono sparire dall'elenco
       (`services/tickets/src/assigned-events.ts`).
 
 #### 7e. Architettura

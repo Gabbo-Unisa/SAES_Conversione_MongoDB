@@ -14,7 +14,7 @@ export type EventFilters = Omit<Query, 'page' | 'pageSize'>;
 const PUBLISHED_STATES = ['PUBBLICATO', 'IN_CORSO', 'CONCLUSO'] as const;
 
 /** UC-ADM-04: gli eventi pubblicati da tutti gli organizzatori, in sola consultazione. */
-export function AdminEvents() {
+export function AdminEvents({ onOpenOrganizer }: { onOpenOrganizer?: (id: string) => void }) {
   const [filters, setFilters] = useState<EventFilters>({});
   const organizers = useQuery({
     queryKey: ['admin-organizers', ''],
@@ -80,13 +80,24 @@ export function AdminEvents() {
         </div>
       </form>
       <ErrorMessage error={organizers.error ?? categories.error} />
-      <PlatformEventList key={JSON.stringify(filters)} filters={filters} />
+      <PlatformEventList
+        key={JSON.stringify(filters)}
+        filters={filters}
+        {...(onOpenOrganizer ? { onOpenOrganizer } : {})}
+      />
     </>
   );
 }
 
 /** L'elenco paginato, usato anche nella scheda di un organizzatore (UC-ADM-01, flusso 5a). */
-export function PlatformEventList({ filters }: { filters: EventFilters }) {
+export function PlatformEventList({
+  filters,
+  onOpenOrganizer,
+}: {
+  filters: EventFilters;
+  /** Se c'è, il nome dell'organizzatore apre la sua pagina (UC-ADM-04, flusso 5a). */
+  onOpenOrganizer?: (id: string) => void;
+}) {
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<string | null>(null);
   const events = useQuery({
@@ -137,7 +148,18 @@ export function PlatformEventList({ filters }: { filters: EventFilters }) {
                     {event.title}
                   </button>
                 </td>
-                <td>{event.organizer.name}</td>
+                <td>
+                  {onOpenOrganizer ? (
+                    <button
+                      className="link-button"
+                      onClick={() => onOpenOrganizer(event.organizer.id)}
+                    >
+                      {event.organizer.name}
+                    </button>
+                  ) : (
+                    event.organizer.name
+                  )}
+                </td>
                 <td>{event.category.name}</td>
                 <td>{formatInZone(event.startsAt, event.timeZone)}</td>
                 <td>{placeText(event)}</td>

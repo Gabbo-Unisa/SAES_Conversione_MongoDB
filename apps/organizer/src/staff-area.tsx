@@ -62,6 +62,7 @@ export function StaffArea() {
               <time dateTime={event.startsAt}>{formatInZone(event.startsAt, event.timeZone)}</time>
             </p>
             <p>
+              {event.venueName ? `${event.venueName} · ` : ''}
               {event.address}, {event.city}
             </p>
             <p className="muted">

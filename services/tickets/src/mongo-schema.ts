@@ -126,6 +126,7 @@ export const ticketsSchema: SchemaDefinition = {
                   startsAt: date,
                   endsAt: date,
                   timeZone: text(100),
+                  venueName: text(100),
                   city: text(100),
                   address: text(250),
                 },

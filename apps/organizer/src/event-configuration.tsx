@@ -21,6 +21,9 @@ import { formatInZone } from './zone-time';
 
 const dateFields = Object.keys(dateLabels) as DateField[];
 type Configuration = Schemas['EventConfiguration'];
+/** I dati già scritti: la configurazione completa oppure la bozza incompleta (UC-EVT-01, 3a). */
+type Source = Schemas['PartialEventConfiguration'];
+const DEFAULT_ZONE = 'Europe/Rome';
 /** Una categoria nel modulo. Senza un periodo proprio si vende per tutto quello dell'evento. */
 type Category = {
   id: string;
@@ -43,9 +46,11 @@ function parseQuantity(name: string, text: string) {
 const NO_DATE: LocalDate = { value: '', offset: '' };
 const noPeriod = { description: '', quantity: '', opens: NO_DATE, closes: NO_DATE };
 
-function initialCategories(config: Configuration | null): Category[] {
-  if (!config) return theaterCategories.map((category) => ({ ...category, ...noPeriod }));
-  const local = (instant?: string) => (instant ? utcToLocal(instant, config.timeZone) : NO_DATE);
+function initialCategories(config: Source | null): Category[] {
+  if (!config?.categories?.length)
+    return theaterCategories.map((category) => ({ ...category, ...noPeriod }));
+  const zone = config.timeZone ?? DEFAULT_ZONE;
+  const local = (instant?: string) => (instant ? utcToLocal(instant, zone) : NO_DATE);
   return config.categories.map((category) => ({
     id: category.id,
     name: category.name,
@@ -81,12 +86,12 @@ function isSelling(config: Configuration | null, id: string) {
     now < Date.parse(category.salesEndsAt ?? config.salesEndsAt)
   );
 }
-function initialSchedule(config: Schemas['EventConfiguration'] | null): Schedule {
+function initialSchedule(config: Source | null): Schedule {
   return Object.fromEntries(
-    dateFields.map((field) => [
-      field,
-      config ? utcToLocal(config[field], config.timeZone) : { value: '', offset: '' },
-    ]),
+    dateFields.map((field) => {
+      const value = config?.[field];
+      return [field, value ? utcToLocal(value, config.timeZone ?? DEFAULT_ZONE) : NO_DATE];
+    }),
   ) as Schedule;
 }
 
@@ -115,6 +120,8 @@ function ConfigurationForm({
   onSaved,
 }: Props & { event: Schemas['OrganizerEventDetail'] }) {
   const initial = event.configuration;
+  // Senza la configurazione completa il modulo riparte dalla bozza incompleta, se c'è.
+  const source: Source | null = initial ?? event.draftConfiguration;
   const live = event.publication?.state === 'PUBLISHED';
   const started = event.state === 'IN_CORSO';
   // Dopo un rifiuto l'evento sul server ha una revisione nuova: i campi compilati restano qui.
@@ -134,12 +141,12 @@ function ConfigurationForm({
         await api.client.GET('/api/v1/organizations/{id}/venues', { params: { path: { id } } }),
       ),
   });
-  const [venueName, setVenueName] = useState(initial?.venueName ?? '');
-  const [city, setCity] = useState(initial?.city ?? '');
-  const [address, setAddress] = useState(initial?.address ?? '');
-  const [timeZone, setTimeZone] = useState(initial?.timeZone ?? 'Europe/Rome');
-  const [schedule, setSchedule] = useState(() => initialSchedule(initial));
-  const [categories, setCategories] = useState(() => initialCategories(initial));
+  const [venueName, setVenueName] = useState(source?.venueName ?? '');
+  const [city, setCity] = useState(source?.city ?? '');
+  const [address, setAddress] = useState(source?.address ?? '');
+  const [timeZone, setTimeZone] = useState(source?.timeZone ?? DEFAULT_ZONE);
+  const [schedule, setSchedule] = useState(() => initialSchedule(source));
+  const [categories, setCategories] = useState(() => initialCategories(source));
   const changeCategory = (categoryId: string, fields: Partial<Category>) =>
     setCategories((current) =>
       current.map((item) => (item.id === categoryId ? { ...item, ...fields } : item)),
@@ -147,9 +154,16 @@ function ConfigurationForm({
   // Un evento nuovo parte dalla sala ad anfiteatro (palco curvo e tre settori curvi), con le
   // categorie Premium, Standard, Economica e Accessibile. L'organizzatore può cambiare tutto.
   // Senza mappa i biglietti si contano: ogni categoria ha la sua quantità (UC-EVT-03, passo 3).
-  const [layout, setLayout] = useState<Configuration['layout']>(
-    () => initial?.layout ?? (initial ? undefined : theaterLayout()),
-  );
+  const [layout, setLayout] = useState<Configuration['layout']>(() => {
+    if (initial) return initial.layout;
+    // Una bozza con le sue categorie: i posti della sala partono dalla prima con i posti sulla mappa.
+    const own = initialCategories(source).filter((category) => !category.quantity.trim());
+    return event.draftConfiguration?.categories?.length
+      ? own.length
+        ? theaterLayout(own[0]?.id, new Set(own.map(({ id }) => id)))
+        : undefined
+      : theaterLayout();
+  });
   /** Le categorie con i posti sulla mappa: quelle senza quantità. */
   const numbered = categories.filter((category) => !category.quantity.trim());
   function toggleMap(on: boolean) {
@@ -158,6 +172,7 @@ function ConfigurationForm({
     );
   }
   const [validation, setValidation] = useState('');
+  const [venueNote, setVenueNote] = useState('');
   const save = useMutation({
     mutationFn: async (configuration: Configuration) =>
       settleSaleChange(
@@ -178,20 +193,79 @@ function ConfigurationForm({
     },
     onSettled: () => setConfirming(null),
   });
+  const instant = (label: string, date: LocalDate) => {
+    try {
+      return localTimeToUtc(date.value, timeZone, date.offset);
+    } catch (error) {
+      throw new Error(
+        `${label}: ${error instanceof Error ? error.message : 'Controlla la data.'}`,
+        { cause: error },
+      );
+    }
+  };
+  // UC-EVT-01, flusso 3a: si salva quello che c'è, senza pretendere i campi vuoti.
+  const saveDraft = useMutation({
+    mutationFn: async (draft: Source) =>
+      unwrap(
+        await api.client.PUT('/api/v1/organizations/{id}/events/{eventId}/draft-configuration', {
+          params: { path: { id, eventId: event.id } },
+          body: { revision: saved.revision, configuration: draft },
+        }),
+      ),
+    onSuccess: async (result) => {
+      setSaved(result);
+      await invalidateEventList(id);
+    },
+  });
+  function submitDraft() {
+    setValidation('');
+    save.reset();
+    saveDraft.reset();
+    try {
+      const dates = Object.fromEntries(
+        dateFields.flatMap((field) =>
+          schedule[field].value ? [[field, instant(dateLabels[field], schedule[field])]] : [],
+        ),
+      ) as Partial<Record<DateField, string>>;
+      const named = categories.filter((category) => category.name.trim());
+      saveDraft.mutate({
+        ...(venueName.trim() ? { venueName } : {}),
+        ...(city.trim() ? { city } : {}),
+        ...(address.trim() ? { address } : {}),
+        timeZone,
+        ...dates,
+        currency: 'EUR',
+        ...(named.length
+          ? {
+              categories: named.map((category) => ({
+                id: category.id,
+                name: category.name,
+                priceMinor: parsePrice(category.price),
+                ...(category.quantity.trim()
+                  ? { quantity: parseQuantity(category.name, category.quantity) }
+                  : {}),
+                ...(category.description.trim()
+                  ? { description: category.description.trim() }
+                  : {}),
+                ...(category.opens.value
+                  ? { salesStartsAt: instant(`Apertura di «${category.name}»`, category.opens) }
+                  : {}),
+                ...(category.closes.value
+                  ? { salesEndsAt: instant(`Chiusura di «${category.name}»`, category.closes) }
+                  : {}),
+              })),
+            }
+          : {}),
+      });
+    } catch (error) {
+      setValidation(error instanceof Error ? error.message : 'Controlla i campi compilati.');
+    }
+  }
   function submit(formEvent: FormEvent) {
     formEvent.preventDefault();
     setValidation('');
     save.reset();
-    const instant = (label: string, date: LocalDate) => {
-      try {
-        return localTimeToUtc(date.value, timeZone, date.offset);
-      } catch (error) {
-        throw new Error(
-          `${label}: ${error instanceof Error ? error.message : 'Controlla la data.'}`,
-          { cause: error },
-        );
-      }
-    };
+    saveDraft.reset();
     try {
       const dates = Object.fromEntries(
         dateFields.map((field) => [field, instant(dateLabels[field], schedule[field])]),
@@ -243,13 +317,42 @@ function ConfigurationForm({
     );
   }
   /** UC-EVT-01, flusso 3b: un luogo già usato precompila i campi, che restano modificabili. */
-  function applyVenue(index: string) {
+  async function applyVenue(index: string) {
     const venue = venues.data?.venues[Number(index)];
+    setVenueNote('');
     if (!index || !venue) return;
     setVenueName(venue.name);
     setCity(venue.city);
     setAddress(venue.address);
     if (venue.timeZone !== timeZone) changeTimeZone(venue.timeZone);
+    // La mappa dei posti del luogo si copia dall'ultimo evento fatto lì (UC-EVT-01 3b, UC-EVT-05 3a).
+    // Con l'evento in vendita i posti non si cambiano da qui.
+    const target = numbered[0];
+    if (live || !target) return;
+    try {
+      const copied = unwrap(
+        await api.client.GET('/api/v1/organizations/{id}/events/{eventId}', {
+          params: { path: { id, eventId: venue.sourceEventId } },
+        }),
+      ).configuration?.layout;
+      if (!copied) return;
+      const known = new Set(numbered.map((category) => category.id));
+      const fit = (categoryId: string) => (known.has(categoryId) ? categoryId : target.id);
+      const moved = [copied.defaultCategoryId, ...copied.overrides.map((seat) => seat.categoryId)];
+      setLayout({
+        ...copied,
+        defaultCategoryId: fit(copied.defaultCategoryId),
+        overrides: copied.overrides.map((seat) => ({ ...seat, categoryId: fit(seat.categoryId) })),
+      });
+      setVenueNote(
+        `Ho copiato la mappa dei posti di «${venue.name}».` +
+          (moved.some((categoryId) => !known.has(categoryId))
+            ? ` I posti con una categoria che qui non c’è sono passati a «${target.name}»: controllali.`
+            : ''),
+      );
+    } catch {
+      setVenueNote('Non sono riuscito a copiare la mappa del luogo: puoi disegnarla qui sotto.');
+    }
   }
   function removeCategory(id: string) {
     const count = countsOf(id);
@@ -297,7 +400,7 @@ function ConfigurationForm({
             <Select
               label="Usa un luogo già inserito"
               defaultValue=""
-              onChange={(e) => applyVenue(e.target.value)}
+              onChange={(e) => void applyVenue(e.target.value)}
             >
               <option value="">Scegli per compilare i campi</option>
               {venues.data.venues.map((venue, index) => (
@@ -306,6 +409,11 @@ function ConfigurationForm({
                 </option>
               ))}
             </Select>
+          )}
+          {venueNote && (
+            <p className="notice" role="status">
+              {venueNote}
+            </p>
           )}
           <div className="schedule-fields">
             <Field
@@ -473,9 +581,21 @@ function ConfigurationForm({
         )}
         {validation && <Alert>{validation}</Alert>}
         {confirming === null && (
-          <Button type="submit" disabled={busy}>
-            {save.isPending ? 'Salvataggio…' : 'Salva le impostazioni'}
-          </Button>
+          <div className="row-actions">
+            <Button type="submit" disabled={busy || saveDraft.isPending}>
+              {save.isPending ? 'Salvataggio…' : 'Salva le impostazioni'}
+            </Button>
+            {!initial && (
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={busy || saveDraft.isPending}
+                onClick={submitDraft}
+              >
+                {saveDraft.isPending ? 'Salvataggio…' : 'Salva la bozza incompleta'}
+              </Button>
+            )}
+          </div>
         )}
       </fieldset>
       {confirming && initial && (
@@ -525,6 +645,17 @@ function ConfigurationForm({
         <div ref={scrollHere}>
           <ErrorMessage error={save.error} />
         </div>
+      )}
+      {saveDraft.error && (
+        <div ref={scrollHere}>
+          <ErrorMessage error={saveDraft.error} />
+        </div>
+      )}
+      {saveDraft.isSuccess && (
+        <p ref={scrollHere} className="notice" role="status">
+          Bozza salvata. I campi mancanti si completano più tardi: per pubblicare servono tutti i
+          dati, i biglietti e i posti.
+        </p>
       )}
       {save.data && (
         <div ref={scrollHere}>

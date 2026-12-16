@@ -11,7 +11,7 @@ import { Alert, Button } from '@eventflow/ui';
 import { SeatPicker } from './booking/seat-picker';
 import { StaleNotice } from './booking/client';
 import { useLiveUpdates } from './booking/use-live-updates';
-import { categoryNote, formatEventDateTime, formatPrice } from './format';
+import { categoryNote, formatEventDateTime, formatPrice, salePeriod } from './format';
 
 const MIN_SALE_BOUNDARY_POLL_INTERVAL_MS = 100;
 const SALE_BOUNDARY_CLOCK_MARGIN_MS = 50;
@@ -99,17 +99,26 @@ function SaleDetails({ id, seen }: Props) {
       <ul className="price-list">
         {data.categories.map((category) => {
           const { total, free } = seats.get(category.id) ?? { total: 0, free: 0 };
+          // Senza posti numerati i biglietti non si contano dai posti: li dice la vendita.
+          const count = typeof category.available === 'number' ? category.available : null;
           return (
             <li key={category.id}>
               <span>
                 {category.name}
                 {category.description && <small>{category.description}</small>}
                 <small>
-                  {free ? `Posti liberi: ${free} su ${total}` : 'Posti esauriti'}
+                  {count !== null
+                    ? count
+                      ? `Biglietti disponibili: ${count}`
+                      : 'Biglietti esauriti'
+                    : free
+                      ? `Posti liberi: ${free} su ${total}`
+                      : 'Posti esauriti'}
                   {data.state === 'OPEN' &&
                     category.state !== 'OPEN' &&
                     ` · ${categoryNote(category, data.event.timeZone)}`}
                 </small>
+                <small>{salePeriod(category, data.event.timeZone)}</small>
               </span>
               <strong>{formatPrice(category.priceMinor)}</strong>
             </li>

@@ -11,6 +11,7 @@ import { requestSaleChange } from '../publication/change';
 import { announceEvent } from './announce';
 import {
   configurationSchema,
+  partialConfigurationSchema,
   splitConfiguration,
   storedView,
   type SeatLayout,
@@ -98,8 +99,12 @@ export class DraftService {
   async venues(actor: UserIdentity, organizerId: string) {
     requireManager(actor, organizerId);
     const venues = await collections(this.db)
-      .events.aggregate<{ _id: Record<'name' | 'city' | 'address' | 'timeZone', string> }>([
+      .events.aggregate<{
+        _id: Record<'name' | 'city' | 'address' | 'timeZone', string>;
+        sourceEventId: string;
+      }>([
         { $match: { organizerId, configuration: { $ne: null } } },
+        { $sort: { updatedAt: -1, _id: 1 } },
         {
           $group: {
             _id: {
@@ -109,13 +114,15 @@ export class DraftService {
               timeZone: '$configuration.timeZone',
             },
             lastUsed: { $max: '$updatedAt' },
+            // L'evento più recente in quel luogo: da lì si copia la mappa dei posti (UC-EVT-05, 3a).
+            sourceEventId: { $first: '$_id' },
           },
         },
         { $sort: { lastUsed: -1, _id: 1 } },
         { $limit: VENUE_LIST_LIMIT },
       ])
       .toArray();
-    return { venues: venues.map(({ _id }) => _id) };
+    return { venues: venues.map(({ _id, sourceEventId }) => ({ ..._id, sourceEventId })) };
   }
 
   async create(actor: UserIdentity, organizerId: string, input: DraftInput) {
@@ -233,9 +240,55 @@ export class DraftService {
         { layout: layout ?? null },
         { session, upsert: true },
       );
-      return this.save(session, event, { configuration: stored });
+      return this.save(session, event, { configuration: stored, draftConfiguration: null });
     });
     return this.detail(updated, isOnSale(updated) ? undefined : (layout ?? null));
+  }
+
+  /**
+   * Bozza incompleta di luogo, date e categorie (UC-EVT-01, flusso 3a): si salva quello che c'è,
+   * dopo aver controllato i dati presenti. Serve solo finché l'evento non ha la configurazione
+   * completa: per pubblicare quella è necessaria (UC-EVT-04).
+   */
+  async configureDraft(
+    actor: UserIdentity,
+    organizerId: string,
+    id: string,
+    revision: number,
+    input: unknown,
+  ) {
+    requireManager(actor, organizerId);
+    const draft = parseInput(partialConfigurationSchema, input);
+    if (draft.categories?.some((category) => category.priceMinor > this.maximumPriceMinor))
+      throw new ApiError(422, 'PRICE_LIMIT', 'Il prezzo supera il limite ammesso.', {
+        categories: [`Al massimo ${this.maximumPriceMinor} centesimi di euro.`],
+      });
+    const updated = await runTransaction(this.client, async (session) => {
+      const event = await ownEvent(this.db, organizerId, id, session);
+      assertNotEnded(event, new Date());
+      assertNotProvisioning(event);
+      if (event.revision !== revision)
+        throw new ApiError(
+          409,
+          'DRAFT_CHANGED',
+          'L’evento è già stato modificato. Ricarica la pagina e ripeti le modifiche.',
+        );
+      if (event.publication && event.publication.state !== 'FAILED')
+        throw new ApiError(
+          409,
+          'EVENT_PUBLISHED',
+          'L’evento è già pubblicato: le modifiche si salvano con tutti i dati compilati.',
+        );
+      // Con tutti i dati già salvati la bozza parziale li cancellerebbe: si usa il modulo completo.
+      if (event.configuration)
+        throw new ApiError(
+          409,
+          'EVENT_CONFIGURED',
+          'L’evento ha già tutti i dati: salva le modifiche con il modulo completo.',
+        );
+      return this.save(session, event, { draftConfiguration: draft });
+    });
+    return this.detail(updated);
   }
 
   /** Salva le modifiche e le annuncia agli altri servizi, nella stessa transazione. */

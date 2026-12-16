@@ -56,6 +56,7 @@ export class Projections {
           startsAt: new Date(schedule.startsAt),
           endsAt: new Date(schedule.endsAt),
           timeZone: schedule.timeZone,
+          ...(schedule.venueName ? { venueName: schedule.venueName } : {}),
           city: schedule.city,
           address: schedule.address,
         },

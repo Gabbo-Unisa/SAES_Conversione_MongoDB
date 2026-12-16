@@ -44,6 +44,8 @@ export function CheckIn({ eventId, onLeave }: { eventId: string; onLeave: () => 
   });
   const [code, setCode] = useState('');
   const [camera, setCamera] = useState(false);
+  // Il codice digitato a mano si può sbagliare: se non esiste, si invita a ricontrollarlo (UC-ACS-02, 6a).
+  const [typed, setTyped] = useState(false);
   const [result, setResult] = useState<Schemas['CheckInResponse'] | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const done = (response: Schemas['CheckInResponse']) => {
@@ -72,6 +74,7 @@ export function CheckIn({ eventId, onLeave }: { eventId: string; onLeave: () => 
       if (!codePattern.test(credential)) return;
       setCamera(false);
       setCode(credential);
+      setTyped(false);
       setResult(null);
       register.reset();
       check({ eventId, credential });
@@ -122,7 +125,9 @@ export function CheckIn({ eventId, onLeave }: { eventId: string; onLeave: () => 
           <p className="eyebrow">Controllo ingressi</p>
           <h3>{event.data.title}</h3>
           <p>
-            {formatInZone(event.data.startsAt, timeZone)} · {event.data.address}, {event.data.city}
+            {formatInZone(event.data.startsAt, timeZone)} ·{' '}
+            {event.data.venueName ? `${event.data.venueName}, ` : ''}
+            {event.data.address}, {event.data.city}
           </p>
           <Badge>{eventStates[event.data.state]}</Badge>
         </div>
@@ -144,6 +149,7 @@ export function CheckIn({ eventId, onLeave }: { eventId: string; onLeave: () => 
           disabled={busy || !window.open}
           onChange={(change) => {
             setCode(change.target.value);
+            setTyped(true);
             setResult(null);
           }}
           autoComplete="off"
@@ -183,16 +189,27 @@ export function CheckIn({ eventId, onLeave }: { eventId: string; onLeave: () => 
           )}
         </Alert>
       )}
-      {result && <Outcome result={result} timeZone={timeZone} />}
+      {result && <Outcome result={result} timeZone={timeZone} typed={typed} />}
     </section>
   );
 }
 
-function Outcome({ result, timeZone }: { result: Schemas['CheckInResponse']; timeZone: string }) {
+function Outcome({
+  result,
+  timeZone,
+  typed,
+}: {
+  result: Schemas['CheckInResponse'];
+  timeZone: string;
+  typed: boolean;
+}) {
   const good = result.result === 'ADMITTED' || result.result === 'VALID';
   return (
     <div role="status" className={`check-in-result${good ? ' check-in-admitted' : ''}`}>
       <strong>{results[result.result]}</strong>
+      {result.result === 'INVALID_TICKET' && typed && (
+        <p>Controlla il codice che hai scritto: potrebbe esserci un errore. Poi riprova.</p>
+      )}
       {result.recovered && (
         <p>
           <Badge>Esito recuperato</Badge> La richiesta era già stata registrata: questo è l’esito

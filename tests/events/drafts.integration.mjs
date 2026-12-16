@@ -81,8 +81,19 @@ test('i luoghi già usati si possono riusare, senza doppioni e solo i propri (fl
   assert.deepEqual((await venues(mine.auth)).venues, []);
   for (const venueName of ['Teatro Verdi', 'Teatro Verdi', 'Arena del mare'])
     await events.readyDraft(mine, { config: { venueName } });
-  const names = (await venues(mine.auth)).venues.map((venue) => venue.name);
-  assert.deepEqual(names, ['Arena del mare', 'Teatro Verdi']);
+  const listed = (await venues(mine.auth)).venues;
+  assert.deepEqual(
+    listed.map((venue) => venue.name),
+    ['Arena del mare', 'Teatro Verdi'],
+  );
+  // Da ogni luogo si risale all'ultimo evento fatto lì: serve a copiarne la mappa dei posti.
+  for (const venue of listed) {
+    const source = await events.ok(
+      `/api/v1/organizations/${mine.id}/events/${venue.sourceEventId}`,
+      mine.auth,
+    );
+    assert.equal(source.configuration.venueName, venue.name);
+  }
 });
 
 /** Un settore curvo attorno al palco: due file, la seconda più lunga della prima. */
@@ -355,4 +366,35 @@ test('quantità e mappa non si contraddicono: ogni errore è rifiutato e la bozz
     assert.equal(result.status, 422, `${JSON.stringify(input)}: ${JSON.stringify(result.body)}`);
   }
   assert.equal((await events.ok(event.path, owner.auth)).configuration, null);
+});
+
+// UC-EVT-01, flusso 3a: la bozza si salva anche con solo qualche campo, e si completa dopo.
+test('la bozza parziale salva i campi scritti e li ritrova; la pubblicazione chiede tutto', async () => {
+  const event = await draft();
+  const path = `${event.path}/draft-configuration`;
+  const send = (revision, config) =>
+    events.request(path, owner.auth, 'PUT', { revision, configuration: config });
+  const only = { venueName: 'Teatro Verdi', timeZone: 'Europe/Rome' };
+  const saved = await send(0, only);
+  assert.equal(saved.status, 200);
+  assert.deepEqual(saved.body.draftConfiguration, only);
+  assert.equal(saved.body.configuration, null);
+  assert.equal(saved.body.revision, 1);
+  assert.deepEqual((await events.ok(event.path, owner.auth)).draftConfiguration, only);
+  // Solo la data, con fine prima dell'inizio: si controllano i campi presenti.
+  const dates = { startsAt: daysFromNow(10), endsAt: daysFromNow(9) };
+  const wrong = await send(1, dates);
+  assert.equal(wrong.status, 422);
+  assert.ok(wrong.body.fieldErrors?.endsAt);
+  assert.equal((await send(1, { startsAt: daysFromNow(10) })).status, 200);
+  // Una revisione vecchia non sovrascrive.
+  assert.equal((await send(1, only)).status, 409);
+  // Con la configurazione completa la bozza parziale non serve più e non può cancellarla.
+  const complete = await event.configure(2, configuration());
+  assert.equal(complete.status, 200);
+  assert.equal(complete.body.draftConfiguration, null);
+  const blocked = await send(3, only);
+  assert.equal(blocked.status, 409);
+  assert.equal(blocked.body.code, 'EVENT_CONFIGURED');
+  assert.ok((await events.ok(event.path, owner.auth)).configuration);
 });

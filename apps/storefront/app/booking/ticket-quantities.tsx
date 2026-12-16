@@ -1,7 +1,7 @@
 'use client';
 import { useMemo } from 'react';
 import type { Schemas } from '@eventflow/api-client';
-import { categoryNote, formatPrice } from '../format';
+import { categoryNote, formatPrice, salePeriod } from '../format';
 
 type Quantities = ReadonlyMap<string, number>;
 
@@ -62,6 +62,7 @@ export function TicketQuantities({
                       : 'esauriti'
                     : categoryNote(category, sale.event.timeZone)}
                 </small>
+                <small>{salePeriod(category, sale.event.timeZone)}</small>
               </span>
               <span className="quantity" role="group" aria-label={`Biglietti ${name}`}>
                 <button

@@ -41,6 +41,14 @@ export function categoryNote(
     : 'vendite chiuse';
 }
 
+/** Il periodo in cui si vende una categoria, nel fuso dell'evento (UC-CAT-01, passo 6). */
+export function salePeriod(
+  category: { salesStartsAt: string; salesEndsAt: string },
+  timeZone: string,
+) {
+  return `In vendita dal ${formatEventDateTime(category.salesStartsAt, timeZone)} al ${formatEventDateTime(category.salesEndsAt, timeZone)}`;
+}
+
 export function formatPrice(minor: number) {
   return formatMoney(minor, EVENT_CURRENCY);
 }

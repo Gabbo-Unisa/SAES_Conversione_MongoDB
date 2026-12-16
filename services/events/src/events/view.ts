@@ -77,6 +77,7 @@ export function eventView(
     coverId: event.coverId,
     revision: event.revision,
     configuration: event.configuration && storedView(event.configuration),
+    draftConfiguration: event.draftConfiguration ?? null,
     publication: event.publication && publicationView(event.publication),
     saleChange: event.saleChange ? saleChangeView(event.saleChange) : null,
     changeAlert: event.changeAlert ? changeAlertView(event.changeAlert) : null,

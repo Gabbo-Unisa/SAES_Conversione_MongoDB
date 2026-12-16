@@ -130,6 +130,43 @@ export async function signInWithGoogle(returnTo: string) {
   location.assign(url);
 }
 
+/**
+ * Se l'utente ha annullato l'accesso con Google (UC-ACC-03, 3a), Google torna con
+ * `error=access_denied`: si riporta alla pagina da cui era partito. Con altri errori resta la
+ * schermata di accesso, con l'avviso. Null se non è il caso di un annullamento.
+ */
+export function googleCancelDestination(query: Record<string, string | string[] | undefined>) {
+  return query['errore'] === 'google' && query['error'] === 'access_denied'
+    ? safeReturnTo(query['returnTo'])
+    : null;
+}
+
+/**
+ * L'email di Google è già di un account Cliente (UC-ACC-03, 5b): Identity non collega da sola e
+ * torna con `error=account_not_linked`. Il cliente entra con la password, poi conferma.
+ */
+export function googleNotLinked(query: Record<string, string | string[] | undefined>) {
+  const error = query['error'];
+  return query['errore'] === 'google' && typeof error === 'string' && /not[_ ]linked/i.test(error);
+}
+
+/** La pagina che chiede al cliente di confermare il collegamento di Google al suo account. */
+export const GOOGLE_LINK_PAGE = '/collega-google';
+export const googleLinkPage = (returnTo: string) =>
+  `${GOOGLE_LINK_PAGE}?returnTo=${encodeURIComponent(returnTo)}`;
+
+/** Collega Google all'account con cui si è entrati: Identity risponde con l'indirizzo di Google. */
+export async function linkGoogle(returnTo: string) {
+  const data = await post('/link-social', {
+    provider: 'google',
+    callbackURL: returnTo,
+    errorCallbackURL: `${googleLinkPage(returnTo)}&errore=collegamento`,
+  });
+  const url = data && typeof data === 'object' && 'url' in data ? String(data.url) : '';
+  if (!url) throw new IdentityError('Il collegamento con Google non è disponibile al momento.');
+  location.assign(url);
+}
+
 /** Solo pagine di questo sito, mai le API: evita i reindirizzamenti verso altri siti. */
 export function safeReturnTo(value: unknown) {
   if (typeof value !== 'string' || !/^\/(?![/\\])/.test(value) || value.startsWith('/api/'))

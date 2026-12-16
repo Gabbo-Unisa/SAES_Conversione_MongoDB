@@ -38,6 +38,11 @@ export function App() {
     if (isAdmin && !worksForOrganizer && page === '/organizer')
       location.replace('/organizer/admin');
   }, [isAdmin, worksForOrganizer]);
+  // Un cliente non ha un'area qui: lo si riporta al sito, dove ha i suoi biglietti.
+  useEffect(() => {
+    if (user && !user.passwordChangeRequired && !isAdmin && !worksForOrganizer)
+      location.replace('/');
+  }, [user, isAdmin, worksForOrganizer]);
   return (
     <main>
       <header className="topbar">

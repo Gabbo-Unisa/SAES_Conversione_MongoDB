@@ -732,6 +732,7 @@
           "startsAt",
           "endsAt",
           "timeZone",
+          "venueName",
           "city",
           "address",
           "window"
@@ -758,6 +759,9 @@
           },
           "timeZone": {
             "type": "string"
+          },
+          "venueName": {
+            "oneOf": [{ "type": "null" }, { "type": "string" }]
           },
           "city": {
             "type": "string"

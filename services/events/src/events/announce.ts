@@ -36,6 +36,7 @@ export async function announceEvent(
       startsAt: configuration.startsAt.toISOString(),
       endsAt: configuration.endsAt.toISOString(),
       timeZone: configuration.timeZone,
+      venueName: configuration.venueName,
       city: configuration.city,
       address: configuration.address,
     },

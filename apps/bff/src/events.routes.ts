@@ -17,7 +17,7 @@ const routes: [string[], RegExp][] = [
   [['GET'], new RegExp(`^/api/v1/admin/events/${uuid}$`)],
   [['GET', 'POST'], new RegExp(`^${org}/events$`)],
   [['GET', 'PATCH'], new RegExp(`^${org}/events/${uuid}$`)],
-  [['PUT'], new RegExp(`^${org}/events/${uuid}/configuration$`)],
+  [['PUT'], new RegExp(`^${org}/events/${uuid}/(?:draft-)?configuration$`)],
   [['GET', 'POST'], new RegExp(`^${org}/events/${uuid}/cover$`)],
   [['GET'], new RegExp(`^/api/v1/covers/${uuid}$`)],
   // Pagina pubblica dell'organizzatore e modello dei biglietti (UC-EVT-06): le impostazioni sono del

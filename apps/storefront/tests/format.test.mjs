@@ -7,7 +7,7 @@ import {
   formatPercent,
   formatUtcDateTime,
 } from '@eventflow/ui/format';
-import { formatEventDateTime, formatPrice, venueAddress } from '../app/format.ts';
+import { formatEventDateTime, formatPrice, salePeriod, venueAddress } from '../app/format.ts';
 
 const dateOptions = { dateStyle: 'long', timeStyle: 'short' };
 const instants = ['2028-03-26T00:30:00Z', '2028-03-26T01:30:00Z', '2028-06-01T23:45:00Z'];
@@ -97,4 +97,17 @@ test('il nome del luogo non si ripete quando è già l’inizio dell’indirizzo
   const address = 'Teatro Verdi, Via Roma 1';
   assert.equal(venueAddress({ venueName: 'Teatro Verdi', address }), address);
   assert.equal(venueAddress({ venueName: 'Arena', address: 'Via Roma 1' }), 'Arena, Via Roma 1');
+});
+
+// UC-CAT-01, passo 6: il periodo di vendita di ogni categoria, nel fuso dell'evento.
+test('the sale period of a category is written in the event time zone', () => {
+  const category = {
+    salesStartsAt: '2035-05-01T09:00:00.000Z',
+    salesEndsAt: '2035-06-01T17:30:00.000Z',
+  };
+  assert.equal(
+    salePeriod(category, 'Europe/Rome'),
+    `In vendita dal ${formatEventDateTime(category.salesStartsAt, 'Europe/Rome')} al ${formatEventDateTime(category.salesEndsAt, 'Europe/Rome')}`,
+  );
+  assert.match(salePeriod(category, 'Europe/Rome'), /1 maggio 2035.*11:00.*1 giugno 2035.*19:30/);
 });

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Button } from '@eventflow/ui';
 import { AdminCategories } from './admin-categories';
 import { AdminCommission } from './admin-commission';
@@ -7,17 +7,35 @@ import { AdminOrganizers } from './admin-organizers';
 import { AdminPlatformReport, AdminSales } from './admin-reports';
 
 const sections = [
-  { key: 'organizers', label: 'Organizzatori', content: <AdminOrganizers /> },
-  { key: 'events', label: 'Eventi', content: <AdminEvents /> },
-  { key: 'categories', label: 'Categorie di evento', content: <AdminCategories /> },
-  { key: 'commission', label: 'Commissione', content: <AdminCommission /> },
-  { key: 'platform', label: 'Cruscotto', content: <AdminPlatformReport /> },
-  { key: 'sales', label: 'Vendite', content: <AdminSales /> },
+  { key: 'organizers', label: 'Organizzatori' },
+  { key: 'events', label: 'Eventi' },
+  { key: 'categories', label: 'Categorie di evento' },
+  { key: 'commission', label: 'Commissione' },
+  { key: 'platform', label: 'Cruscotto' },
+  { key: 'sales', label: 'Vendite' },
 ] as const;
+type Section = (typeof sections)[number]['key'];
 
 /** Web Amministratore: organizzatori, eventi, categorie di evento, commissione e cruscotti. */
 export default function AdminPage() {
-  const [active, setActive] = useState<(typeof sections)[number]['key']>('organizers');
+  const [active, setActive] = useState<Section>('organizers');
+  // L'organizzatore scelto dall'elenco degli eventi: si apre la sua pagina (UC-ADM-04, 5a).
+  const [organizer, setOrganizer] = useState<string | null>(null);
+  const content: Record<Section, ReactNode> = {
+    organizers: <AdminOrganizers key={organizer ?? 'tutti'} initialSelected={organizer} />,
+    events: (
+      <AdminEvents
+        onOpenOrganizer={(id) => {
+          setOrganizer(id);
+          setActive('organizers');
+        }}
+      />
+    ),
+    categories: <AdminCategories />,
+    commission: <AdminCommission />,
+    platform: <AdminPlatformReport />,
+    sales: <AdminSales />,
+  };
   return (
     <section className="workspace">
       <div className="section-heading">
@@ -38,7 +56,7 @@ export default function AdminPage() {
           </Button>
         ))}
       </nav>
-      {sections.find(({ key }) => key === active)?.content}
+      {content[active]}
     </section>
   );
 }

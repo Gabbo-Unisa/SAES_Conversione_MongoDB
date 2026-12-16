@@ -35,10 +35,10 @@ const ORGANIZERS_KEY = 'admin-organizers';
  * Gli organizzatori della piattaforma (UC-ADM-01): registrazione con il gestore, elenco con ricerca
  * per denominazione, modifica dei dati ed eventi pubblicati.
  */
-export function AdminOrganizers() {
+export function AdminOrganizers({ initialSelected = null }: { initialSelected?: string | null }) {
   const [draft, setDraft] = useState('');
   const [search, setSearch] = useState('');
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string | null>(initialSelected);
   const [registering, setRegistering] = useState(false);
   const [issued, setIssued] = useState<IssuedCredentials | null>(null);
   const list = useQuery({

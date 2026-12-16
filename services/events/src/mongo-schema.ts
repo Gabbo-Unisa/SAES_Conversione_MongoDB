@@ -127,6 +127,7 @@ export const eventsSchema: SchemaDefinition = {
           updatedAt: date,
         },
         {
+          draftConfiguration: { bsonType: ['object', 'null'] },
           saleChange: exact(
             {
               version: integer(1),

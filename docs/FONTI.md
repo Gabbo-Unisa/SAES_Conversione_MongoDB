@@ -498,3 +498,15 @@ I percorsi `services/booking/...` scritti nelle tabelle qui sopra non esistono p
 | `apps/organizer/src/{organizer-page.tsx,organizations.tsx,styles.css}` | nostri / EventFlow, modificati | Scheda «Pagina e biglietti» con anteprima |
 | `apps/storefront/app/organizers/[id]/*`, `apps/storefront/app/{catalog-api.ts,styles.css}`, `apps/storefront/app/events/[id]/page.tsx`, `apps/storefront/app/booking/{ticket-sheet,ticket-print}.tsx` | nostri / EventFlow, modificati | Pagina pubblica, link dal dettaglio dell'evento, modello applicato alla stampa |
 | `tests/events/organizer-page.integration.mjs`, `packages/event-contracts/tests/organizer-page.test.ts`, `apps/storefront/tests/ticket-sheet.test.mjs` | nostri | Regole, immagini, isolamento dei tenant, pulizia, contrasto del testo |
+
+### Passo 7d: completamenti Should e Could
+
+| File | Origine | Note |
+|---|---|---|
+| `services/events/src/events/{configuration,draft.service,draft.controller,view}.ts`, `services/events/src/{collections,mongo-schema}.ts`, `services/events/openapi.json` | EventFlow, modificati | Bozza parziale (`draftConfiguration`, rotta `draft-configuration`), luoghi con `sourceEventId` |
+| `services/events/src/events/announce.ts`, `packages/event-contracts/src/events.ts`, `services/tickets/src/{assigned-events,collections,mongo-schema,projections}.ts`, `services/tickets/openapi.json` | EventFlow, modificati | Nome del luogo nel messaggio e nell'area dello staff; elenco degli eventi dello staff con `$lookup` |
+| `services/identity/src/auth.ts` | EventFlow, modificato | Collegamento di Google solo dopo la password e la conferma |
+| `apps/storefront/app/{google-link.tsx,collega-google/page.tsx,identity-api.ts,accedi/page.tsx}` | nostri / EventFlow, modificati | Pagina di conferma del collegamento con Google, annullamento di Google |
+| `apps/storefront/app/booking/{seat-conflict.ts,seat-picker.tsx,ticket-quantities.tsx}`, `apps/storefront/app/{format.ts,sale-panel.tsx}` | nostri / EventFlow, modificati | Posti persi alla conferma, periodo di vendita per categoria |
+| `apps/organizer/src/{event-configuration,sales-statistics,admin-events,admin-organizers,admin,check-in,staff-area,app}.tsx` | EventFlow, modificati | Bozza incompleta, copia della mappa del luogo, tabella per periodo, link all'organizzatore, nome del luogo |
+| `tests/events/drafts.integration.mjs`, `tests/tickets/assignments.integration.mjs`, `tests/helpers/tickets-world.mjs`, `apps/storefront/tests/{seat-conflict,google-cancel,format}.test.mjs` | nostri | Bozza parziale, luoghi, assegnazioni oltre 200, posti persi, annullo e collegamento Google |

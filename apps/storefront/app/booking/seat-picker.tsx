@@ -20,6 +20,7 @@ import {
 } from './event-changes';
 import { formatPrice } from '../format';
 import { ActiveReservation } from './active-reservation';
+import { splitLostSeats } from './seat-conflict';
 import { SaleSeats } from './sale-seats';
 import { TicketQuantities } from './ticket-quantities';
 
@@ -118,6 +119,8 @@ function Selection({ sale, seen, api, buyer, live }: Props & { api: BuyerApi; bu
   const [mode, setMode] = useState<'seats' | 'quantities'>(sale.seatMap ? 'seats' : 'quantities');
   // I posti scelti, com'erano al momento della scelta.
   const [selected, setSelected] = useState<Sale['seats']>([]);
+  // I posti che altri hanno preso mentre si sceglieva (UC-ACQ-02, 5a).
+  const [lost, setLost] = useState<string[]>([]);
   const changes = [
     ...factChanges(accepted.event, sale.event),
     ...priceChanges(accepted.categories, sale.categories),
@@ -196,7 +199,13 @@ function Selection({ sale, seen, api, buyer, live }: Props & { api: BuyerApi; bu
         sessionStorage.removeItem(storageKey);
         setPending(null);
         // Se sono cambiati data, luogo o prezzi la scelta resta: basta confermare di nuovo.
-        if (!['EVENT_CHANGED', 'PRICE_CHANGED'].includes(error.problem.code)) setSelected([]);
+        if (error.problem.code === 'SEATS_UNAVAILABLE') {
+          // Si tolgono solo i posti persi: gli altri restano scelti.
+          const split = splitLostSeats(error.problem.fieldErrors?.['seatIds'], selected);
+          setSelected(split.kept);
+          setLost(split.lost);
+        } else if (!['EVENT_CHANGED', 'PRICE_CHANGED'].includes(error.problem.code))
+          setSelected([]);
       }
       void cache.invalidateQueries({ queryKey: ['sale', sale.id] });
       void reservations.refetch();
@@ -212,6 +221,7 @@ function Selection({ sale, seen, api, buyer, live }: Props & { api: BuyerApi; bu
   function select(id: string) {
     const seat = sale.seats.find(({ seatId }) => seatId === id);
     if (disabled || !seat || !selectable(seat)) return;
+    setLost([]);
     // Un posto che nel frattempo è stato preso da altri esce dalla scelta.
     const kept = selected.filter(({ seatId }) => chosenIds.includes(seatId));
     if (chosenIds.includes(id)) setSelected(kept.filter(({ seatId }) => seatId !== id));
@@ -276,6 +286,15 @@ function Selection({ sale, seen, api, buyer, live }: Props & { api: BuyerApi; bu
             : pending
               ? 'Nessuna risposta. Ripeti la richiesta salvata.'
               : 'Impossibile salvare la richiesta nel browser. Consenti a questo sito di salvare dati.'}
+        </Alert>
+      )}
+      {lost.length > 0 && (
+        <Alert>
+          {lost.length === 1
+            ? 'Questo posto non è più disponibile'
+            : 'Questi posti non sono più disponibili'}
+          : {lost.join('; ')}. {lost.length === 1 ? 'L’ho tolto' : 'Li ho tolti'} dalla scelta: gli
+          altri posti restano selezionati. Controlla la mappa aggiornata e prenota di nuovo.
         </Alert>
       )}
       {changes.length > 0 && !active && (

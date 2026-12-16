@@ -6,7 +6,11 @@ import type {
   SaleChangeRefusal,
   TicketTemplateInput,
 } from '@eventflow/event-contracts';
-import type { EventConfiguration, SeatLayout } from './events/configuration';
+import type {
+  EventConfiguration,
+  PartialEventConfiguration,
+  SeatLayout,
+} from './events/configuration';
 
 /** Copia locale degli organizzatori, aggiornata dai messaggi organizzatore.* di Identity. */
 export type OrganizerDocument = { _id: string; name: string; version: number; updatedAt: Date };
@@ -125,6 +129,11 @@ export type EventDocument = {
   categoryId: string | null;
   coverId: string | null;
   configuration: StoredConfiguration | null;
+  /**
+   * La bozza incompleta salvata dall'organizzatore (UC-EVT-01, 3a): i campi compilati finora, come
+   * nelle API. C'è solo mentre `configuration` manca; la pubblicazione richiede quella completa.
+   */
+  draftConfiguration?: PartialEventConfiguration | null;
   /** Cresce a ogni modifica: la pubblicazione vale solo per la revisione confermata. */
   revision: number;
   /** Versione dell'ultimo messaggio evento.* inviato agli altri servizi. */

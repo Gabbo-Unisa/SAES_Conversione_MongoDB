@@ -134,9 +134,14 @@ export function createAuth(config: IdentityConfig, db: Db, client: MongoClient) 
     },
     socialProviders: google,
     account: {
-      // Chi si è registrato con email e password e poi entra con Google (stessa email, verificata
-      // da Google) ritrova il suo account.
-      accountLinking: { enabled: true, trustedProviders: ['google'] },
+      // UC-ACC-03, flusso 5b: Google non si collega da solo a un account che esiste già (stessa
+      // email). Il cliente prima entra con la password di quell'account, poi conferma il
+      // collegamento (/link-social, dalla pagina «Collega Google»).
+      accountLinking: {
+        enabled: true,
+        trustedProviders: ['google'],
+        disableImplicitLinking: true,
+      },
     },
     user: {
       additionalFields: {
