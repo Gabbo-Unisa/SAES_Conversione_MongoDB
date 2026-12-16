@@ -67,6 +67,8 @@ export class ReviewsMessages {
       throw invalid('Ingresso registrato');
     const { ticketId, eventId, customerId, enteredAt } = parsed.data;
     return this.once(message, async (session) => {
+      // Un messaggio del formato di prima non dice chi ha comprato il biglietto: non si può usare.
+      if (!customerId) return;
       const { attendances } = collections(this.db);
       // Un biglietto entra una volta sola: un secondo annuncio è una ripetizione.
       if (await attendances.findOne({ _id: ticketId }, { session })) return;

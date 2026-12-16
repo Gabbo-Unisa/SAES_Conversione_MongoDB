@@ -95,7 +95,12 @@ function Mine({ api, id }: { api: BuyerApi; id: string }) {
       ),
   });
   if (mine.isPending) return <p role="status">Controllo se puoi recensire…</p>;
-  if (mine.isError) return null;
+  if (mine.isError)
+    return (
+      <p className="muted" role="status">
+        Non riesco a controllare se puoi recensire questo evento. Riprova più tardi.
+      </p>
+    );
   const { review, canReview, reason } = mine.data;
   if (review)
     return (

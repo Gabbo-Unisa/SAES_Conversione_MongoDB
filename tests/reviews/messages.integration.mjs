@@ -66,16 +66,25 @@ test('lo stesso ingresso arrivato due volte vale uno; due biglietti dello stesso
 test('messaggi non previsti o non validi sono scartati senza ritentare', async () => {
   const event = await service.published();
   const entry = service.entered(event, 'cliente-j');
-  // Senza il cliente (messaggio del vecchio formato) o con campi in più.
-  const { customerId, ...withoutCustomer } = entry.data;
-  assert.ok(customerId);
-  for (const data of [withoutCustomer, { ...entry.data, extra: 1 }])
+  // Con campi in più, o con il cliente scritto male.
+  for (const data of [
+    { ...entry.data, extra: 1 },
+    { ...entry.data, customerId: '' },
+  ])
     await assert.rejects(
       service.messages.handle(
         message('tickets', 'ingresso.registrato', entry.aggregateId, 1, data),
       ),
       PermanentMessageError,
     );
+  // Un messaggio del formato di prima (senza il cliente) è accettato ma non ha effetto: Analytics lo
+  // conta come sempre, Review non può sapere di chi è il biglietto.
+  const { customerId, ...withoutCustomer } = entry.data;
+  assert.ok(customerId);
+  await service.messages.handle(
+    message('tickets', 'ingresso.registrato', entry.aggregateId, 1, withoutCustomer),
+  );
+  assert.equal(await service.data.attendances.countDocuments({ eventId: event.id }), 0);
   // Review non si occupa di ordini, pagamenti o prenotazioni.
   for (const [producer, type] of [
     ['orders', 'ordine.completato'],
