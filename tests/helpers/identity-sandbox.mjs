@@ -121,6 +121,11 @@ try {
     IDENTITY_INTERNAL_URL: `${origin}/api/v1/identity`,
     DEMO_USERS_FILE: join(work, 'demo-users.json'),
     ADMIN_CREDENTIALS_FILE: join(work, 'admin.json'),
+    // Un secondo nome del sito, e un client Google finto: i test leggono solo l'indirizzo a cui
+    // Google rimanderebbe, senza mai chiamare Google.
+    PUBLIC_ORIGINS: `${process.env.PUBLIC_ORIGIN},${new URL(process.env.PUBLIC_ORIGIN).protocol}//localhost:18999`,
+    GOOGLE_CLIENT_ID: 'client-di-prova',
+    GOOGLE_CLIENT_SECRET: 'segreto-di-prova',
   };
   delete env.MONGO_ROOT_PASSWORD;
   const seeded = await exited(run(['services/identity/dist/seed.js'], env));

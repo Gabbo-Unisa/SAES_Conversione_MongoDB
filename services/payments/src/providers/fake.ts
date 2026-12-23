@@ -10,8 +10,8 @@ import {
 } from './provider';
 
 type Operation = 'create' | 'retrieve' | 'cancel';
-/** Quanto dura l'«elaborazione lunga»: più dell'attesa massima, così si vede un esito tardivo. */
-const PROCESSING_MS = 3 * 60_000;
+/** Quanto dura l'«elaborazione lunga»: più dell'attesa massima (10 minuti), così si vede un esito tardivo. */
+const PROCESSING_MS = 11 * 60_000;
 
 type Fault = { delayMs?: number; loseResponse?: boolean; failBefore?: boolean };
 export type FakeOutcome = 'success' | 'decline' | 'processing';

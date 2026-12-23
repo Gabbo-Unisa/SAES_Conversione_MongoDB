@@ -163,7 +163,12 @@ export class IdentityClient {
   }
 
   /** Chiude la sessione su Identity. Restituisce i cookie (scaduti) da rimandare al browser. */
-  async signOut(cookieName: string, sessionToken: string): Promise<string[]> {
+  async signOut(
+    cookieName: string,
+    sessionToken: string,
+    // L'origine della richiesta del browser, già controllata dal CSRF: Identity deve fidarsene.
+    origin = this.config.PUBLIC_ORIGIN,
+  ): Promise<string[]> {
     this.cache.delete(digest(sessionToken));
     try {
       const response = await guardedFetch(
@@ -172,7 +177,7 @@ export class IdentityClient {
           method: 'POST',
           headers: {
             cookie: `${cookieName}=${sessionToken}`,
-            origin: this.config.PUBLIC_ORIGIN,
+            origin,
             'content-type': 'application/json',
           },
           body: '{}',

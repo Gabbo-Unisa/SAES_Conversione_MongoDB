@@ -112,7 +112,11 @@ export class OrderMessages {
           this.db,
           session,
           current,
-          accepted ? 'TEMPO_SCADUTO' : 'PAGAMENTO_RIFIUTATO',
+          accepted
+            ? 'TEMPO_SCADUTO'
+            : payment.notStarted
+              ? 'PAGAMENTO_NON_AVVIATO'
+              : 'PAGAMENTO_RIFIUTATO',
           now,
         );
       // Pagamento riuscito per un ordine che non si può più consegnare: si registra per la verifica.

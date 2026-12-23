@@ -562,14 +562,16 @@ Ogni passo si può ripetere. Se la richiesta si interrompe a metà, la stessa ri
 dove si era fermata; se nessuno la rifà, la prenotazione scade da sola.
 
 **Due scadenze diverse.** La prenotazione dura 10 minuti e quella scadenza non cambia mai. Quando
-parte il pagamento c'è un secondo limite: 2 minuti per avere l'esito. In quel tempo i posti restano
-riservati anche se i 10 minuti finiscono. Il cliente può pagare nei primi 1:45.
+parte il pagamento c'è un secondo limite: 10 minuti per avere l'esito (all'inizio erano 2). In quel
+tempo i posti restano riservati anche se i 10 minuti della prenotazione finiscono. Il cliente può pagare
+nei primi 9:45.
 
 | Cosa succede | Ordine | Prenotazione |
 |---|---|---|
 | Pagamento rifiutato, 10 minuti non ancora passati | Annullato | torna Attiva con la stessa scadenza: si riprova con un ordine nuovo |
 | Pagamento rifiutato, 10 minuti passati | Annullato | Scaduta, posti liberi |
-| Nessun esito in 2 minuti | Annullato | Scaduta, posti liberi |
+| Il provider non apre il pagamento entro 8 secondi | Annullato (`PAGAMENTO_NON_AVVIATO`) | torna Attiva con la stessa scadenza |
+| Nessun esito in 10 minuti | Annullato | Scaduta, posti liberi |
 | Esito positivo dopo l'annullamento | resta Annullato | resta Scaduta; il pagamento si registra in `late_payments` |
 
 **Chi decide tra «venduta» e «scaduta».** Decide il documento della prenotazione: il suo stato cambia
@@ -591,7 +593,7 @@ gli stessi posti.
 |---|---|---|
 | `RESERVATION_MINUTES` | 10 | durata della prenotazione |
 | `MAX_TICKETS_PER_RESERVATION` | 4 | biglietti per prenotazione, contando tutte le categorie |
-| `PAYMENT_WAIT_SECONDS` | 120 | attesa dell'esito del pagamento: per quanto i posti restano riservati |
+| `PAYMENT_WAIT_SECONDS` | 600 | attesa dell'esito del pagamento: per quanto i posti restano riservati |
 | `COMMISSION_PERCENT` | 5 | aliquota iniziale della commissione: conta solo al primo avvio, poi la cambia l'amministratore dal sito |
 
 **Payment.** C'è un solo tentativo per ordine. Lo stato vero è quello del provider: le notifiche di
@@ -631,7 +633,7 @@ corretti, quelli dei servizi con un test ciascuno:
 - *Pagato ma senza biglietti.* Un pagamento dell'ultimo secondo poteva arrivare a posti già liberati.
   Ora si può pagare fino a 15 secondi prima che i posti tornino liberi (`PAYMENT_CLOSING_MARGIN_MS` in
   Order). In quei 15 secondi Payment chiude il pagamento presso il provider e l'ultimo esito ha il
-  tempo di arrivare. I 2 minuti della traccia non cambiano.
+  tempo di arrivare. Il tempo massimo di attesa non cambia.
 - *Rifiuto annunciato troppo presto.* Se Stripe non riesce a chiudere un pagamento rifiutato, non si
   annuncia nessun esito finché la chiusura non è certa.
 - *Ordini fermi «In attesa» per sempre.* Se Order si ferma a metà, ogni 30 secondi un controllo
@@ -965,3 +967,39 @@ partiti da quelli disegnati nell'altra sessione e aggiornati (Review, PWA, Circu
 perché il solo scambio di testo romperebbe pacchetti e dati già creati. Le risposte 204 alle
 eliminazioni (due indirizzi): l'assegnazione dello staff restituisce l'elenco aggiornato e la pagina lo
 usa, quindi il cambio tocca anche gateway e pagine.
+
+## Modifiche proposte dal collega (23/12)
+
+Salvatore ha proposto quattro modifiche con una patch, per allineare il codice alle versioni nuove dei
+documenti (Requirements Document v4 e Architecture Document v6, che in questa cartella non ci sono).
+Sono state controllate, applicate e completate.
+
+**1. Recupero di un ingresso.** Se la risposta si perde, l'addetto ripete la richiesta e ritrova
+l'esito. Ora vale solo se è ancora attivo e assegnato all'evento: chi è stato revocato non legge più
+nulla. Aggiunto rispetto alla patch: il controllo che l'addetto sia attivo, perché le assegnazioni degli
+eventi conclusi restano anche dopo la disattivazione.
+
+**2. Attesa del pagamento da 2 a 10 minuti.** Con Stripe il cliente deve scrivere la carta e a volte
+confermare con la banca: 1 minuto e 45 era poco. È un parametro (`PAYMENT_WAIT_SECONDS`) e la traccia
+non dà un numero. Il prezzo da pagare: chi avvia il pagamento all'ultimo momento e poi non paga tiene
+fermi i posti fino a 20 minuti in tutto. Aggiunto: l'«elaborazione lunga» del pagamento simulato passa da
+3 a 11 minuti, altrimenti finiva prima del limite e non mostrava più un esito tardivo.
+
+**3. Più nomi per il sito.** `PUBLIC_ORIGINS` elenca gli indirizzi ammessi in BFF e Identity. Aggiunto:
+il gateway rimandava comunque ogni altro nome a `SITE_URL`, e Docker Compose non passava la variabile.
+
+**4. Pagamento non avviato.** Se il provider non apre il pagamento entro 8 secondi l'ordine si annulla
+e la prenotazione torna Attiva. Prima restava in attesa fino al limite. Provando con Stripe
+irraggiungibile la patch impiegava 21,5 secondi, perciò sono stati corretti due punti:
+
+- il limite di 8 secondi della libreria di Stripe partiva solo a connessione aperta. Ora vale per tutta
+  la richiesta, e la creazione usa solo il tempo che resta contando anche la coda;
+- le cinque corsie ripartivano insieme, quindi un pagamento arrivato un attimo dopo aspettava quello
+  lento, anche con il metodo simulato. Ora sono indipendenti.
+
+Risultato: 8,4 secondi da solo, da 8,4 a 9,2 con otto acquisti insieme; un pagamento simulato nello stesso
+momento si completa in 2,1 secondi. Il circuito verso il provider usa la stessa regola degli altri (5
+guasti, 10 secondi) e non 3 guasti come nella patch.
+
+**Da provare a mano.** Il ritorno da Google con più nomi (serve il client di Google vero) e un pagamento
+con le chiavi di prova di Stripe, perché è cambiato il modo in cui la libreria apre le connessioni.

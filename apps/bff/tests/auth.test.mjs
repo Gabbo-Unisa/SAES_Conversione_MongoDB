@@ -35,6 +35,27 @@ test('configuration forbids cleartext nonlocal identity and production origins',
   assert.throws(() => readAuthConfig({ ...config, NODE_ENV: 'production' }));
   assert.throws(() => readAuthConfig({ ...config, PUBLIC_ORIGIN: 'http://127.0.0.1:18000/extra' }));
 });
+test('every public name is a valid origin, and only those', () => {
+  const names = {
+    ...config,
+    PUBLIC_ORIGINS: 'http://127.0.0.1:18000, http://localhost:18000',
+  };
+  const read = readAuthConfig(names);
+  assert.deepEqual(read.PUBLIC_ORIGINS, ['http://127.0.0.1:18000', 'http://localhost:18000']);
+  assert.deepEqual(readAuthConfig(config).PUBLIC_ORIGINS, [config.PUBLIC_ORIGIN]);
+  assert.throws(() => readAuthConfig({ ...config, PUBLIC_ORIGINS: 'http://localhost:18000/x' }));
+  assert.throws(() => readAuthConfig({ ...config, PUBLIC_ORIGINS: 'https://localhost:18000' }));
+  assert.throws(() => readAuthConfig({ ...config, PUBLIC_ORIGINS: 'http://saes.test' }));
+  const service = new AuthService(read, null, null);
+  const token = 'a'.repeat(43);
+  const request = (origin) => ({ header: (name) => ({ origin, 'x-csrf-token': token })[name] });
+  assert.doesNotThrow(() => service.assertCsrf(request('http://localhost:18000'), token));
+  assert.throws(
+    () => service.assertCsrf(request('http://localhost:18001'), token),
+    (error) => error.getStatus() === 403,
+  );
+});
+
 test('mutations require both the session token and exact Origin', () => {
   const service = new AuthService(readAuthConfig(config), null, null);
   const token = 'a'.repeat(43);

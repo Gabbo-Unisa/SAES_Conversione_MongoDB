@@ -144,6 +144,10 @@ Il client è la "carta d'identità" del nostro sito presso Google.
    https://parole-a-caso.trycloudflare.com/api/v1/identity/callback/google
    ```
 
+   Per usare più indirizzi **insieme** elenca anche gli altri in `PUBLIC_ORIGINS`
+   (`docs/DEPLOY.md`, «Più indirizzi per lo stesso sito»): Google rimanda a quello da cui è partito
+   il cliente, quindi va aggiunto un URI per ognuno.
+
    Regole di Google:
    - ci vuole `https://`, tranne che per `localhost`;
    - gli indirizzi IP non sono ammessi: `http://192.168.1.38:8080` non funziona.

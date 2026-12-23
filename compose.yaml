@@ -72,6 +72,8 @@ services:
     command: ['node', 'scripts/deploy/secrets.mjs']
     environment:
       SITE_URL: ${SITE_URL:-http://localhost:8080}
+      # Facoltativa: altri indirizzi da cui si usa il sito, separati da virgole (docs/DEPLOY.md).
+      PUBLIC_ORIGINS: ${PUBLIC_ORIGINS:-}
       # Facoltativa: email del primo amministratore (predefinita admin@saes-ops.test).
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}
       # Facoltative: accesso con Google e pagamenti con Stripe in modalità test (docs/DEPLOY.md).
@@ -291,7 +293,7 @@ services:
       HEALTH_PORT: '4002'
       RESERVATION_MINUTES: ${RESERVATION_MINUTES:-10}
       MAX_TICKETS_PER_RESERVATION: ${MAX_TICKETS_PER_RESERVATION:-4}
-      PAYMENT_WAIT_SECONDS: ${PAYMENT_WAIT_SECONDS:-120}
+      PAYMENT_WAIT_SECONDS: ${PAYMENT_WAIT_SECONDS:-600}
 
   # Order: ordini, commissione della piattaforma e regia dell'acquisto. COMMISSION_PERCENT è solo
   # l'aliquota iniziale (di base 5): conta al primo avvio, poi la cambia l'amministratore dal sito.

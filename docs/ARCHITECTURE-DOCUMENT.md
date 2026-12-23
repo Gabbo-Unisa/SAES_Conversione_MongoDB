@@ -43,7 +43,7 @@ ma i tentativi sono distanziati dall'attesa, non si consumano tutti insieme.
 Half-Open. Dopo 5 guasti di fila (errore di rete, timeout, risposta 5xx) il circuito si apre e le
 chiamate falliscono subito; dopo 10 secondi ne passa una di prova; se riesce il circuito si chiude.
 I rifiuti 4xx sono risposte valide e non contano come guasti. Lo usano Order (verso Reservation e
-Payment), Notification (verso Order, Reservation e Identity) e il gateway (verso ogni servizio, uno
+Payment), Payment (verso il provider di pagamento), Notification (verso Order, Reservation e Identity) e il gateway (verso ogni servizio, uno
 per servizio). Quando è aperto, il gateway e Order rispondono subito 503 con un messaggio chiaro. Un 503 risposto da
 un servizio non conta come guasto (è vivo e dice che dipende da altro che non funziona, per esempio
 Order quando Reservation è fermo). Limite noto: il gateway ha un circuito per servizio, non per rotta,
@@ -51,6 +51,17 @@ quindi un servizio che risponde 500 su una sola rotta può chiudere anche le alt
 circuito di Identity è lo stesso della lettura della sessione, quindi, se si apre, tutte le richieste
 autenticate ricevono 503.
 Lo stato è per copia del servizio. I numeri 5 e 10 secondi sono valori iniziali, non misurati.
+
+**Provider di pagamento fermo.** Se il provider non apre il pagamento entro 8 secondi, Payment annuncia
+un esito negativo con `notStarted`: Order annulla l'ordine (`PAGAMENTO_NON_AVVIATO`) e la prenotazione
+torna Attiva con la sua scadenza (UC-ACQ-03, eccezione 6b). Nessun addebito è possibile, perché il
+cliente riceve i dati per pagare solo dopo la creazione. Cinque corsie indipendenti controllano i
+tentativi: un provider lento non ferma chi paga con un altro metodo.
+
+**Più nomi per lo stesso sito.** Il sito può rispondere a più indirizzi, per esempio uno per macchina:
+`PUBLIC_ORIGINS` li elenca e gateway, BFF e Identity accettano solo quelli. Il primo resta il principale:
+è l'emittente dei token e compare nei link delle email. La sessione vale solo per il nome da cui si è
+entrati, quindi chi cambia nome rifà l'accesso.
 
 **Messaggi e non chiamate tra Event e Reservation.** La pubblicazione e le modifiche di una vendita
 viaggiano con messaggi `vendita.*` e la risposta di Reservation torna con un altro messaggio: così
@@ -63,7 +74,7 @@ Event non resta bloccato se Reservation è fermo.
 - Regole che il codice garantisce con un test dedicato: niente vendite oltre la capienza (controllo e
   riserva in un'unica operazione), un solo ingresso per biglietto anche con scansioni simultanee,
   una sola prenotazione attiva per cliente ed evento, rilascio dei posti una sola volta.
-- Parametri: prenotazione 10 minuti, massimo 4 biglietti, attesa dell'esito del pagamento 2 minuti,
+- Parametri: prenotazione 10 minuti, massimo 4 biglietti, attesa dell'esito del pagamento 10 minuti,
   commissione iniziale 5%, apertura dei varchi 120 minuti prima.
 
 ## 4. Interfacce
@@ -99,6 +110,7 @@ nessuno è stato misurato:** vanno decisi e poi provati.
 | Tempo massimo per mostrare l'esito al varco (UC-ACS-02, UC-ACS-03) | DA DECIDERE | Non misurato |
 | Picco di richieste all'apertura delle vendite | DA DECIDERE | Il test di concorrenza prova la correttezza (nessuna vendita oltre la capienza), non il carico |
 | Guasto di un servizio | Il Circuit Breaker risponde 503 subito; i messaggi si ritentano | Provato con test unitari e sul gateway con Event fermato (503 in 5 ms dalla sesta richiesta, ripresa dopo il riavvio); Order e Notification: solo test unitari |
+| Provider di pagamento irraggiungibile | Il cliente sa entro 10 secondi che il pagamento non è partito | Misurato il 23/12 con Stripe irraggiungibile: 8,4 secondi da solo, da 8,4 a 9,2 con otto acquisti insieme, fino all'ordine annullato e alla prenotazione di nuovo Attiva. Un pagamento simulato nello stesso momento si completa in 2,1 secondi |
 | Richieste concorrenti sullo stesso posto o biglietto | Una sola riesce | Provato (test di concorrenza e dei varchi) |
 | Accesso ai dati di un altro organizzatore | Rifiutato | Provato (test di isolamento tra organizzatori) |
 

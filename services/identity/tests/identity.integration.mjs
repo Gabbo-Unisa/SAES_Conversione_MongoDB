@@ -3,6 +3,7 @@
  *   docker compose run --rm test-identity
  */
 import assert from 'node:assert/strict';
+import { request as httpRequest } from 'node:http';
 import { before, test } from 'node:test';
 import { MongoClient } from 'mongodb';
 import { routeIdentityRequests, TokenVerifier } from '@eventflow/service-runtime';
@@ -49,6 +50,49 @@ test('registrazione: si entra subito, email in minuscolo, nome e cognome nel tok
   assert.equal(user.familyName, 'Bianchi');
   const header = JSON.parse(Buffer.from(token.split('.')[0], 'base64url').toString());
   assert.equal(header.alg, 'RS256');
+});
+
+/** Chiede l'accesso con Google come fa il browser, con il nome del sito indicato (header Host). */
+function askGoogle(host, origin, cookie) {
+  return new Promise((done, fail) => {
+    const call = httpRequest(
+      `${process.env.IDENTITY_URL}/api/v1/identity/sign-in/social`,
+      {
+        method: 'POST',
+        headers: {
+          host,
+          origin,
+          'content-type': 'application/json',
+          'x-real-ip': randomIp(),
+          ...(cookie ? { cookie } : {}),
+        },
+      },
+      async (response) => {
+        let text = '';
+        for await (const chunk of response) text += chunk;
+        done({ status: response.statusCode, body: JSON.parse(text) });
+      },
+    );
+    call.once('error', fail);
+    call.end(JSON.stringify({ provider: 'google', callbackURL: '/', disableRedirect: true }));
+  });
+}
+
+test('UC-ACC-03: Google rimanda al nome da cui è partito il cliente, se è tra quelli ammessi', async () => {
+  const [main, second] = process.env.PUBLIC_ORIGINS.split(',');
+  const returnTo = ({ body }) => new URL(new URL(body.url).searchParams.get('redirect_uri'));
+  for (const origin of [main, second]) {
+    const asked = await askGoogle(new URL(origin).host, origin);
+    assert.equal(asked.status, 200, JSON.stringify(asked.body));
+    assert.equal(returnTo(asked).href, `${origin}/api/v1/identity/callback/google`);
+  }
+  // Un nome sconosciuto non finisce mai nell'indirizzo di ritorno: vale quello principale.
+  const forged = await askGoogle('evil.test', second);
+  assert.equal(returnTo(forged).origin, main);
+  // Con una sessione aperta, la richiesta vale da tutti i nomi del sito ma non da un sito estraneo.
+  const { cookie } = await signUp({ email: uniqueEmail('origini') });
+  assert.equal((await askGoogle(new URL(second).host, second, cookie)).status, 200);
+  assert.equal((await askGoogle(new URL(main).host, 'https://evil.test', cookie)).status, 403);
 });
 
 test('registrazione: nessuno si dà da solo un ruolo o l’email verificata', async () => {

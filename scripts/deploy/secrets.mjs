@@ -16,11 +16,26 @@ import { randomBytes } from 'node:crypto';
 import { chownSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 
 const directory = process.env.CONFIG_DIR ?? '/config';
-const site = new URL(process.env.SITE_URL || 'http://localhost:8080');
-if (!['http:', 'https:'].includes(site.protocol) || site.pathname !== '/' || site.search)
-  throw new Error('SITE_URL deve essere un indirizzo come http://nome-server:8080, senza percorso');
+function siteAddress(name, value) {
+  const url = new URL(value);
+  if (!['http:', 'https:'].includes(url.protocol) || url.pathname !== '/' || url.search)
+    throw new Error(`${name}: serve un indirizzo come http://nome-server:8080, senza percorso`);
+  return url;
+}
+const site = siteAddress('SITE_URL', process.env.SITE_URL || 'http://localhost:8080');
 const origin = site.origin;
-const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(site.hostname);
+// Tutti gli indirizzi da cui si usa il sito: SITE_URL, che resta il principale, più gli altri.
+const sites = [
+  site,
+  ...(process.env.PUBLIC_ORIGINS ?? '')
+    .split(',')
+    .map((value) => value.trim())
+    .filter(Boolean)
+    .map((value) => siteAddress('PUBLIC_ORIGINS', value)),
+];
+if (sites.some(({ protocol }) => protocol !== site.protocol))
+  throw new Error('PUBLIC_ORIGINS deve usare lo stesso protocollo di SITE_URL (http o https)');
+const isLoopback = ({ hostname }) => ['localhost', '127.0.0.1', '[::1]'].includes(hostname);
 
 const hex = (bytes) => randomBytes(bytes).toString('hex');
 const generators = {
@@ -121,11 +136,13 @@ const services = {
   // gateway: quell'indirizzo è anche l'emittente dei token. Dentro la rete dei container i servizi
   // raggiungono Identity all'indirizzo interno.
   PUBLIC_ORIGIN: origin,
+  PUBLIC_ORIGINS: [...new Set(sites.map((url) => url.origin))].join(','),
   IDENTITY_ISSUER: `${origin}/api/v1/identity`,
   IDENTITY_INTERNAL_URL: 'http://identity:4005/api/v1/identity',
   IDENTITY_URL: 'http://identity:4005',
   // HTTP semplice fuori da localhost: va bene solo in una rete di laboratorio.
-  ALLOW_INSECURE_HTTP: site.protocol === 'http:' && !loopback ? 'true' : 'false',
+  ALLOW_INSECURE_HTTP:
+    site.protocol === 'http:' && !sites.every((url) => isLoopback(url)) ? 'true' : 'false',
   DEPLOY_MODE: 'compose',
   DEMO_USERS_FILE: `${directory}/demo-users.json`,
   // Email e password temporanea del primo amministratore (Identity, al primo avvio).

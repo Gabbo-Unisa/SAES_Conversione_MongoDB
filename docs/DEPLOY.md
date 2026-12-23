@@ -90,8 +90,25 @@ echo "SITE_URL=http://192.168.1.50:8080" > .env
 - Vale anche sul tuo PC con Docker Desktop: con l'IP del PC nella rete locale (`ipconfig`, voce
   "Indirizzo IPv4") i colleghi collegati alla stessa rete aprono il sito da quell'indirizzo.
 - Se qualcuno apre il sito da un altro indirizzo (per esempio `localhost`), il gateway lo rimanda
-  a `SITE_URL`. Senza questo rimando il cookie di sessione resterebbe su un indirizzo e il
+  a `SITE_URL`, a meno che l'indirizzo sia in `PUBLIC_ORIGINS` (sotto). Senza questo rimando il cookie di sessione resterebbe su un indirizzo e il
   ritorno da Google arriverebbe sull'altro.
+
+### Più indirizzi per lo stesso sito
+
+Con `PUBLIC_ORIGINS` il sito si usa per intero anche da altri indirizzi, per esempio uno per macchina.
+`SITE_URL` resta il principale: è quello dei link nelle email. Nel file `.env`:
+
+```bash
+SITE_URL=http://192.168.1.50:8080
+PUBLIC_ORIGINS=http://192.168.1.51:8080,http://localhost:8080
+```
+
+- `SITE_URL` è l'indirizzo principale, come sopra.
+- `PUBLIC_ORIGINS` elenca gli altri, separati da virgole, senza percorso. Devono cominciare tutti
+  come `SITE_URL`: o tutti `http://` o tutti `https://`.
+- Dopo la modifica serve `docker compose up -d --force-recreate`.
+- La sessione vale per l'indirizzo da cui si è entrati: passando a un altro si rifà l'accesso.
+- Per l'accesso con Google va registrato un indirizzo di ritorno per ognuno (`docs/GOOGLE.md`).
 
 ### Se cambi rete (PC con Docker Desktop)
 

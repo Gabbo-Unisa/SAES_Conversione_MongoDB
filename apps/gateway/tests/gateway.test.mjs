@@ -103,20 +103,28 @@ test('gateway sends pages opened from another address to the official site addre
   try {
     await new Promise((done) => upstream.listen(0, '127.0.0.1', done));
     const target = `http://127.0.0.1:${upstream.address().port}`;
-    gateway = createGateway({ storefront: target, canonicalOrigin: 'http://192.0.2.10:8080' });
+    gateway = createGateway({
+      storefront: target,
+      canonicalOrigin: 'http://192.0.2.10:8080',
+      otherOrigins: ['http://192.0.2.11:8080'],
+    });
     await new Promise((done) => gateway.listen(0, '127.0.0.1', done));
     const origin = `http://127.0.0.1:${gateway.address().port}`;
     const moved = await fetch(origin + '/orders?x=1', { redirect: 'manual' });
     assert.equal(moved.status, 302);
     assert.equal(moved.headers.get('location'), 'http://192.0.2.10:8080/orders?x=1');
     // fetch non permette di cambiare l'header Host: qui serve node:http.
-    const status = await new Promise((done, fail) =>
-      get(origin + '/', { headers: { host: '192.0.2.10:8080' } }, (response) => {
-        response.resume();
-        done(response.statusCode);
-      }).once('error', fail),
-    );
-    assert.equal(status, 200);
+    const statusFrom = (host) =>
+      new Promise((done, fail) =>
+        get(origin + '/', { headers: { host } }, (response) => {
+          response.resume();
+          done(response.statusCode);
+        }).once('error', fail),
+      );
+    assert.equal(await statusFrom('192.0.2.10:8080'), 200);
+    // Un altro nome ufficiale del sito non viene rimandato; uno sconosciuto sì.
+    assert.equal(await statusFrom('192.0.2.11:8080'), 200);
+    assert.equal(await statusFrom('192.0.2.12:8080'), 302);
     assert.equal((await fetch(origin + '/health/ready')).status, 200);
   } finally {
     for (const server of [gateway, upstream])

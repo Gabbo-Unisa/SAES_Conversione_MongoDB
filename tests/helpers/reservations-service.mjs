@@ -225,7 +225,7 @@ export async function reservationsService({
           {
             $set: {
               'payment.deadline': deadline,
-              'payment.startedAt': new Date(+deadline - 120_000),
+              'payment.startedAt': new Date(+deadline - 600_000),
             },
           },
         ),

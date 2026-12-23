@@ -51,6 +51,8 @@ export const paymentOutcomeSchema = z.strictObject({
   amountMinor: orderTotalSchema,
   currency: eventCurrencySchema,
   verifiedAt: z.iso.datetime(),
+  /** Il provider non ha creato il pagamento in tempo: nessun addebito, il cliente può riprovare. */
+  notStarted: z.literal(true).exactOptional(),
 });
 export type PaymentOutcome = z.infer<typeof paymentOutcomeSchema>;
 

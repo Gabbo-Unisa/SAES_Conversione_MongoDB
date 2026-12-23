@@ -1,15 +1,20 @@
+import { setTimeout as sleep } from 'node:timers/promises';
 import type { OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import type { ProcessAttempt } from './attempts/process';
 import type { ProcessWebhooks } from './webhooks/process';
 
-const MAX_ATTEMPTS_PER_PASS = 20;
+/** Quanti tentativi si controllano insieme. */
+const PARALLEL_CHECKS = 5;
 const INTERVAL_MS = 1_000;
 
-/** Ogni secondo elabora le notifiche ricevute e i tentativi da ricontrollare. */
+/**
+ * Elabora le notifiche ricevute e i tentativi da ricontrollare. Le corsie sono indipendenti: chi
+ * aspetta un provider lento non tiene fermi gli altri pagamenti, nemmeno quelli arrivati dopo. Una
+ * corsia senza nulla da fare guarda di nuovo dopo un secondo.
+ */
 export class Reconciler implements OnModuleInit, OnModuleDestroy {
-  private stopped = true;
-  private timer: NodeJS.Timeout | undefined;
-  private running: Promise<void> = Promise.resolve();
+  private running: AbortController | undefined;
+  private lanes: Promise<unknown> = Promise.resolve();
   constructor(
     private readonly attempts: ProcessAttempt,
     private readonly webhooks: ProcessWebhooks,
@@ -19,31 +24,36 @@ export class Reconciler implements OnModuleInit, OnModuleDestroy {
     this.start();
   }
   start() {
-    if (!this.stopped) return;
-    this.stopped = false;
-    this.schedule(0);
+    if (this.running) return;
+    const { signal } = (this.running = new AbortController());
+    this.lanes = Promise.all([
+      this.lane(signal, async () => {
+        await this.webhooks.run();
+        return false;
+      }),
+      // Ogni tentativo è di una sola corsia alla volta: run lo prenota in modo indivisibile.
+      ...Array.from({ length: PARALLEL_CHECKS }, () =>
+        this.lane(signal, () => this.attempts.run()),
+      ),
+    ]);
   }
-  private schedule(delay: number) {
-    if (!this.stopped)
-      this.timer = setTimeout(() => {
-        this.running = this.tick();
-      }, delay);
-  }
-  private async tick() {
-    try {
-      await this.webhooks.run();
-      for (let i = 0; i < MAX_ATTEMPTS_PER_PASS && !this.stopped; i++)
-        if (!(await this.attempts.run())) break;
-    } catch {
-      console.warn(JSON.stringify({ kind: 'payment_reconciliation_unavailable' }));
-    } finally {
-      this.schedule(INTERVAL_MS);
+  /** Ripete `work` finché c'è altro da fare, poi aspetta il prossimo giro. */
+  private async lane(signal: AbortSignal, work: () => Promise<boolean>) {
+    while (!signal.aborted) {
+      let more = false;
+      try {
+        more = await work();
+      } catch {
+        console.warn(JSON.stringify({ kind: 'payment_reconciliation_unavailable' }));
+      }
+      if (!more) await sleep(INTERVAL_MS, undefined, { signal }).catch(() => undefined);
     }
   }
+  /** Non prende altro lavoro e aspetta le corsie che stanno finendo il loro. */
   async stop() {
-    this.stopped = true;
-    clearTimeout(this.timer);
-    await this.running;
+    this.running?.abort();
+    this.running = undefined;
+    await this.lanes;
   }
   async onModuleDestroy() {
     await this.stop();

@@ -260,6 +260,30 @@ test('la revoca vale da subito: nessun ingresso registrato dopo la revoca', asyn
   );
 });
 
+test('l’esito di un ingresso si recupera solo finché si è assegnati e attivi', async () => {
+  const { organizerId, eventId, person, ticket } = await scene();
+  const sent = request(eventId, ticket.credential);
+  assert.equal((await w.checkIn.register(person.actor, sent)).recovered, false);
+
+  // Risposta persa: la stessa richiesta ritrova l'esito, anche a varchi ormai chiusi.
+  await w.changeEvent(eventId, { startsIn: -300, lasts: 60 });
+  const again = await w.checkIn.register(person.actor, sent);
+  assert.deepEqual([again.result, again.recovered], ['ADMITTED', true]);
+
+  // Disattivato: l'assegnazione a un evento concluso resta nello storico, ma non basta.
+  await w.setActive(person, false);
+  await assert.rejects(w.checkIn.register(person.actor, sent), notAssigned);
+  await w.setActive(person, true);
+  await w.changeEvent(eventId, { startsIn: 30, lasts: 180 });
+  await w.assignments.assign(organizerId, eventId, person.userId, 'gestore');
+  assert.equal((await w.checkIn.register(person.actor, sent)).recovered, true);
+
+  // Revocato: niente recupero, e l'ingresso registrato resta com'era.
+  await w.assignments.unassign(organizerId, eventId, person.userId);
+  await assert.rejects(w.checkIn.register(person.actor, sent), notAssigned);
+  assert.equal((await tickets().findOne({ _id: ticket.id })).entry.requestId, sent.requestId);
+});
+
 test('finestra di ingresso: apertura inclusa, chiusura esclusa; stati automatici dell’evento', () => {
   const schedule = {
     startsAt: new Date('2027-06-01T19:00:00.000Z'),

@@ -29,7 +29,7 @@ gestore dell'organizzazione, addetto). Tutti i testi sono in italiano.
 | Scadenza della prenotazione | UC-ACQ-04 | Automatica: posti di nuovo in vendita una volta sola. Durante il pagamento i posti restano riservati per l'attesa dell'esito |
 | Mappa a settori: prima la mappa generale, poi quella del settore, poi il posto | UC-EVT-05, UC-ACQ-02 | Fino a 40 settori e 20.000 posti per sala; il settore compare nell'ordine e sul biglietto |
 | Sala ad anfiteatro come nella slide del corso | UC-EVT-05, UC-ACQ-02 | Un evento nuovo parte da questa sala: palco grigio curvo in alto, settori 100, 200 e 300 curvi attorno al palco, file curve, posti colorati per categoria (Premium, Standard, Economica, Accessibile). Nella mappa generale la forma del settore si illumina al passaggio del mouse e mostra i posti liberi; il clic apre la griglia dei posti del settore («PALCO», «Fila N»). Provato nel browser con l'evento «Spettacolo di prova a teatro» |
-| Pagamento simulato | UC-ACQ-03 | Ordine In attesa, poi Pagato (importo lordo, aliquota, commissione, ricavo netto) e Completato con i biglietti. Se è rifiutato la prenotazione torna Attiva e si riprova; se l'esito non arriva in 2 minuti l'ordine si annulla. Un esito positivo tardivo non riapre l'ordine e resta scritto da verificare |
+| Pagamento simulato | UC-ACQ-03 | Ordine In attesa, poi Pagato (importo lordo, aliquota, commissione, ricavo netto) e Completato con i biglietti. Se è rifiutato la prenotazione torna Attiva e si riprova; se l'esito non arriva in 10 minuti l'ordine si annulla. Se il provider non apre il pagamento entro 8 secondi il cliente legge subito «Il pagamento non è partito» e può riprovare. Un esito positivo tardivo non riapre l'ordine e resta scritto da verificare |
 | Biglietti gratuiti | UC-EVT-03, UC-ACQ-03 | Con totale 0 € non c'è pagamento: il cliente conferma e riceve subito i biglietti |
 | Biglietti senza posto numerato | UC-EVT-03, UC-ACQ-01 | Una categoria ha una quantità (da 1 a 50.000) oppure i suoi posti sulla mappa; un evento può avere categorie di tutti e due i tipi, o nessuna mappa. Reservation conta i biglietti con un contatore per categoria, aggiornato in un'unica operazione: mai oltre la quantità. Il biglietto dice «Posto non numerato». Ridurre la quantità sotto i biglietti già presi è rifiutato e si leggono i numeri |
 | Scelta del metodo di pagamento | UC-ACQ-03 | Il cliente sceglie il metodo prima di «Vai al pagamento»: il simulato c'è sempre, «Carta o PayPal» (Stripe) si aggiunge quando è configurato. Ogni tentativo ricorda il suo metodo; una richiesta ripetuta ritrova il tentativo di prima |
@@ -54,7 +54,7 @@ gestore dell'organizzazione, addetto). Tutti i testi sono in italiano.
 Regole della traccia già rispettate:
 
 - stati di prenotazione, posto, ordine e biglietto come nella traccia, controllati anche dal database;
-- prenotazione di 10 minuti, 4 biglietti, 2 minuti di attesa del pagamento: parametri in configurazione;
+- prenotazione di 10 minuti, 4 biglietti, 10 minuti di attesa del pagamento: parametri in configurazione;
 - una sola prenotazione attiva per cliente ed evento (indice unico);
 - richiesta ripetuta senza doppioni (chiave di idempotenza);
 - controllo della disponibilità e riserva dei posti in un'unica transazione: niente vendite oltre

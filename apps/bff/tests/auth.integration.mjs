@@ -139,6 +139,20 @@ test('sessione: solo i dati pubblici dell’utente, mai il token; CSRF richiesto
   assert.deepEqual(await replay.json(), { user: null });
 });
 
+test('da un altro nome del sito: le operazioni passano e l’uscita chiude davvero la sessione', async () => {
+  const second = config.PUBLIC_ORIGINS.find((name) => name !== origin);
+  assert.ok(second, 'manca il secondo nome del sito di prova');
+  const { cookie, session } = await login('owner');
+  const loggedOut = await call('/api/v1/auth/logout', {
+    cookie,
+    method: 'POST',
+    headers: { origin: second, 'x-csrf-token': session.csrfToken },
+  });
+  assert.equal(loggedOut.status, 200);
+  // Identity ha cancellato la sessione, non solo il BFF: il vecchio cookie non vale più neanche lì.
+  assert.equal((await identityRequest('/get-session', { cookie })).body, null);
+});
+
 test('profilo senza cognome: il BFF lo segnala e vede subito il cognome salvato', async () => {
   const created = await signUp({
     email: uniqueEmail('google'),

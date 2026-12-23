@@ -7,7 +7,7 @@ import { messageNamespaceSchema, workloadConfig } from '@eventflow/service-runti
 
 /** Parametri di sistema della traccia, con i valori iniziali. */
 export const DEFAULT_RESERVATION_MINUTES = 10;
-export const DEFAULT_PAYMENT_WAIT_SECONDS = 120;
+export const DEFAULT_PAYMENT_WAIT_SECONDS = 600;
 
 export function readReservationsConfig(env: NodeJS.ProcessEnv) {
   return z

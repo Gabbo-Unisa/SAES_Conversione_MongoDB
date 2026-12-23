@@ -43,6 +43,7 @@ export class AuthController {
     const cookies = await this.auth.identity.signOut(
       this.auth.sessionCookieName(),
       this.auth.readSessionCookie(request) ?? '',
+      request.header('origin'),
     );
     response.setHeader('set-cookie', cookies.length ? cookies : this.auth.expiredSessionCookie());
     response.setHeader('cache-control', 'no-store');

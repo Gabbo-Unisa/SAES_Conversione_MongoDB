@@ -532,3 +532,11 @@ I percorsi `services/booking/...` scritti nelle tabelle qui sopra non esistono p
 | `apps/gateway/src/main.mjs` | nostro (era `scripts/deploy/gateway.mjs`) | Avvio del gateway nei container; gli indirizzi si cambiano con le variabili d'ambiente |
 | `Dockerfile` | da `infra/release/Dockerfile` di EventFlow | Diventa l'immagine degli strumenti: segreti, setup, test e pipeline |
 | `compose.yaml`, `scripts/dev.mjs`, `package.json`, `pnpm-lock.yaml`, `tests/{e2e/fixture,realtime/gateway.integration}.mjs` | modificati | Un'immagine per servizio (`SAES_IMAGE_PREFIX`, `SAES_TAG`); lo sviluppo locale passa al gateway gli indirizzi su 127.0.0.1 |
+
+### Modifiche proposte dal collega (23/12)
+
+| File | Origine | Note |
+|---|---|---|
+| `services/tickets/src/check-in.ts`, `services/reservations/src/config.ts`, `services/orders/src/messages.ts`, `packages/event-contracts/src/payments.ts`, `services/payments/src/{processing-policy,attempts/process,attempts/outcome}.ts` | patch di Salvatore, completata | Recupero dell'ingresso, attesa di 10 minuti, pagamento non avviato |
+| `apps/bff/src/auth/{config,auth.service,auth.controller,identity-client}.ts`, `apps/bff/src/realtime/access.ts`, `services/identity/src/{auth,config}.ts` | patch di Salvatore | Più nomi per lo stesso sito (`PUBLIC_ORIGINS`); indirizzo base dinamico previsto da Better Auth |
+| `services/payments/src/{reconciler,providers/stripe,providers/fake}.ts`, `apps/gateway/src/{gateway,main}.mjs`, `scripts/deploy/secrets.mjs`, `compose.yaml` | nostri / EventFlow, modificati | Corsie indipendenti, limite di tempo su tutta la richiesta a Stripe, `PUBLIC_ORIGINS` nel gateway e in Docker Compose |

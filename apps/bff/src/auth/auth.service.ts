@@ -70,7 +70,7 @@ export class AuthService {
   assertCsrf(request: Request, expected: string) {
     const value = request.header('x-csrf-token') ?? '';
     if (
-      request.header('origin') !== this.config.PUBLIC_ORIGIN ||
+      !this.config.PUBLIC_ORIGINS.includes(request.header('origin') ?? '') ||
       Buffer.byteLength(value) !== Buffer.byteLength(expected) ||
       !timingSafeEqual(Buffer.from(value), Buffer.from(expected))
     ) {

@@ -10,6 +10,7 @@ export function announceOutcome(
   attempt: AttemptDocument,
   outcome: 'ACCETTATO' | 'RIFIUTATO',
   now: Date,
+  notStarted = false,
 ) {
   return enqueue(
     db,
@@ -29,6 +30,7 @@ export function announceOutcome(
         amountMinor: attempt.amountMinor,
         currency: attempt.currency,
         verifiedAt: now.toISOString(),
+        ...(notStarted ? { notStarted } : {}),
       }),
     ),
   );

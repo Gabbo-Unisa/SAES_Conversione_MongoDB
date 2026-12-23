@@ -116,6 +116,16 @@ test('lo stesso esito ricevuto più volte, anche insieme, vale una volta sola', 
   assert.equal(await service.data.latePayments.countDocuments({ orderId: made.id }), 0);
 });
 
+test('pagamento non avviato dal provider: ordine Annullato con il suo motivo, prenotazione Attiva', async () => {
+  const made = await started('non-avviato');
+  await service.deliver(
+    service.outcome(made.id, 'RIFIUTATO', { providerPaymentId: 'non_avviato_x', notStarted: true }),
+  );
+  const order = await service.stored(made.id);
+  assert.deepEqual([order.state, order.cancelReason], ['ANNULLATO', 'PAGAMENTO_NON_AVVIATO']);
+  assert.equal((await reservationOf(made)).state, 'ATTIVA');
+});
+
 test('pagamento rifiutato: ordine Annullato, prenotazione di nuovo Attiva, si può riprovare', async () => {
   const made = await started('rifiutato');
   const refused = service.outcome(made.id, 'RIFIUTATO');

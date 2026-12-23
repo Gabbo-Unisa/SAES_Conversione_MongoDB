@@ -142,6 +142,14 @@ export class CheckIn {
             'IDEMPOTENCY_CONFLICT',
             'Questa richiesta è già stata usata per un altro biglietto.',
           );
+        // Anche il recupero dell'esito vale solo per un addetto attivo e ancora assegnato: chi è stato
+        // revocato non legge più i dati dell'evento. La finestra invece non conta: l'ingresso è già
+        // avvenuto e si restituisce solo l'esito.
+        const stillAssigned = await this.c.assignments.findOne(
+          { _id: assignmentId(input.eventId, staff.userId), organizerId: staff.organizerId },
+          { session },
+        );
+        if (!stillAssigned || !(await this.activeStaffCode(staff, session))) throw notAssigned();
         return reply('ADMITTED', now, {
           recovered: true,
           ticket: ticketView(previous),

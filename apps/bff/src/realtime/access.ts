@@ -8,7 +8,8 @@ export class UpdatesAccess {
   constructor(private readonly auth: AuthService) {}
   async open(request: Request, target: RealtimeHint) {
     if (
-      (request.header('origin') && request.header('origin') !== this.auth.config.PUBLIC_ORIGIN) ||
+      (request.header('origin') &&
+        !this.auth.config.PUBLIC_ORIGINS.includes(request.header('origin')!)) ||
       (request.header('sec-fetch-site') &&
         !['same-origin', 'none'].includes(request.header('sec-fetch-site')!))
     )

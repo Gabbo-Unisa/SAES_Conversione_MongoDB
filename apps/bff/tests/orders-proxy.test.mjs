@@ -101,6 +101,7 @@ test('Events and Orders check the route, session and CSRF in order and use separ
     const calls = [];
     let signedIn = false;
     authorization.config.PUBLIC_ORIGIN = 'https://eventflow.test';
+    authorization.config.PUBLIC_ORIGINS = [authorization.config.PUBLIC_ORIGIN];
     authorization.requireSession = async () => {
       calls.push('session');
       if (!signedIn) throw new ApiError(401, 'UNAUTHENTICATED', 'Sign in');
@@ -160,6 +161,7 @@ test('UC-STF-02: lo staff di un evento va a Ticket e una CSRF non valida si ferm
     const authorization = auth('http://127.0.0.1:1');
     authorization.config.TICKETS_URL = upstream.origin;
     authorization.config.PUBLIC_ORIGIN = 'https://eventflow.test';
+    authorization.config.PUBLIC_ORIGINS = [authorization.config.PUBLIC_ORIGIN];
     authorization.assertCsrf = AuthService.prototype.assertCsrf;
     const controller = new EventsController(authorization);
     const path = `/api/v1/organizations/${randomUUID()}/events/${randomUUID()}/staff/${randomUUID()}`;
@@ -263,6 +265,7 @@ test('payment mutations enforce the session CSRF token and origin before contact
   try {
     const authorization = auth(upstream.origin);
     authorization.config.PUBLIC_ORIGIN = 'https://eventflow.test';
+    authorization.config.PUBLIC_ORIGINS = [authorization.config.PUBLIC_ORIGIN];
     authorization.assertCsrf = AuthService.prototype.assertCsrf;
     const controller = new OrdersController(authorization);
     for (const [origin, csrf] of [

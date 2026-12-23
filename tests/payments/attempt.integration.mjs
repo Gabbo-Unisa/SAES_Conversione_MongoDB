@@ -5,9 +5,11 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { paymentOutcomeSchema } from '../../packages/event-contracts/dist/index.js';
 import { PermanentMessageError } from '../../packages/messaging/dist/index.js';
 import { ProcessAttempt } from '../../services/payments/dist/attempts/process.js';
+import { Reconciler } from '../../services/payments/dist/reconciler.js';
 import { paymentsService } from '../helpers/payments-service.mjs';
 
 let service;
@@ -95,9 +97,9 @@ test('elaborazione lunga: l’esito positivo arrivato dopo il limite si annuncia
   assert.equal((await service.stored(order)).state, 'IN_ELABORAZIONE');
   assert.deepEqual(await service.messages(order.orderId), []);
 
-  // L'elaborazione simulata dura 3 minuti, più dell'attesa massima: qui la si fa finire subito.
+  // L'elaborazione simulata dura 11 minuti, più dell'attesa massima: qui la si fa finire subito.
   const { matchedCount } = await service.data.fakePayments.updateOne(
-    { attemptId: order.attemptId, settlesAt: { $gt: new Date(Date.now() + 120_000) } },
+    { attemptId: order.attemptId, settlesAt: { $gt: new Date(Date.now() + 600_000) } },
     { $set: { settlesAt: new Date() } },
   );
   assert.equal(matchedCount, 1);
@@ -202,6 +204,132 @@ test('risposta persa dal provider: si riprova senza creare un secondo pagamento'
   assert.equal(unknown.status, 503);
   assert.equal(unknown.body.retryable, true);
   assert.equal((await service.status(order)).body.canPay, true);
+});
+
+test('provider che non apre il pagamento: oltre il limite il tentativo si chiude come non avviato (QA-DSP-03)', async () => {
+  const body = service.input();
+  const { body: attempt } = await service.start(body);
+  const order = { ...body, ...attempt, token: await service.buyer(body.buyerSubject) };
+  // Il tentativo è aperto da 9 secondi e il provider ancora non risponde.
+  await service.data.attempts.updateOne(
+    { _id: order.attemptId },
+    { $set: { createdAt: new Date(Date.now() - 9_000) } },
+  );
+  service.provider.inject('create', { failBefore: true });
+  await service.processor.run(order.attemptId);
+  const closed = await service.stored(order);
+  assert.equal(closed.state, 'RIFIUTATO');
+  assert.equal(closed.providerPaymentId, `non_avviato_${order.attemptId}`);
+  assert.equal(closed.lease, null);
+  const [outcome, ...others] = await service.messages(order.orderId);
+  assert.equal(others.length, 0);
+  assert.equal(outcome.data.outcome, 'RIFIUTATO');
+  assert.equal(outcome.data.notStarted, true);
+  assert.equal(paymentOutcomeSchema.safeParse(outcome.data).success, true);
+  assert.equal(await service.data.fakePayments.countDocuments({ orderId: order.orderId }), 0);
+  // Un esito definitivo non si ricontrolla più, e la pagina non riceve i dati per pagare.
+  assert.equal(await service.process(order), false);
+  assert.equal((await service.status(order)).body.canPay, false);
+
+  // Ordine già annullato: il tentativo si chiude senza annunciare un esito che nessuno aspetta.
+  const other = service.input();
+  const { body: second } = await service.start(other);
+  const cancelled = { ...other, ...second };
+  await service.deliver(service.cancelled(other.orderId));
+  await service.data.attempts.updateOne(
+    { _id: second.attemptId },
+    { $set: { createdAt: new Date(Date.now() - 9_000) } },
+  );
+  service.provider.inject('create', { failBefore: true });
+  await service.processor.run(second.attemptId);
+  assert.equal((await service.stored(cancelled)).state, 'CHIUSO');
+  assert.deepEqual(await service.messages(other.orderId), []);
+});
+
+test('provider fermo: dopo 5 guasti di fila non lo si chiama più, finché non passa la prova', async () => {
+  // Una copia a parte: il suo circuito aperto non disturba gli altri test.
+  const copy = new ProcessAttempt(service.db, service.fixture.client, service.providers);
+  const attempts = [];
+  for (let i = 0; i < 6; i++) attempts.push((await service.start(service.input())).body);
+  for (const { attemptId } of attempts.slice(0, 5)) {
+    service.provider.inject('create', { failBefore: true });
+    await copy.run(attemptId);
+  }
+  const [sixth] = attempts.slice(5);
+  await copy.run(sixth.attemptId);
+  const waiting = await service.stored(sixth);
+  assert.deepEqual([waiting.state, waiting.failures], ['IN_PREPARAZIONE', 1]);
+  assert.equal(await service.data.fakePayments.countDocuments({ orderId: sixth.orderId }), 0);
+  // Il provider risponde di nuovo: il tentativo riparte da dov'era.
+  await service.processor.wake(sixth.attemptId);
+  await service.processor.run(sixth.attemptId);
+  assert.equal((await service.stored(sixth)).state, 'DA_PAGARE');
+});
+
+test('provider lento: chi ha già aspettato in coda non aspetta altri 8 secondi (QA-DSP-03)', async () => {
+  const body = service.input();
+  const { body: attempt } = await service.start(body);
+  // È in coda da 7,5 secondi: la risposta del provider arriverebbe dopo altri 5.
+  await service.data.attempts.updateOne(
+    { _id: attempt.attemptId },
+    { $set: { createdAt: new Date(Date.now() - 7_500) } },
+  );
+  service.provider.inject('create', { delayMs: 5_000, failBefore: true });
+  const from = performance.now();
+  await service.processor.run(attempt.attemptId);
+  assert.ok(performance.now() - from < 2_500);
+  assert.equal((await service.stored(attempt)).state, 'RIFIUTATO');
+  const [outcome] = await service.messages(body.orderId);
+  assert.equal(outcome.data.notStarted, true);
+});
+
+test('un controllo lento non fa aspettare un pagamento arrivato dopo', async () => {
+  const done = [];
+  const queue = [['lento', 2_500]];
+  const attempts = {
+    async run() {
+      const [name, ms] = queue.shift() ?? [];
+      if (!name) return false;
+      await sleep(ms);
+      done.push(name);
+      return true;
+    },
+  };
+  const reconciler = new Reconciler(attempts, { run: async () => {} });
+  reconciler.start();
+  await sleep(200);
+  queue.push(['arrivato dopo', 10]);
+  await sleep(1_300);
+  assert.deepEqual(done, ['arrivato dopo']);
+  await reconciler.stop();
+  assert.deepEqual(done, ['arrivato dopo', 'lento']);
+});
+
+test('i tentativi si controllano 5 alla volta, e chi si ferma aspetta quelli in corso', async () => {
+  let left = 9;
+  let running = 0;
+  let most = 0;
+  const attempts = {
+    async run() {
+      if (!left) return false;
+      const number = left--;
+      running++;
+      most = Math.max(most, running);
+      try {
+        if (number === 9) throw new Error('database non raggiungibile');
+        await sleep(100);
+        return true;
+      } finally {
+        running--;
+      }
+    },
+  };
+  const reconciler = new Reconciler(attempts, { run: async () => {} });
+  reconciler.start();
+  while (left > 4) await sleep(5);
+  await reconciler.stop();
+  assert.equal(running, 0);
+  assert.ok(most > 1 && most <= 5, `insieme: ${most}`);
 });
 
 test('due copie del servizio sullo stesso tentativo annunciano un solo esito', async () => {

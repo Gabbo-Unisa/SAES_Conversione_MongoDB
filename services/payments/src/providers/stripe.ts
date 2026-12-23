@@ -59,6 +59,9 @@ export class StripePaymentProvider implements PaymentProvider {
         apiVersion: '2026-09-30.endive',
         timeout: 8000,
         maxNetworkRetries: 0,
+        // Con questo client il limite vale per tutta la richiesta. Quello di Node lo conta solo a
+        // connessione aperta: con Stripe irraggiungibile si aspettavano oltre 20 secondi.
+        httpClient: Stripe.createFetchHttpClient(),
       });
   }
   private payment(value: Stripe.PaymentIntent): ProviderPayment {

@@ -117,10 +117,17 @@ export function createAuth(config: IdentityConfig, db: Db, client: MongoClient) 
       : {};
   return betterAuth({
     appName: 'SAES-OPS',
-    baseURL: config.PUBLIC_ORIGIN,
+    // Un nome per macchina (DC-22, DC-59): l'indirizzo di Better Auth, compreso il ritorno da Google,
+    // segue il nome con cui arriva la richiesta, purché sia tra quelli ammessi. Le chiamate interne
+    // del gateway arrivano con il nome del servizio e usano il nome principale.
+    baseURL: {
+      allowedHosts: config.PUBLIC_ORIGINS.map((origin) => new URL(origin).host),
+      protocol: config.secure ? 'https' : 'http',
+      fallback: config.PUBLIC_ORIGIN,
+    },
     basePath: IDENTITY_BASE_PATH,
     secret: config.BETTER_AUTH_SECRET,
-    trustedOrigins: [config.PUBLIC_ORIGIN],
+    trustedOrigins: config.PUBLIC_ORIGINS,
     // Con il client le operazioni di più documenti (account + utente) sono in una transazione.
     database: mongodbAdapter(db, { client }),
     // UC-ACC-01: email e password, almeno 8 caratteri; dopo la registrazione si è già dentro.

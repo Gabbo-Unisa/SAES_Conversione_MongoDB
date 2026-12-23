@@ -49,6 +49,9 @@ export function createGateway({
   // indirizzo (per esempio localhost) vengono rimandate qui, altrimenti i cookie del login
   // restano su un indirizzo e il ritorno da Google arriva sull'altro.
   canonicalOrigin,
+  // Gli altri nomi ufficiali (PUBLIC_ORIGINS, per esempio uno per macchina): chi apre il sito da uno
+  // di questi ci resta, con la sua sessione.
+  otherOrigins = [],
   observe,
   limits,
   proxyTimeouts = {},
@@ -56,6 +59,9 @@ export function createGateway({
   const admit = createAdmission(limits);
   const agent = new Agent({ keepAlive: true, maxFreeSockets: 64, timeout: IDLE_CONNECTION_MS });
   const canonical = canonicalOrigin && new URL(canonicalOrigin);
+  const officialHosts = new Set(
+    [canonicalOrigin, ...otherOrigins].filter(Boolean).map((origin) => new URL(origin).host),
+  );
   // The outer socket must stay open past the BFF's own deadline and response handling.
   const { standardMs = 15_000, extendedApiMs = 25_000 } = proxyTimeouts;
   if (
@@ -148,7 +154,7 @@ export function createGateway({
     if (
       canonical &&
       ['GET', 'HEAD'].includes(request.method) &&
-      request.headers.host?.toLowerCase() !== canonical.host
+      !officialHosts.has(request.headers.host?.toLowerCase())
     ) {
       // 302 e non 308: il browser non lo ricorda, quindi si può cambiare SITE_URL in seguito.
       response.writeHead(302, {

@@ -26,6 +26,17 @@ test('la configurazione richiede segreti lunghi e HTTPS fuori da localhost', () 
   );
 });
 
+test('tutti i nomi pubblici sono origini ammesse, il primo resta il principale', () => {
+  const names = { ...env, PUBLIC_ORIGINS: 'http://localhost:8080,http://127.0.0.1:8080' };
+  const read = readIdentityConfig(names);
+  assert.equal(read.PUBLIC_ORIGIN, 'http://localhost:8080');
+  assert.deepEqual(read.PUBLIC_ORIGINS, ['http://localhost:8080', 'http://127.0.0.1:8080']);
+  assert.deepEqual(readIdentityConfig(env).PUBLIC_ORIGINS, ['http://localhost:8080']);
+  assert.throws(() => readIdentityConfig({ ...env, PUBLIC_ORIGINS: 'http://saes.test' }));
+  assert.throws(() => readIdentityConfig({ ...env, PUBLIC_ORIGINS: 'https://localhost:8080' }));
+  assert.throws(() => readIdentityConfig({ ...env, PUBLIC_ORIGINS: 'http://localhost:8080/x' }));
+});
+
 test('i ruoli separati da virgola diventano un elenco', () => {
   assert.deepEqual(parseRoles('organizer, staff'), ['organizer', 'staff']);
   assert.deepEqual(parseRoles(''), []);

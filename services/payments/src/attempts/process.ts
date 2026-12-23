@@ -1,7 +1,9 @@
 import { randomUUID } from 'node:crypto';
+import { setTimeout as sleep } from 'node:timers/promises';
 import type { Db, MongoClient } from 'mongodb';
 import { realtimeInvalidation } from '@eventflow/event-contracts';
 import { enqueue, runTransaction } from '@eventflow/mongo';
+import { CircuitBreaker } from '@eventflow/service-runtime';
 import {
   currentTelemetry,
   observedJob,
@@ -16,9 +18,22 @@ import {
   type AttemptState,
   type Collections,
 } from '../collections';
-import { PROCESSING_LEASE_MS, recheckAt, resendWindowExpired, retryAt } from '../processing-policy';
+import {
+  PROCESSING_LEASE_MS,
+  recheckAt,
+  resendWindowExpired,
+  retryAt,
+  startTimeLeft,
+  startWindowExpired,
+} from '../processing-policy';
 import { announceOutcome } from './outcome';
-import { ProviderMismatch, type ProviderPayment } from '../providers/provider';
+import {
+  ProviderMismatch,
+  ProviderUnavailable,
+  type PaymentInput,
+  type PaymentProvider,
+  type ProviderPayment,
+} from '../providers/provider';
 import type { PaymentProviders } from '../providers/registry';
 
 /** Il pagamento del provider è proprio quello di questo tentativo, con lo stesso importo. */
@@ -32,6 +47,19 @@ export function matches(attempt: AttemptDocument, payment: ProviderPayment) {
   );
 }
 
+/** Il risultato di `call`, oppure ProviderUnavailable se non arriva entro `ms`. */
+async function within<T>(ms: number, call: () => Promise<T>) {
+  const timer = new AbortController();
+  const expired = sleep(ms, undefined, { signal: timer.signal }).then(() => {
+    throw new ProviderUnavailable();
+  });
+  try {
+    return await Promise.race([Promise.resolve().then(call), expired]);
+  } finally {
+    timer.abort();
+  }
+}
+
 /** Il pagamento non si può più fare: ordine annullato, o tempo massimo passato. */
 const isClosing = (attempt: AttemptDocument) =>
   attempt.closeRequested || attempt.deadline <= new Date();
@@ -43,6 +71,11 @@ const isClosing = (attempt: AttemptDocument) =>
 export class ProcessAttempt {
   private readonly c: Collections;
   private telemetry: Telemetry | undefined;
+  /**
+   * Un circuito per provider: quando non risponde, le chiamate falliscono subito invece di aspettare
+   * il timeout, così i tentativi in coda ricevono presto il loro esito.
+   */
+  private readonly circuits = new Map<string, CircuitBreaker>();
   constructor(
     private readonly db: Db,
     private readonly client: MongoClient,
@@ -96,6 +129,14 @@ export class ProcessAttempt {
     } catch (error) {
       traceFailure();
       const mismatch = error instanceof ProviderMismatch;
+      // Il provider non ha creato il pagamento in tempo: il cliente lo sa subito (QA-DSP-03).
+      if (
+        !mismatch &&
+        attempt.state === 'IN_PREPARAZIONE' &&
+        !attempt.providerPaymentId &&
+        startWindowExpired(attempt.createdAt, retryAt(attempt.failures))
+      )
+        return this.notStarted(attempt, lease);
       await this.c.attempts.updateOne(
         { _id: attempt._id, lease },
         {
@@ -121,7 +162,7 @@ export class ProcessAttempt {
     // Oltre questo tempo il provider non riconosce più una creazione ripetuta.
     if (!id && resendWindowExpired(attempt.createdAt)) throw new ProviderMismatch();
     // Se il metodo del tentativo non è più configurato, serve una persona (DA_VERIFICARE).
-    const provider = this.providers.of(attempt.provider);
+    const provider = this.guarded(this.providers.of(attempt.provider), attempt);
     let payment = id
       ? await operation('payment.provider.retrieve', () => provider.retrieve(id))
       : await operation('payment.provider.create', () =>
@@ -152,6 +193,65 @@ export class ProcessAttempt {
       case 'cancelled':
         return [payment, !declined && isClosing(attempt) ? 'CHIUSO' : 'RIFIUTATO'];
     }
+  }
+
+  /** Il provider attraverso il suo circuito: contano come guasti solo le mancate risposte. */
+  private guarded(provider: PaymentProvider, attempt: AttemptDocument) {
+    let circuit = this.circuits.get(provider.name);
+    if (!circuit) {
+      // Stessa regola delle altre chiamate: 5 guasti di fila lo aprono per 10 secondi.
+      circuit = new CircuitBreaker(`payment-provider-${provider.name}`);
+      this.circuits.set(provider.name, circuit);
+    }
+    const breaker = circuit;
+    const through = <T>(call: () => Promise<T>) =>
+      breaker.run(call, { isFailure: (error) => error instanceof ProviderUnavailable });
+    return {
+      // Il cliente sta aspettando: per creare il pagamento c'è solo il tempo che resta.
+      create: (input: PaymentInput) =>
+        through(() => within(startTimeLeft(attempt.createdAt), () => provider.create(input))),
+      retrieve: (id: string) => through(() => provider.retrieve(id)),
+      cancel: (id: string) => through(() => provider.cancel(id)),
+    };
+  }
+
+  /**
+   * Il pagamento non è partito presso il provider (UC-ACQ-03, eccezione 6b): il tentativo si chiude
+   * e Order annulla l'ordine, così la prenotazione torna Attiva. Se il provider l'avesse creato
+   * senza rispondere, nessuno lo può pagare: la pagina riceve i dati per pagare solo da DA_PAGARE.
+   * Un ordine già annullato non aspetta nessun esito: il tentativo si chiude e basta.
+   */
+  private notStarted(attempt: AttemptDocument, lease: string) {
+    return runTransaction(this.client, async (session) => {
+      const now = new Date();
+      const closing = attempt.closeRequested;
+      const providerPaymentId = closing ? null : `non_avviato_${attempt._id}`;
+      const { matchedCount } = await this.c.attempts.updateOne(
+        { _id: attempt._id, lease },
+        {
+          $set: {
+            state: closing ? 'CHIUSO' : 'RIFIUTATO',
+            providerPaymentId,
+            lease: null,
+            nextRunAt: now,
+            updatedAt: now,
+          },
+          $inc: { failures: 1 },
+        },
+        { session },
+      );
+      if (!matchedCount) return;
+      if (providerPaymentId)
+        await announceOutcome(
+          this.db,
+          session,
+          { ...attempt, providerPaymentId },
+          'RIFIUTATO',
+          now,
+          true,
+        );
+      await enqueue(this.db, session, realtimeInvalidation('payments', attempt.orderId));
+    });
   }
 
   /** Salva lo stato e, se è un esito definitivo, lo annuncia a Order nella stessa transazione. */

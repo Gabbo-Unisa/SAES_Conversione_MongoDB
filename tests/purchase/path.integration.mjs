@@ -219,7 +219,7 @@ test('pagamento rifiutato: i posti restano del cliente, che riprova con un ordin
   assert.equal((await ticketsOf(refused)).length, 0);
 });
 
-test('nessun pagamento entro 2 minuti: ordine annullato, pagamento chiuso, posti liberi', async () => {
+test('nessun pagamento entro il tempo massimo: ordine annullato, pagamento chiuso, posti liberi', async () => {
   const sale = await reservations.sale();
   const buyer = await customer();
   const { body: reservation } = await buyer.reserve(sale, ['r1-s1']);

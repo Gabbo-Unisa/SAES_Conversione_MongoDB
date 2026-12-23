@@ -72,8 +72,8 @@ Parti 1 e 2, prenotazioni, ordini e pagamenti:
 
 - [x] Booking si divide in Reservation e Order. I due servizi e Payment passano a MongoDB, con i dati
       già presenti trasferiti.
-- [x] Stati della traccia per prenotazione e ordine, con attesa massima di 2 minuti per l'esito del
-      pagamento.
+- [x] Stati della traccia per prenotazione e ordine, con attesa massima di 10 minuti per l'esito del
+      pagamento (all'inizio 2: vedi «Modifiche proposte dal collega» in `docs/MIGRAZIONE-MONGODB.md`).
 - [x] Durata della prenotazione, massimo di 4 biglietti, attesa del pagamento e aliquota in
       configurazione.
 - [x] Scelta per quantità, oltre a quella dei singoli posti (UC-ACQ-01).

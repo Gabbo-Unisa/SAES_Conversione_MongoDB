@@ -23,7 +23,7 @@ activate OR
 OR -> OR : crea ordine IN_ATTESA
 OR -> RS : POST /internal/reservations/{id}/payment
 RS --> OR : prenotazione IN_PAGAMENTO
-OR -> PY : POST /internal/payment-attempts\n(scadenza: 2 minuti)
+OR -> PY : POST /internal/payment-attempts\n(scadenza: 10 minuti)
 PY --> OR : attemptId
 OR --> GW : ordine in attesa
 deactivate OR
@@ -52,7 +52,7 @@ alt esito ACCETTATO e prenotazione convertita
   NT -> OR : GET /internal/orders/{id}/delivery-context
   NT -> NT : compone e invia l'email
 else esito RIFIUTATO (la prenotazione torna ATTIVA)
-  OR -> OR : ordine ANNULLATO (PAGAMENTO_RIFIUTATO)
+  OR -> OR : ordine ANNULLATO (PAGAMENTO_RIFIUTATO,\noppure PAGAMENTO_NON_AVVIATO se il provider\nnon apre il pagamento entro 8 secondi)
   OR ->> MQ : ordine.annullato
   MQ ->> PY : ordine.annullato (chiude il tentativo)
 else esito ACCETTATO ma tardivo (prenotazione non convertita)

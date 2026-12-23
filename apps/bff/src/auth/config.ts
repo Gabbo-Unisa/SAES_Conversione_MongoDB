@@ -5,6 +5,9 @@ export const AUTH_CONFIG = Symbol('AUTH_CONFIG');
 const httpUrl = z.url().refine((value) => ['http:', 'https:'].includes(new URL(value).protocol));
 const schema = z.object({
   PUBLIC_ORIGIN: httpUrl,
+  // Tutti i nomi pubblici della piattaforma, separati da virgole (uno per macchina, DC-22 e
+  // DC-59). Facoltativo: se manca, l'unico nome è PUBLIC_ORIGIN, che resta il nome principale.
+  PUBLIC_ORIGINS: z.string().optional(),
   // Emittente dei token (indirizzo pubblico di Identity) e indirizzo interno di Identity.
   IDENTITY_ISSUER: httpUrl,
   IDENTITY_URL: httpUrl.default(localServiceOrigin('identity')),
@@ -43,28 +46,39 @@ export function readAuthConfig(env: NodeJS.ProcessEnv) {
   const values = schema.parse(env);
   const origin = new URL(values.PUBLIC_ORIGIN);
   const issuer = new URL(values.IDENTITY_ISSUER);
-  if (
-    origin.pathname !== '/' ||
-    origin.search ||
-    origin.hash ||
-    origin.username ||
-    origin.password
-  ) {
-    throw new Error('PUBLIC_ORIGIN must contain only an origin');
-  }
+  const others = (values.PUBLIC_ORIGINS ?? '')
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean)
+    .map((item) => {
+      if (!httpUrl.safeParse(item).success) throw new Error('PUBLIC_ORIGINS must list origins');
+      return new URL(item);
+    });
+  const origins = [origin, ...others];
+  for (const url of origins)
+    if (url.pathname !== '/' || url.search || url.hash || url.username || url.password)
+      throw new Error('PUBLIC_ORIGIN and PUBLIC_ORIGINS must contain only origins');
+  if (others.some((url) => url.protocol !== origin.protocol))
+    throw new Error('PUBLIC_ORIGINS must use the same protocol as PUBLIC_ORIGIN');
   const local = (url: URL) => ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname);
   // Con ALLOW_INSECURE_HTTP=true il sito funziona anche in HTTP su un server di prova
   // (i cookie perdono l'attributo Secure). Da usare solo in una rete di laboratorio.
   const insecure = env['ALLOW_INSECURE_HTTP'] === 'true';
-  if (!insecure && [origin, issuer].some((url) => url.protocol !== 'https:' && !local(url)))
+  if (!insecure && [...origins, issuer].some((url) => url.protocol !== 'https:' && !local(url)))
     throw new Error('HTTPS is required outside loopback development');
   if (
     !insecure &&
     env.NODE_ENV === 'production' &&
-    [origin, issuer].some((url) => url.protocol !== 'https:')
+    [...origins, issuer].some((url) => url.protocol !== 'https:')
   )
     throw new Error('Production identity endpoints require HTTPS');
-  return { ...values, PUBLIC_ORIGIN: origin.origin, secure: origin.protocol === 'https:' };
+  return {
+    ...values,
+    PUBLIC_ORIGIN: origin.origin,
+    // Origini da cui il browser può mandare richieste che cambiano dati o aprire il tempo reale.
+    PUBLIC_ORIGINS: [...new Set(origins.map((url) => url.origin))],
+    secure: origin.protocol === 'https:',
+  };
 }
 
 function unsafeCharacters(value: string) {

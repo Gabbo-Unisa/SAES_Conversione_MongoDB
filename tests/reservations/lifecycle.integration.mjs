@@ -80,8 +80,8 @@ test('durante il pagamento i posti restano riservati anche oltre la scadenza ori
   const payment = reservationPaymentSchema.parse(started.body);
   assert.deepEqual([payment.state, payment.orderId], ['IN_PAGAMENTO', started.orderId]);
   assert.equal(payment.totalMinor, 5000);
-  // L'attesa massima è di 2 minuti dal passaggio a In pagamento.
-  assert.ok(Math.abs(Date.parse(payment.deadline) - Date.now() - 120_000) < 5_000);
+  // L'attesa massima è di 10 minuti dal passaggio a In pagamento.
+  assert.ok(Math.abs(Date.parse(payment.deadline) - Date.now() - 600_000) < 5_000);
   await service.expireAt(made.id);
   await service.timer.sweep();
   assert.equal((await read(made)).state, 'IN_PAGAMENTO');
@@ -151,7 +151,7 @@ test('pagamento rifiutato dopo la scadenza originaria: la prenotazione scade (fl
   assert.equal(message.data.orderId, orderId);
 });
 
-test('nessun esito entro 2 minuti: la prenotazione scade, l’esito tardivo non vale (2b, 6c)', async () => {
+test('nessun esito entro il tempo massimo: la prenotazione scade, l’esito tardivo non vale (2b, 6c)', async () => {
   const made = await reserved('senza-esito');
   const { orderId } = await service.pay(made.id, made.subject);
   await service.paymentDeadlineAt(made.id);
