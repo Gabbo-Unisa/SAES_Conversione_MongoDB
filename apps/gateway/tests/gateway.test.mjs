@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createServer, get } from 'node:http';
-import { createGateway } from './gateway.mjs';
+import { createGateway } from '../src/gateway.mjs';
 
 test('gateway preserves same-origin routes and cookies, blocks private policy and handles unavailable upstream', async () => {
   const servers = [];

@@ -1,8 +1,10 @@
 # syntax=docker/dockerfile:1
 #
-# Immagine unica di SAES-OPS (deriva da infra/release/Dockerfile di EventFlow).
-# Contiene il codice compilato di tutti i microservizi e delle app web. Ogni servizio gira in un
-# suo container, avviato da questa immagine con un comando diverso: vedi compose.yaml.
+# Immagine degli strumenti di SAES-OPS (deriva da infra/release/Dockerfile di EventFlow).
+# Contiene tutto il monorepo compilato, con le librerie di sviluppo. Serve ai lavori che toccano più
+# servizi insieme: segreti, preparazione dei database (setup), test automatici, eventi di esempio.
+# Nella pipeline serve a lint, test e build. I servizi invece girano ognuno con la sua immagine,
+# costruita dal Dockerfile nella sua cartella (per esempio services/payments/Dockerfile).
 FROM node:24.22.1-bookworm
 
 ENV NEXT_TELEMETRY_DISABLED=1 TURBO_TELEMETRY_DISABLED=1 TURBO_CACHE_DIR=/home/node/.cache/turbo
@@ -20,4 +22,5 @@ RUN --mount=type=cache,target=/home/node/.local/share/pnpm/store,uid=1000,gid=10
 RUN --mount=type=cache,target=/home/node/.cache/turbo,uid=1000,gid=1000 \
     pnpm build
 
-CMD ["node", "scripts/deploy/gateway.mjs"]
+# Senza un comando, mostra l'elenco dei comandi del progetto.
+CMD ["node", "scripts/help.mjs"]

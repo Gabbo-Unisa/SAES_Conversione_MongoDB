@@ -8,11 +8,22 @@
 # Istruzioni complete: docs/DEPLOY.md
 name: saes
 
-# Nome dell'immagine: con SAES_IMAGE nel file .env si tengono due copie del progetto sullo stesso
-# PC, ognuna con la sua immagine (insieme a COMPOSE_PROJECT_NAME e SITE_PORT).
-x-app: &app
+# Immagini. Ogni servizio ha la sua, costruita dal Dockerfile nella sua cartella, con il nome
+# <SAES_IMAGE_PREFIX>-<servizio>:<SAES_TAG> (di base saes-ops-payments:latest e così via).
+# L'immagine degli strumenti (Dockerfile nella radice, nome SAES_IMAGE) contiene tutto il monorepo:
+# serve a segreti, setup, test ed eventi di esempio. Con SAES_IMAGE e SAES_IMAGE_PREFIX nel file
+# .env si tengono due copie del progetto sullo stesso PC (insieme a COMPOSE_PROJECT_NAME e
+# SITE_PORT).
+x-tools: &tools
   image: ${SAES_IMAGE:-saes-ops:latest}
   build: .
+  init: true
+  restart: unless-stopped
+  volumes:
+    - config:/config:ro
+
+# Impostazioni comuni ai container dei servizi. Ognuno aggiunge la sua immagine e il suo Dockerfile.
+x-service: &service
   init: true
   restart: unless-stopped
   volumes:
@@ -56,7 +67,7 @@ x-mongod: &mongod
 services:
   # 1. Genera password e chiavi (solo la prima volta) e la configurazione di tutti i container.
   secrets:
-    <<: *app
+    <<: *tools
     user: root
     command: ['node', 'scripts/deploy/secrets.mjs']
     environment:
@@ -210,7 +221,7 @@ services:
   #    e gli account di prova di Identity. La prima volta trasferisce in MongoDB i dati dei vecchi
   #    database su PostgreSQL: catalogo (seed.js di Event), prenotazioni, ordini e pagamenti.
   setup:
-    <<: *app
+    <<: *tools
     command:
       - sh
       - -c
@@ -244,8 +255,9 @@ services:
   # 4. Microservizi: ognuno nel suo container, con il suo database.
   # Event: eventi, luoghi e mappe, categorie di evento, catalogo pubblico, ricerca dell'admin.
   events:
-    <<: *app
-    working_dir: /app/services/events
+    <<: *service
+    image: ${SAES_IMAGE_PREFIX:-saes-ops}-events:${SAES_TAG:-latest}
+    build: { context: ., dockerfile: services/events/Dockerfile }
     command: ['node', '--env-file=/config/.env', 'dist/main.js']
     depends_on:
       <<: *ready
@@ -269,8 +281,9 @@ services:
   # cambiano nel file .env accanto a questo file: durata di una prenotazione (minuti), massimo di
   # biglietti per prenotazione, attesa dell'esito del pagamento (secondi).
   reservations:
-    <<: *app
-    working_dir: /app/services/reservations
+    <<: *service
+    image: ${SAES_IMAGE_PREFIX:-saes-ops}-reservations:${SAES_TAG:-latest}
+    build: { context: ., dockerfile: services/reservations/Dockerfile }
     command: ['node', '--env-file=/config/.env', 'dist/main.js']
     depends_on: *ready
     healthcheck: *health
@@ -283,8 +296,9 @@ services:
   # Order: ordini, commissione della piattaforma e regia dell'acquisto. COMMISSION_PERCENT è solo
   # l'aliquota iniziale (di base 5): conta al primo avvio, poi la cambia l'amministratore dal sito.
   orders:
-    <<: *app
-    working_dir: /app/services/orders
+    <<: *service
+    image: ${SAES_IMAGE_PREFIX:-saes-ops}-orders:${SAES_TAG:-latest}
+    build: { context: ., dockerfile: services/orders/Dockerfile }
     command: ['node', '--env-file=/config/.env', 'dist/main.js']
     depends_on: *ready
     healthcheck: *health
@@ -294,8 +308,9 @@ services:
 
   # Payment: pagamento simulato, oppure Stripe in modalità test.
   payments:
-    <<: *app
-    working_dir: /app/services/payments
+    <<: *service
+    image: ${SAES_IMAGE_PREFIX:-saes-ops}-payments:${SAES_TAG:-latest}
+    build: { context: ., dockerfile: services/payments/Dockerfile }
     command: ['node', '--env-file=/config/.env', 'dist/main.js']
     depends_on: *ready
     healthcheck: *health
@@ -306,8 +321,9 @@ services:
   # ADMISSION_LEAD_MINUTES minuti prima dell'inizio (parametro di sistema, di base 120): si cambia
   # nel file .env accanto a questo file.
   tickets:
-    <<: *app
-    working_dir: /app/services/tickets
+    <<: *service
+    image: ${SAES_IMAGE_PREFIX:-saes-ops}-tickets:${SAES_TAG:-latest}
+    build: { context: ., dockerfile: services/tickets/Dockerfile }
     command: ['node', '--env-file=/config/.env', 'dist/main.js']
     depends_on: *ready
     healthcheck: *health
@@ -317,8 +333,9 @@ services:
 
   # Analytics: i cruscotti dell'organizzatore e dell'amministratore. Riceve i dati con i messaggi.
   analytics:
-    <<: *app
-    working_dir: /app/services/analytics
+    <<: *service
+    image: ${SAES_IMAGE_PREFIX:-saes-ops}-analytics:${SAES_TAG:-latest}
+    build: { context: ., dockerfile: services/analytics/Dockerfile }
     command: ['node', '--env-file=/config/.env', 'dist/main.js']
     depends_on: *ready
     healthcheck: *health
@@ -328,8 +345,9 @@ services:
   # Review: voti e recensioni degli eventi conclusi. Riceve le date degli eventi e gli ingressi con i
   # messaggi e dice da solo chi può recensire.
   reviews:
-    <<: *app
-    working_dir: /app/services/reviews
+    <<: *service
+    image: ${SAES_IMAGE_PREFIX:-saes-ops}-reviews:${SAES_TAG:-latest}
+    build: { context: ., dockerfile: services/reviews/Dockerfile }
     command: ['node', '--env-file=/config/.env', 'dist/main.js']
     depends_on: *ready
     healthcheck: *health
@@ -338,8 +356,9 @@ services:
 
   # Notification: email di conferma d'acquisto e avvisi quando cambiano data, ora o luogo.
   notification:
-    <<: *app
-    working_dir: /app/services/notification
+    <<: *service
+    image: ${SAES_IMAGE_PREFIX:-saes-ops}-notification:${SAES_TAG:-latest}
+    build: { context: ., dockerfile: services/notification/Dockerfile }
     command: ['node', '--env-file=/config/.env', 'dist/main.js']
     depends_on:
       <<: *ready
@@ -357,8 +376,9 @@ services:
 
   # Identity: account, accesso e registrazione (Better Auth), token degli utenti e dei servizi.
   identity:
-    <<: *app
-    working_dir: /app/services/identity
+    <<: *service
+    image: ${SAES_IMAGE_PREFIX:-saes-ops}-identity:${SAES_TAG:-latest}
+    build: { context: ., dockerfile: services/identity/Dockerfile }
     command: ['node', '--env-file=/config/.env', 'dist/main.js']
     depends_on: *ready
     healthcheck: *health
@@ -368,53 +388,38 @@ services:
   # 5. BFF: l'API Gateway dell'architettura (token, limiti di richieste, tempo reale, smistamento
   #    verso i servizi). I suoi contatori stanno nel database «bff» di MongoDB.
   bff:
-    <<: *app
-    working_dir: /app/apps/bff
+    <<: *service
+    image: ${SAES_IMAGE_PREFIX:-saes-ops}-bff:${SAES_TAG:-latest}
+    build: { context: ., dockerfile: apps/bff/Dockerfile }
     command: ['node', '--env-file=/config/.env', 'dist/main.js']
     depends_on: *ready
     healthcheck: *health
     environment:
       HEALTH_PORT: '4000'
 
-  # 6. App web: sito dei clienti (Next.js) e area organizzatori e staff (React + Vite).
+  # 6. App web: sito dei clienti (Next.js, con il suo server ridotto) e area organizzatori e staff
+  #    (React + Vite, file statici serviti da nginx).
   storefront:
-    <<: *app
-    working_dir: /app/apps/storefront
-    command:
-      [
-        'node',
-        '--env-file=/config/.env',
-        'node_modules/next/dist/bin/next',
-        'start',
-        '--hostname',
-        '0.0.0.0',
-        '--port',
-        '3000',
-      ]
+    <<: *service
+    image: ${SAES_IMAGE_PREFIX:-saes-ops}-storefront:${SAES_TAG:-latest}
+    build: { context: ., dockerfile: apps/storefront/Dockerfile }
+    command: ['node', '--env-file=/config/.env', 'server.js']
     depends_on:
       bff: { condition: service_started }
 
+  # Solo file statici: non legge la configurazione in /config.
   organizer:
-    <<: *app
-    working_dir: /app/apps/organizer
-    command:
-      [
-        'node',
-        'node_modules/vite/bin/vite.js',
-        'preview',
-        '--host',
-        '0.0.0.0',
-        '--port',
-        '3001',
-        '--strictPort',
-      ]
-    depends_on:
-      secrets: { condition: service_completed_successfully }
+    image: ${SAES_IMAGE_PREFIX:-saes-ops}-organizer:${SAES_TAG:-latest}
+    build: { context: ., dockerfile: apps/organizer/Dockerfile }
+    init: true
+    restart: unless-stopped
 
   # 7. Gateway: l'unico container con una porta aperta verso l'esterno.
   gateway:
-    <<: *app
-    command: ['node', '--env-file=/config/.env', 'scripts/deploy/gateway.mjs']
+    <<: *service
+    image: ${SAES_IMAGE_PREFIX:-saes-ops}-gateway:${SAES_TAG:-latest}
+    build: { context: ., dockerfile: apps/gateway/Dockerfile }
+    command: ['node', '--env-file=/config/.env', 'src/main.mjs']
     ports:
       - '${SITE_PORT:-8080}:8080'
     depends_on:

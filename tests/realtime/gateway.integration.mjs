@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createGateway } from '../../scripts/gateway.mjs';
+import { createGateway } from '../../apps/gateway/src/gateway.mjs';
 import { realtimeFixture, updatesStream } from '../helpers/realtime.mjs';
 import { eventually } from '../helpers/eventually.mjs';
 

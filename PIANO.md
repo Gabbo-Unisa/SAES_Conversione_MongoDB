@@ -236,7 +236,11 @@ Redis, limiti di tempo sulle chiamate). Restano questi punti.
 
 ### 8. DevOps
 
-- [ ] Un Dockerfile per ogni servizio.
+- [x] Un Dockerfile per ogni servizio (8a): 13 immagini, cioè 9 microservizi, BFF, gateway, sito dei
+      clienti e area organizzatori (servita da nginx). Ognuna contiene solo il suo servizio, ritagliato
+      con `turbo prune`, quindi si ricostruisce solo se cambia il servizio o una libreria che usa. Il
+      `Dockerfile` della radice resta come immagine degli strumenti (segreti, setup, test, pipeline).
+      Istruzioni in `docs/DEPLOY.md`, sezione «Le immagini».
 - [ ] Manifest di Kubernetes.
 - [ ] Jenkinsfile con lint, test, build delle immagini e deploy.
 - [ ] Distribuzione sulle VM.

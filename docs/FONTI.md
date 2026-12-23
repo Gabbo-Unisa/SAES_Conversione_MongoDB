@@ -22,7 +22,8 @@ questo file dice cosa è nostro e cosa è adattato da progetti open source.
 | `services/tickets` | `services/tickets` | Diventerà ticket-service (più notification) |
 | `packages/*` | `packages/*` | Librerie comuni (runtime dei servizi, messaggi, interfaccia) |
 | `infra/compose`, `infra/keycloak` | stesse cartelle | Infrastruttura per lo sviluppo e realm di Keycloak |
-| `scripts/*` | `scripts/*` | Sviluppo locale, migrazioni, seed di Keycloak, gateway |
+| `apps/gateway` | `scripts/gateway.mjs`, `scripts/gateway-limits.mjs` | Gateway del sito: pacchetto a sé dal passo 8a, per avere la sua immagine |
+| `scripts/*` | `scripts/*` | Sviluppo locale, migrazioni, seed di Keycloak |
 | `tests/*` | `tests/*` | Test di integrazione (richiedono tutti i servizi avviati) |
 
 ## Parti tolte (Fase 0)
@@ -49,10 +50,10 @@ con il passo 4c.
 
 | File | Origine | Cosa fa |
 |---|---|---|
-| `Dockerfile` | da `infra/release/Dockerfile` di EventFlow, semplificato | un'immagine con tutto il codice compilato |
+| `Dockerfile` | da `infra/release/Dockerfile` di EventFlow, semplificato | un'immagine con tutto il codice compilato (dal passo 8a solo per segreti, setup, test e pipeline) |
 | `compose.yaml` | nuovo; immagini e impostazioni da `infra/compose/compose.yaml` | 18 container, solo il gateway è esposto; più `test-concorrenza`, che si lancia a mano |
 | `scripts/deploy/secrets.mjs` | nuovo | genera password e chiavi e scrive la configurazione; passa ai servizi le credenziali di Google e Stripe, se ci sono |
-| `scripts/deploy/gateway.mjs` | nuovo, usa `scripts/gateway.mjs` di EventFlow | punto d'ingresso del sito |
+| `scripts/deploy/gateway.mjs` (dal passo 8a `apps/gateway/src/main.mjs`) | nuovo, usa `scripts/gateway.mjs` di EventFlow | punto d'ingresso del sito |
 | `packages/service-runtime/src/identity-routing.ts` | nuovo | dentro i container manda le chiamate a Keycloak sulla rete interna |
 | `scripts/gateway.mjs` | EventFlow, modificato | rotte `/auth` (Keycloak) e `/mail` (Mailpit); rimanda a `SITE_URL` le pagine aperte da un altro indirizzo |
 | `scripts/keycloak-seed.mjs` | EventFlow, modificato | funziona anche con Keycloak sotto `/auth`, dentro compose |
@@ -519,3 +520,15 @@ I percorsi `services/booking/...` scritti nelle tabelle qui sopra non esistono p
 | `services/orders/src/purchase/clients.ts`, `services/notification/src/clients.ts`, controller di `apps/bff/src/*` | EventFlow, modificati | Le chiamate sincrone passano dal circuito |
 | `docs/architettura/{componenti,acquisto}.puml` e `.png` | nostri (partiti dai diagrammi dell'altra sessione) | Diagrammi dell'architettura realizzata |
 | `docs/ARCHITECTURE-DOCUMENT.md` | nostro | Bozza del documento di architettura |
+
+### Passo 8a: un'immagine per servizio
+
+| File | Origine | Note |
+|---|---|---|
+| `services/*/Dockerfile`, `apps/{bff,gateway}/Dockerfile` | nostri, sullo schema della guida Docker di Turborepo (`turbo prune --docker`) e della guida Docker di pnpm (cache dei pacchetti scaricati) | Un'immagine per servizio: solo il suo codice, le librerie interne che usa e le dipendenze di produzione. In Identity anche `--no-optional`: toglie le dipendenze opzionali di Better Auth (Prisma, Next.js, React, Vitest), e l'immagine passa da 1,41 GB a 440 MB |
+| `apps/storefront/Dockerfile` | nostro, sull'esempio Docker di Next.js (`output: 'standalone'`) | Sito dei clienti con il server ridotto di Next.js |
+| `apps/organizer/Dockerfile`, `apps/organizer/nginx.conf` | nostri | File statici serviti da nginx al posto di `vite preview`, con le stesse regole per `/organizer/staff` |
+| `apps/gateway/src/{gateway,gateway-limits}.mjs`, `apps/gateway/tests/*.test.mjs` | EventFlow (`scripts/gateway*.mjs`), spostati | Il gateway diventa un pacchetto con il suo `package.json` e la sua dipendenza (`http-proxy-middleware`); di base usa i nomi dei container |
+| `apps/gateway/src/main.mjs` | nostro (era `scripts/deploy/gateway.mjs`) | Avvio del gateway nei container; gli indirizzi si cambiano con le variabili d'ambiente |
+| `Dockerfile` | da `infra/release/Dockerfile` di EventFlow | Diventa l'immagine degli strumenti: segreti, setup, test e pipeline |
+| `compose.yaml`, `scripts/dev.mjs`, `package.json`, `pnpm-lock.yaml`, `tests/{e2e/fixture,realtime/gateway.integration}.mjs` | modificati | Un'immagine per servizio (`SAES_IMAGE_PREFIX`, `SAES_TAG`); lo sviluppo locale passa al gateway gli indirizzi su 127.0.0.1 |

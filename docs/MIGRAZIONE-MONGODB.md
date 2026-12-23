@@ -868,8 +868,8 @@ si crea nel setup, prima che partano i servizi.
 Ogni servizio si riscrive una volta sola: passaggio a MongoDB e allineamento alla traccia insieme.
 
 - **5.** Via PostgreSQL e Prisma: saltato per ora.
-- **7.** Le Could che mancano. **8.** DevOps (Dockerfile per servizio, Kubernetes, Jenkinsfile),
-  anche in parallelo dopo il 4c.
+- **7.** Le Could che mancano. **8.** DevOps (Dockerfile per servizio: fatto nel passo 8a;
+  Kubernetes, Jenkinsfile), anche in parallelo dopo il 4c.
 
 ## Da controllare
 

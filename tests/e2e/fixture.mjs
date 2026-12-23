@@ -8,7 +8,7 @@ import { cleanBroker } from '../helpers/broker.mjs';
 import { bookingFixture } from '../helpers/booking.mjs';
 import { paymentService } from '../helpers/payment-service.mjs';
 import { ticketsService } from '../helpers/tickets-service.mjs';
-import { createGateway } from '../../scripts/gateway.mjs';
+import { createGateway } from '../../apps/gateway/src/gateway.mjs';
 import {
   S3Client,
   ListObjectsV2Command,

@@ -3,7 +3,7 @@
 Questa guida avvia **tutto SAES-OPS su una sola macchina** con Docker Compose. Il risultato è un sito
 raggiungibile dal browser, dove più persone possono entrare insieme: clienti, organizzatori e staff.
 
-- Serve solo Docker. Node.js e pnpm non servono: il codice si compila dentro l'immagine Docker.
+- Serve solo Docker. Node.js e pnpm non servono: il codice si compila dentro le immagini Docker.
 - È il deploy "semplice" per provare il sistema. Il deploy definitivo sulle 2 VM con Kubernetes e
   Jenkins arriva più avanti (lavoro in parallelo del piano).
 
@@ -33,7 +33,7 @@ fermano; `stripe` resta acceso solo se hai configurato Stripe (vedi la sezione 6
 | `analytics` | Cruscotti di organizzatori e amministratore |
 | `bff` | L'API Gateway dell'architettura: sessioni, token, smistamento, limiti di richieste e aggiornamenti in tempo reale (contatori su MongoDB) |
 | `storefront` | Sito dei clienti (Next.js) |
-| `organizer` | Area di organizzatori e staff (React + Vite) |
+| `organizer` | Area di organizzatori e staff (React + Vite; i file li serve nginx) |
 | `gateway` | L'unico punto d'ingresso: smista le richieste del browser |
 | `stripe` | Stripe CLI: riceve gli esiti dei pagamenti da Stripe e li gira al gateway come webhook |
 
@@ -137,8 +137,10 @@ docker compose up -d --build
 
 - `up` crea e avvia tutti i container descritti in `compose.yaml`.
 - `-d` (detached) li lascia girare in background e ti restituisce il terminale.
-- `--build` compila prima l'immagine `saes-ops:latest`. La prima volta ci vogliono alcuni minuti:
-  scarica le librerie e compila tutti i servizi.
+- `--build` costruisce prima le immagini: una per ogni servizio, dal `Dockerfile` nella sua
+  cartella, e quella degli strumenti, dal `Dockerfile` nella radice, che serve a `secrets`, `setup`
+  e ai test. La prima volta ci vogliono alcuni minuti: scarica le librerie e compila tutti i
+  servizi. Le volte dopo si ricompila solo quello che è cambiato (vedi «Le immagini»).
 
 ```bash
 docker compose ps -a
@@ -338,6 +340,50 @@ docker compose run --rm demo-events
   bozza, configurazione, locandina (disegnata dalla piantina) e pubblicazione.
 - Si può rilanciare: gli eventi già pubblicati si saltano.
 
+## Le immagini
+
+Ogni servizio ha la sua immagine Docker, costruita dal `Dockerfile` nella sua cartella (per esempio
+`services/payments/Dockerfile`). Le immagini sono 13: i 9 microservizi, il BFF, il gateway, il sito
+dei clienti e l'area organizzatori. Si chiamano `saes-ops-<servizio>:latest`, per esempio
+`saes-ops-payments:latest`.
+
+Un'immagine contiene solo il suo servizio, le librerie interne di `packages/` che usa e le librerie
+di produzione. Il Dockerfile ritaglia questi file dal progetto con `turbo prune`. Quindi, se cambia
+il codice di un altro servizio, il ritaglio resta uguale e Docker riusa l'immagine già fatta. Se
+invece cambia una libreria in `packages/`, si ricompilano le immagini dei servizi che la usano.
+
+Le immagini dei servizi Node partono tutte dalla stessa base (Node su Debian, circa 350 MB), che sul
+disco c'è una volta sola. Ogni immagine aggiunge solo il suo codice e le sue librerie, da 60 a
+135 MB. Tutte e 13 insieme occupano circa 1,4 GB.
+
+C'è poi l'immagine degli strumenti, dal `Dockerfile` nella radice. Contiene tutto il progetto, con
+le librerie di sviluppo, e la usano `secrets`, `setup`, i test e gli eventi di esempio.
+
+```bash
+docker build -f services/payments/Dockerfile -t saes-ops-payments .
+```
+
+- Costruisce solo l'immagine di Payment, come nel Lab 3.
+- `-f` dice quale Dockerfile usare. Il punto finale è la cartella da cui Docker prende i file: è la
+  radice del progetto, perché il servizio usa anche le librerie in `packages/`.
+
+```bash
+docker compose build payments
+docker compose up -d --no-deps payments
+```
+
+- `build payments` ricostruisce solo l'immagine di Payment.
+- `up -d --no-deps payments` ricrea solo il container di Payment, con l'immagine nuova. `--no-deps`
+  lascia com'è il resto: gli altri container continuano a girare.
+
+Due variabili del file `.env` cambiano i nomi delle immagini:
+
+- `SAES_IMAGE_PREFIX` prende il posto di `saes-ops` nei nomi delle immagini dei servizi. Insieme a
+  `SAES_IMAGE` (il nome dell'immagine degli strumenti) serve a tenere due copie del progetto sullo
+  stesso PC, senza che una sovrascriva le immagini dell'altra.
+- `SAES_TAG` prende il posto di `latest`: serve a usare una versione precisa delle immagini, per
+  esempio quella costruita dalla pipeline.
+
 ## Comandi utili
 
 ```bash
@@ -360,7 +406,8 @@ docker compose up -d --build --remove-orphans
 ```
 
 - `git pull` scarica le ultime modifiche del codice.
-- `docker compose up -d --build` ricompila l'immagine e ricrea solo i container cambiati.
+- `docker compose up -d --build` ricompila le immagini cambiate e ricrea solo i container la cui
+  immagine o configurazione è cambiata.
   Il setup riapplica le migrazioni nuove.
 - `--remove-orphans` ferma e toglie i container dei servizi che non sono più in `compose.yaml`
   (per esempio `redis`, tolto nella migrazione a MongoDB). I volumi restano.
@@ -388,6 +435,8 @@ docker compose down -v
 
 ## Da dove vengono questi file
 
-- `Dockerfile` e `compose.yaml` derivano da `infra/release/` e `infra/compose/` di EventFlow.
-- `scripts/deploy/secrets.mjs` e `scripts/deploy/gateway.mjs` sono nuovi.
+- Il `Dockerfile` della radice (immagine degli strumenti) e `compose.yaml` derivano da
+  `infra/release/` e `infra/compose/` di EventFlow.
+- I Dockerfile dei servizi sono nuovi: seguono la guida Docker di Turborepo (`turbo prune`).
+- `scripts/deploy/secrets.mjs` e `apps/gateway/src/main.mjs` sono nuovi.
 - Dettagli in `docs/FONTI.md`.

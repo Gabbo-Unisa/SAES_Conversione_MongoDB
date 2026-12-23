@@ -1,5 +1,5 @@
 /**
- * Gateway del deploy con docker compose: l'unico container raggiungibile da fuori.
+ * Avvio del gateway nei container (docker compose o Kubernetes): l'unico raggiungibile da fuori.
  *
  * Smista le richieste che arrivano sulla porta del sito:
  *   /api/...       → BFF (API Gateway dell'architettura, controlla sessione e ruoli)
@@ -7,15 +7,18 @@
  *   /api/v1/identity/... → Identity (Better Auth: accesso, registrazione, Google)
  *   /mail/...      → Mailpit (casella delle email di prova)
  *   tutto il resto → sito pubblico per i clienti
+ *
+ * Gli indirizzi dei servizi si cambiano con le variabili d'ambiente. Senza, valgono i nomi dei
+ * container scritti in gateway.mjs.
  */
-import { createGateway } from '../gateway.mjs';
+import { createGateway } from './gateway.mjs';
 
 const port = Number(process.env.GATEWAY_PORT ?? 8080);
 const gateway = createGateway({
-  bff: process.env.BFF_URL ?? 'http://bff:4000',
-  storefront: process.env.STOREFRONT_URL ?? 'http://storefront:3000',
-  organizer: process.env.ORGANIZER_URL ?? 'http://organizer:3001',
-  identity: process.env.IDENTITY_UPSTREAM ?? 'http://identity:4005',
+  bff: process.env.BFF_URL,
+  storefront: process.env.STOREFRONT_URL,
+  organizer: process.env.ORGANIZER_URL,
+  identity: process.env.IDENTITY_UPSTREAM,
   mail: process.env.MAIL_UPSTREAM ?? 'http://mailpit:8025',
   canonicalOrigin: process.env.PUBLIC_ORIGIN,
 });

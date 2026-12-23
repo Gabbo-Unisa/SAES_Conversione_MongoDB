@@ -1,0 +1,284 @@
+Riepilogo,Chiave di ticket,ID ticket,Tipo ticket,Principale,Priorità,ID assegnatario,Data di inizio,Data di scadenza,Etichette,Etichette,Etichette,Etichette,Etichette,Etichette,Stima originale,Story point estimate,Descrizione
+Catalogo ed eventi,SAES-4,10327,Epic,,Medium,712020:c8ae9c6c-a5d5-4933-b106-5b93e579df3d,,,catalogo,,,,,,,,"Categorie, eventi, configurazione, pubblicazione, modifiche, mappa dei posti, personalizzazione (UC-ADM-02, UC-EVT-01..06, UC-CAT-01, UC-ADM-04)."
+Prenotazione e acquisto,SAES-5,10273,Epic,,Medium,712020:b1d82b8a-529d-44af-8a02-ecec1e4583e6,,,acquisto,,,,,,,,"Vendite, prenotazioni, scadenza, saga dell'acquisto, pagamenti simulato e Stripe, commissione (UC-ACQ-01..04, UC-ADM-03; AD, iterazioni 2 e 5)."
+[US-14] Configurare le categorie di biglietto,SAES-75,10401,Story,10327,High,712020:c8ae9c6c-a5d5-4933-b106-5b93e579df3d,2026-12-28,2027-01-02,catalogo,Must,US-14,sprint-1,,,,5.0,"*Come* organizzatore, *voglio* definire le categorie di biglietto con prezzo e quantità, *così che* l'evento sia pronto per la vendita.
+
+h3. Criteri di accettazione
+
+# Ogni categoria ha nome, prezzo in centesimi (fino al massimo configurato) e quantità
+# La configurazione si salva anche incompleta (bozza) e si valida per la pubblicazione
+# Le categorie senza posto numerato usano un contatore
+# Ogni categoria ha un periodo di vendita, che si chiude entro l'inizio dell'evento
+# Il prezzo può essere zero, la quantità è almeno uno
+
+h3. Riferimenti
+
+UC-EVT-03, RF-ORG-02
+
+h3. Ramo
+
+{{sprint-1/ferdinando}}
+
+Ogni persona lavora sul proprio ramo dello sprint, aperto da master. Un commit per sotto-task, con la chiave del sotto-task. I rami si uniscono in master l'ultimo giorno dello sprint, dopo la pipeline verde. Le cartelle di ognuno sono in docs/BACKLOG.md, sezione 4.
+
+h3. Definition of Done
+
+* Codice, test unitari e d'integrazione uniti in master; pipeline verde
+* Rilasciata in verifica e in produzione, con canary completato
+* Criteri di accettazione provati in verifica
+* Contratto OpenAPI e client dell'API aggiornati se cambiano le API
+* Codice rivisto da un'altra persona del gruppo prima dell'unione
+* Se la story tocca i dati di un organizzatore, un test prova che un altro organizzatore riceve 404 e un ruolo sbagliato riceve 403
+
+h3. Convenzioni
+
+I file di registrazione del servizio (app.module.ts, worker-providers.ts, collections.ts, mongo-schema.ts, messages.ts, config.ts, openapi.json) si estendono con le sole parti di questa story. Nel gateway ogni rotta va nel suo modulo: gestione, pubblico o ingressi. packages/event-contracts è completo dalla base e non si cambia durante gli sprint. apps/bff/openapi.json e packages/api-client/src/schema.ts non stanno in Git: li genera la pipeline."
+[US-36] Gestire esiti tardivi e pagamenti senza risposta,SAES-199,10433,Story,10273,High,712020:b1d82b8a-529d-44af-8a02-ecec1e4583e6,2027-01-03,2027-01-07,acquisto,Must,US-36,sprint-2,,,,3.0,"*Come* cliente, *voglio* che un pagamento arrivato dopo la scadenza non mi lasci senza ordine né senza soldi tracciati, *così che* ogni caso sia registrato e verificabile.
+
+h3. Criteri di accettazione
+
+# Un esito accettato oltre l'attesa annulla l'ordine e registra l'esito tardivo
+# I tentativi senza esito vengono riconciliati con il fornitore
+# Gli ordini rimasti in attesa vengono chiusi
+
+h3. Riferimenti
+
+UC-ACQ-03 eccezione 6c, QA-DSP-03
+
+h3. Ramo
+
+{{sprint-2/gabriele}}
+
+Ogni persona lavora sul proprio ramo dello sprint, aperto da master. Un commit per sotto-task, con la chiave del sotto-task. I rami si uniscono in master l'ultimo giorno dello sprint, dopo la pipeline verde. Le cartelle di ognuno sono in docs/BACKLOG.md, sezione 4.
+
+h3. Definition of Done
+
+* Codice, test unitari e d'integrazione uniti in master; pipeline verde
+* Rilasciata in verifica e in produzione, con canary completato
+* Criteri di accettazione provati in verifica
+* Contratto OpenAPI e client dell'API aggiornati se cambiano le API
+* Codice rivisto da un'altra persona del gruppo prima dell'unione
+* Se la story tocca i dati di un organizzatore, un test prova che un altro organizzatore riceve 404 e un ruolo sbagliato riceve 403
+
+h3. Convenzioni
+
+I file di registrazione del servizio (app.module.ts, worker-providers.ts, collections.ts, mongo-schema.ts, messages.ts, config.ts, openapi.json) si estendono con le sole parti di questa story. Nel gateway ogni rotta va nel suo modulo: gestione, pubblico o ingressi. packages/event-contracts è completo dalla base e non si cambia durante gli sprint. apps/bff/openapi.json e packages/api-client/src/schema.ts non stanno in Git: li genera la pipeline."
+[US-14.1] Configurazione dell'evento,SAES-76,10402,Subtask,10401,Medium,712020:c8ae9c6c-a5d5-4933-b106-5b93e579df3d,2026-12-28,2027-01-02,catalogo,US-14,sprint-1,,,,18000,,"h3. Obiettivo
+
+Salvare e validare la configurazione delle categorie di biglietto.
+
+h3. Attività
+
+* Definire lo schema completo e lo schema parziale della configurazione
+* Separare i dati della bozza da quelli destinati alla vendita
+* Realizzare le operazioni di salvataggio della configurazione
+
+h3. Criteri di completamento
+
+# Il prezzo è in centesimi e non supera il massimo configurato
+# Una configurazione incompleta si salva come bozza e risulta non pubblicabile
+# Le categorie senza posto numerato usano un contatore
+
+h3. Contributo alla story
+
+Criteri di accettazione n. 1, 2 e 3 della story padre.
+
+h3. Quando e chi
+
+* Sprint 1 (28/12 – 02/01), Ferdinando, ramo {{sprint-1/ferdinando}}
+
+h3. Punto di partenza
+
+Il codice e i suoi test ci sono già nella repo di prova: vanno portati, rivisti e provati.
+
+h3. Definition of Done
+
+* Commit nel proprio ramo dello sprint, ciascuno con la chiave di questo sotto-task
+* Pipeline del ramo verde
+* Criteri di completamento verificati"
+[US-14.2] Pagina di configurazione,SAES-77,10238,Subtask,10401,Medium,712020:c8ae9c6c-a5d5-4933-b106-5b93e579df3d,2026-12-28,2027-01-02,catalogo,US-14,sprint-1,,,,18000,,"h3. Obiettivo
+
+Permettere all'organizzatore di configurare categorie e prezzi.
+
+h3. Attività
+
+* Realizzare la pagina con categorie, prezzi e quantità
+* Indicare cosa manca per poter pubblicare
+
+h3. Criteri di completamento
+
+# Gli errori di validazione sono mostrati sul campo
+# Il salvataggio parziale è possibile
+
+h3. Contributo alla story
+
+Criteri di accettazione n. 1 e 2 della story padre.
+
+h3. Quando e chi
+
+* Sprint 1 (28/12 – 02/01), Ferdinando, ramo {{sprint-1/ferdinando}}
+
+h3. Punto di partenza
+
+Il codice e i suoi test ci sono già nella repo di prova: vanno portati, rivisti e provati.
+
+h3. Definition of Done
+
+* Commit nel proprio ramo dello sprint, ciascuno con la chiave di questo sotto-task
+* Pipeline del ramo verde
+* Criteri di completamento verificati"
+[US-14.3] Test,SAES-78,10403,Subtask,10401,Medium,712020:c8ae9c6c-a5d5-4933-b106-5b93e579df3d,2026-12-28,2027-01-02,catalogo,US-14,sprint-1,,,,7200,,"h3. Obiettivo
+
+Verificare automaticamente la configurazione delle categorie.
+
+h3. Attività
+
+* Scrivere i test d'integrazione dei casi di configurazione
+
+h3. Criteri di completamento
+
+# Sono coperti prezzi, quantità, bozza incompleta e contatori
+# I test passano nella pipeline
+
+h3. Contributo alla story
+
+Criteri di accettazione n. 1, 2 e 3 della story padre.
+
+h3. Quando e chi
+
+* Sprint 1 (28/12 – 02/01), Ferdinando, ramo {{sprint-1/ferdinando}}
+
+h3. Punto di partenza
+
+Il codice e i suoi test ci sono già nella repo di prova: vanno portati, rivisti e provati.
+
+h3. Definition of Done
+
+* Commit nel proprio ramo dello sprint, ciascuno con la chiave di questo sotto-task
+* Pipeline del ramo verde
+* Criteri di completamento verificati"
+[US-14.4] Periodo di vendita per categoria,,900006,Subtask,10401,Medium,712020:c8ae9c6c-a5d5-4933-b106-5b93e579df3d,2026-12-28,2027-01-02,catalogo,US-14,sprint-1,,,,7200,,"h3. Obiettivo
+
+Dare a ogni categoria di biglietto il suo periodo di vendita.
+
+h3. Attività
+
+* Salvare e controllare il periodo di vendita nel servizio
+* Aggiungere il periodo alla pagina di configurazione
+* Scrivere i test
+
+h3. Criteri di completamento
+
+# Un periodo che si chiude dopo l'inizio dell'evento viene rifiutato
+
+h3. Contributo alla story
+
+Criterio di accettazione n. 4 della story padre.
+
+h3. Quando e chi
+
+* Sprint 1 (28/12 – 02/01), Ferdinando, ramo {{sprint-1/ferdinando}}
+
+h3. Punto di partenza
+
+Il codice e i suoi test ci sono già nella repo di prova: vanno portati, rivisti e provati.
+
+h3. Stima
+
+È una proposta: va confermata da chi fa il sotto-task.
+
+h3. Definition of Done
+
+* Commit nel proprio ramo dello sprint, ciascuno con la chiave di questo sotto-task
+* Pipeline del ramo verde
+* Criteri di completamento verificati"
+[US-36.1] Esiti tardivi in Order,SAES-200,10265,Subtask,10433,Medium,712020:b1d82b8a-529d-44af-8a02-ecec1e4583e6,2027-01-03,2027-01-07,acquisto,US-36,sprint-2,,,,10800,,"h3. Obiettivo
+
+Gestire gli esiti arrivati oltre l'attesa e gli ordini rimasti sospesi.
+
+h3. Attività
+
+* Annullare l'ordine registrando l'esito tardivo
+* Chiudere periodicamente gli ordini rimasti in attesa
+
+h3. Criteri di completamento
+
+# Un esito accettato tardivo annulla l'ordine e resta registrato
+# Nessun ordine resta in attesa oltre il limite
+
+h3. Contributo alla story
+
+Criteri di accettazione n. 1 e 3 della story padre.
+
+h3. Quando e chi
+
+* Sprint 2 (03/01 – 07/01), Gabriele, ramo {{sprint-2/gabriele}}
+
+h3. Punto di partenza
+
+Il codice e i suoi test ci sono già nella repo di prova: vanno portati, rivisti e provati.
+
+h3. Definition of Done
+
+* Commit nel proprio ramo dello sprint, ciascuno con la chiave di questo sotto-task
+* Pipeline del ramo verde
+* Criteri di completamento verificati"
+[US-36.2] Riconciliazione in Payment,SAES-201,10383,Subtask,10433,Medium,712020:b1d82b8a-529d-44af-8a02-ecec1e4583e6,2027-01-03,2027-01-07,acquisto,US-36,sprint-2,,,,7200,,"h3. Obiettivo
+
+Riconciliare con il fornitore i tentativi senza esito.
+
+h3. Attività
+
+* Controllare periodicamente presso il fornitore i tentativi aperti
+
+h3. Criteri di completamento
+
+# Un tentativo senza esito viene chiuso con lo stato indicato dal fornitore
+
+h3. Contributo alla story
+
+Criterio di accettazione n. 2 della story padre.
+
+h3. Quando e chi
+
+* Sprint 2 (03/01 – 07/01), Gabriele, ramo {{sprint-2/gabriele}}
+
+h3. Punto di partenza
+
+Il codice e i suoi test ci sono già nella repo di prova: vanno portati, rivisti e provati.
+
+h3. Definition of Done
+
+* Commit nel proprio ramo dello sprint, ciascuno con la chiave di questo sotto-task
+* Pipeline del ramo verde
+* Criteri di completamento verificati"
+[US-36.3] Test,SAES-202,10384,Subtask,10433,Medium,712020:b1d82b8a-529d-44af-8a02-ecec1e4583e6,2027-01-03,2027-01-07,acquisto,US-36,sprint-2,,,,3600,,"h3. Obiettivo
+
+Verificare automaticamente esiti tardivi e riconciliazione.
+
+h3. Attività
+
+* Scrivere i test d'integrazione dei casi tardivi
+
+h3. Criteri di completamento
+
+# Sono coperti esito tardivo, ordini sospesi e riconciliazione
+# I test passano nella pipeline
+
+h3. Contributo alla story
+
+Criteri di accettazione n. 1, 2 e 3 della story padre.
+
+h3. Quando e chi
+
+* Sprint 2 (03/01 – 07/01), Gabriele, ramo {{sprint-2/gabriele}}
+
+h3. Punto di partenza
+
+Il codice e i suoi test ci sono già nella repo di prova: vanno portati, rivisti e provati.
+
+h3. Definition of Done
+
+* Commit nel proprio ramo dello sprint, ciascuno con la chiave di questo sotto-task
+* Pipeline del ramo verde
+* Criteri di completamento verificati"

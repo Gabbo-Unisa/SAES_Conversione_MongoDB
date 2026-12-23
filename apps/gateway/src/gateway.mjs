@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto';
 import { Agent, createServer } from 'node:http';
 import { createProxyMiddleware } from 'http-proxy-middleware';
 import { createAdmission } from './gateway-limits.mjs';
-import { localServiceOrigin } from './local-services.mjs';
 const updatesPath =
   /^\/api\/v1\/(?:(?:sales|orders)\/[a-f0-9-]{36}\/updates|organizations\/[a-f0-9-]{36}\/events\/[a-f0-9-]{36}\/orders\/updates)$/i;
 
@@ -37,12 +36,14 @@ function needsExtendedApiTimeout(method, path) {
 const IDLE_CONNECTION_MS = 30_000;
 
 export function createGateway({
-  bff = localServiceOrigin('bff'),
-  organizer = localServiceOrigin('organizer'),
-  storefront = localServiceOrigin('storefront'),
+  // Di base i nomi dei servizi nella rete dei container (docker compose o Kubernetes). Lo sviluppo
+  // locale (scripts/dev.mjs) passa gli indirizzi su 127.0.0.1.
+  bff = 'http://bff:4000',
+  organizer = 'http://organizer:3001',
+  storefront = 'http://storefront:3000',
   // Identity (Better Auth) sotto /api/v1/identity e, solo nel deploy con docker compose, la posta
   // di prova sotto /mail.
-  identity = localServiceOrigin('identity'),
+  identity = 'http://identity:4005',
   mail,
   // Solo nel deploy: l'indirizzo ufficiale del sito (SITE_URL). Le pagine aperte da un altro
   // indirizzo (per esempio localhost) vengono rimandate qui, altrimenti i cookie del login

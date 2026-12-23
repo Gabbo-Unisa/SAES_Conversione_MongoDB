@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import test from 'node:test';
-import { createAdmission } from './gateway-limits.mjs';
+import { createAdmission } from '../src/gateway-limits.mjs';
 
 function pair(address = '127.0.0.1') {
   const request = {

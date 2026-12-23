@@ -1,6 +1,6 @@
 import { execFile, spawn } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
-import { createGateway } from './gateway.mjs';
+import { createGateway } from '../apps/gateway/src/gateway.mjs';
 import { localServiceHost, localServiceOrigin } from './local-services.mjs';
 
 const persistentTasks = ['apps', 'services', 'packages']
@@ -16,7 +16,13 @@ const persistentTasks = ['apps', 'services', 'packages']
 const origin = new URL(process.env.PUBLIC_ORIGIN);
 if (origin.hostname !== localServiceHost || origin.protocol !== 'http:')
   throw new Error('Local development requires an HTTP PUBLIC_ORIGIN on 127.0.0.1');
-const gateway = createGateway();
+// In sviluppo i servizi rispondono su 127.0.0.1, ognuno sulla sua porta.
+const gateway = createGateway({
+  bff: localServiceOrigin('bff'),
+  organizer: localServiceOrigin('organizer'),
+  storefront: localServiceOrigin('storefront'),
+  identity: localServiceOrigin('identity'),
+});
 await new Promise((done, reject) => {
   gateway.once('error', reject);
   gateway.listen(Number(origin.port || 80), localServiceHost, done);
